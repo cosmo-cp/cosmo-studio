@@ -10,7 +10,8 @@ For a quick product-capability index before planning or answering feature questi
 
 Cosmo Studio is a dual-runtime app with a static-exported Next.js UI. It builds as an Electron desktop app and as a local NestJS HTTP service.
 
-- **Electron main process**: `apps/cosmo-desktop/src/` (entry: `apps/cosmo-desktop/src/index.ts`)
+- **Electron desktop app**: `apps/cosmo-desktop/` (entry: `apps/cosmo-desktop/src/index.ts`, Forge config: `apps/cosmo-desktop/forge.config.ts`)
+    - Self-contained Electron + Forge workspace (`forge.config.ts`, `forge.env.d.ts`, `entitlements.plist`, `vite.main.config.mts`, `vite.preload.config.mts`, `icons/`).
     - Owns windows, app lifecycle, desktop database initialization, IPC registration (`IpcHandlerRegistry`).
 - **HTTP service runtime**: `apps/cosmo-http/src/` (entry: `apps/cosmo-http/src/index.ts`)
     - Owns Nest bootstrap, static renderer serving, generated RPC dispatch, HTTP chat streaming, and enterprise module loading (`@ee/enterprise-modules` -> `apps/cosmo-http/src/ee-stub/` or private `apps/cosmo-http/src/ee/`).
@@ -191,9 +192,9 @@ For renderer-specific implementation conventions, see `apps/cosmo-web/AGENTS.ove
 - `npm run build:renderer:electron` — Static renderer export configured for Electron packaging using Webpack, avoiding Turbopack's local port requirement in restricted environments.
 - `npm run build:renderer:http` — Static renderer export configured for HTTP serving at `/`.
 - `npm run build:http` — Generate APIs, build HTTP renderer, build Nest entry, copy renderer output and migrations.
-- `npm run start:http` — Start the built HTTP service from `.vite/http/main.js`.
-- `npm run lint` / `npm run fix` — Google TypeScript style (`gts`) lint/fix for main/HTTP/preload/core/contracts/backend-common/scripts.
-- `npm run test` / `npm run test:watch` — Run Vitest suites across root workspace targets via `vitest.config.mts`.
+- `npm run start:http` — Start the built HTTP service from `apps/cosmo-http/.vite/http/main.js`.
+- `npm run lint` / `npm run fix` — Run ESLint across all workspaces + root scripts via Turborepo (`gts fix` for root fix).
+- `npm run test` / `npm run test:coverage` / `npm run test:watch` — Run Vitest suites across all workspaces + root scripts via Turborepo (or `vitest --config vitest.config.mts` in watch mode).
 - `npm run db:generate` — Generate new core migrations from schema changes into `migrations/core/`.
 - `npm run db:migrate` — Apply core migrations to the configured DB (see `drizzle.config.ts`).
 - `npm run db:studio` — Launch Drizzle Studio.
@@ -211,9 +212,9 @@ For renderer-specific implementation conventions, see `apps/cosmo-web/AGENTS.ove
 
 When you change code, always run:
 
-1. Lints: `npm run lint` (root) and `npm run lint --prefix apps/cosmo-web`
+1. Lints: `npm run lint`
 2. Formatting: run `npm run prettier -- --write <changed files>` after every code change
-3. Tests: add/run targeted tests first, then full suite(`npm run test`) and Coverage(`npm run test:coverage`)
+3. Tests: add/run targeted tests first, then full suite (`npm run test`) and coverage (`npm run test:coverage`)
 4. Build check: HTTP build (`npm run build:http`) and Electron package (`npm run package`)
 
 ## 5) Testing policy (strict, 100%+ mindset)

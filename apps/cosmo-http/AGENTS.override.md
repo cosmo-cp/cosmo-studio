@@ -22,4 +22,4 @@ This file applies to changes under `apps/cosmo-http/`.
 ## Database + migrations (runtime facts)
 
 - HTTP DB lives under `COSMO_HTTP_DATA_DIR/database`, defaulting to `.cosmo-http/database`.
-- `vite.http.config.mts` copies `migrations/` (including `migrations/core/`) into `.vite/http/migrations` for the built HTTP service, and static web assets to `.vite/http/public`.
+- `apps/cosmo-http/vite.config.mts` copies `migrations/` (including `migrations/core/`) into `apps/cosmo-http/.vite/http/migrations` for the built HTTP service, and static web assets to `apps/cosmo-http/.vite/http/public`.

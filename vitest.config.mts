@@ -18,6 +18,7 @@ export default defineConfig({
     test: {
         passWithNoTests: true,
         clearMocks: true,
+        hookTimeout: 30000,
         environment: 'node',
         coverage: {
             provider: 'v8',

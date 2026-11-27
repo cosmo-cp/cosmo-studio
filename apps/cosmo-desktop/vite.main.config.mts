@@ -11,8 +11,8 @@ const copyMigrationsPlugin = () => {
         name: 'copy-migrations',
         // Hook into the build process after all modules are bundled but before the final output
         closeBundle: function () {
-            // Define source and destination paths relative to the project root
-            const sourceDir = path.resolve(dirname, 'migrations/core');
+            // Define source and destination paths relative to the desktop workspace and repo root
+            const sourceDir = path.resolve(dirname, '../../migrations/core');
             const targetDir = path.resolve(dirname, '.vite/build', 'migrations/core');
 
             console.log(`[Vite Plugin] Copying migrations from ${sourceDir} to ${targetDir}`);
@@ -44,7 +44,7 @@ export default defineConfig({
         },
         outDir: path.resolve(dirname, '.vite/build'),
         lib: {
-            entry: './apps/cosmo-desktop/src/index.ts',
+            entry: './src/index.ts',
             formats: ['cjs'],
             fileName: 'main',
         },

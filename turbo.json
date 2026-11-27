@@ -8,19 +8,63 @@
         "COSMO_RUNTIME_TARGET",
         "NEXT_PUBLIC_COSMO_BACKEND",
         "NEXT_PUBLIC_COSMO_API_BASE",
-        "NODE_ENV"
+        "NODE_ENV",
+        "ENABLE_MAC_SIGNING",
+        "KEYCHAIN_PATH",
+        "SIGN_IDENTITY",
+        "APPLE_ID",
+        "APPLE_ID_PASSWORD",
+        "APPLE_TEAM_ID",
+        "GITHUB_TOKEN"
     ],
     "tasks": {
         "build": {
             "dependsOn": ["^build"],
             "outputs": ["dist/**", "out/**", ".vite/**"]
         },
+        "build:electron": {
+            "dependsOn": ["^build"],
+            "outputs": ["out/**"]
+        },
+        "build:http": {
+            "dependsOn": ["^build"],
+            "outputs": ["out/**"]
+        },
+        "cosmo-http#build": {
+            "dependsOn": ["cosmo-web#build:http"],
+            "outputs": [".vite/**"]
+        },
+        "package": {
+            "dependsOn": ["cosmo-web#build:electron"],
+            "outputs": [".vite/**", "out/**"]
+        },
+        "make": {
+            "dependsOn": ["cosmo-web#build:electron"],
+            "outputs": [".vite/**", "out/**"]
+        },
+        "publish": {
+            "dependsOn": ["cosmo-web#build:electron"],
+            "cache": false
+        },
         "test": {
+            "dependsOn": ["^build"]
+        },
+        "test:coverage": {
             "dependsOn": ["^build"],
             "outputs": ["coverage/**"]
         },
         "lint": {
             "dependsOn": []
+        },
+        "//#lint:root": {
+            "dependsOn": []
+        },
+        "//#test:root": {
+            "dependsOn": ["^build"]
+        },
+        "//#test:coverage:root": {
+            "dependsOn": ["^build"],
+            "outputs": ["coverage/**"]
         },
         "dev": {
             "cache": false,

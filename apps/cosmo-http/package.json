@@ -3,7 +3,12 @@
     "version": "1.0.0",
     "private": true,
     "scripts": {
-        "dev:http": "cd ../.. && cross-env NODE_ENV=development COSMO_RUNTIME_TARGET=http ts-node -r tsconfig-paths/register apps/cosmo-http/src/index.ts"
+        "dev:http": "cd ../.. && cross-env NODE_ENV=development COSMO_RUNTIME_TARGET=http ts-node -r tsconfig-paths/register apps/cosmo-http/src/index.ts",
+        "build": "cross-env NODE_ENV=production COSMO_RUNTIME_TARGET=http vite build",
+        "start": "node .vite/http/main.js",
+        "lint": "cd ../.. && eslint \"apps/cosmo-http/**/*.{ts,tsx,js,jsx,mts,mjs}\" --no-error-on-unmatched-pattern",
+        "test": "cd ../.. && vitest run --config vitest.config.mts apps/cosmo-http",
+        "test:coverage": "cd ../.. && vitest run --config vitest.config.mts --coverage --coverage.include=\"apps/cosmo-http/**\" --coverage.reportsDirectory=apps/cosmo-http/coverage apps/cosmo-http"
     },
     "dependencies": {
         "backend-common": "*",

@@ -2,6 +2,11 @@
     "name": "contracts",
     "version": "1.0.0",
     "private": true,
+    "scripts": {
+        "lint": "cd ../.. && eslint \"packages/contracts/**/*.{ts,tsx,js,jsx,mts,mjs}\" --no-error-on-unmatched-pattern",
+        "test": "cd ../.. && vitest run --config vitest.config.mts packages/contracts",
+        "test:coverage": "cd ../.. && vitest run --config vitest.config.mts --coverage --coverage.include=\"packages/contracts/**\" --coverage.reportsDirectory=packages/contracts/coverage packages/contracts"
+    },
     "dependencies": {
         "core": "*"
     }

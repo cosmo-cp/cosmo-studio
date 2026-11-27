@@ -22,9 +22,9 @@ export default class NextPlugin extends PluginBase<NextPluginConfig> {
         return {
             prePackage: [
                 namedHookWithTaskFn<'prePackage'>(async () => {
-                    const repoRoot = path.resolve(__dirname, '../../..');
-                    const dest = path.resolve(repoRoot, this.outDir);
-                    const src = path.resolve(repoRoot, this.sourceDir);
+                    const desktopRoot = path.resolve(__dirname, '..');
+                    const dest = path.resolve(desktopRoot, this.outDir);
+                    const src = path.resolve(desktopRoot, this.sourceDir);
                     if (!fs.existsSync(dest)) {
                         fs.mkdirSync(dest, { recursive: true });
                     }

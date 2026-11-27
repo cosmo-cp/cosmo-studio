@@ -139,7 +139,7 @@ dist
 # Vite logs files
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
-/.vite
+.vite
 
 # npm lockfiles
 # Keep the workspace lockfile committed so CI can use `npm ci`.

@@ -10,9 +10,9 @@ const copyRuntimeAssetsPlugin = () => {
         name: 'copy-http-runtime-assets',
         closeBundle: function () {
             const outDir = path.resolve(dirname, '.vite/http');
-            const migrationsSource = path.resolve(dirname, 'migrations/core');
+            const migrationsSource = path.resolve(dirname, '../../migrations/core');
             const migrationsTarget = path.resolve(outDir, 'migrations/core');
-            const rendererSource = path.resolve(dirname, 'apps/cosmo-web/out');
+            const rendererSource = path.resolve(dirname, '../cosmo-web/out');
             const rendererTarget = path.resolve(outDir, 'public');
 
             fs.mkdirSync(migrationsTarget, { recursive: true });
@@ -26,9 +26,9 @@ const copyRuntimeAssetsPlugin = () => {
     };
 };
 
-const httpEeDir = fs.existsSync(path.resolve(dirname, './apps/cosmo-http/src/ee'))
-    ? path.resolve(dirname, './apps/cosmo-http/src/ee')
-    : path.resolve(dirname, './apps/cosmo-http/src/ee-stub');
+const httpEeDir = fs.existsSync(path.resolve(dirname, './src/ee'))
+    ? path.resolve(dirname, './src/ee')
+    : path.resolve(dirname, './src/ee-stub');
 
 export default defineConfig({
     resolve: {
@@ -41,7 +41,7 @@ export default defineConfig({
         noExternal: ['core', 'guardrails', 'contracts', 'backend-common'],
     },
     build: {
-        ssr: './apps/cosmo-http/src/index.ts',
+        ssr: './src/index.ts',
         target: 'node20',
         rollupOptions: {
             external: ['@electric-sql/pglite'],

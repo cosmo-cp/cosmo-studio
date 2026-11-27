@@ -28,7 +28,7 @@ If logic can be **shared across Electron and HTTP** (or does not need Electron A
     - Dev uses folder name from `process.env.DATABASE_NAME` (required) in `apps/cosmo-desktop/src/index.ts`.
     - Prod uses folder name `"database"`.
 - Core migrations are generated into `migrations/core/` via `npm run db:generate`.
-- `vite.main.config.mts` copies `migrations/` into `.vite/build/migrations` at build time so runtime migrations (`migrations/core/`) can run inside the packaged app.
+- `apps/cosmo-desktop/vite.main.config.mts` copies `migrations/` into `.vite/build/migrations` at build time so runtime migrations (`migrations/core/`) can run inside the packaged app.
 
 ## Security and privacy
 
@@ -39,11 +39,11 @@ If logic can be **shared across Electron and HTTP** (or does not need Electron A
 
 ## Packaging/build notes
 
-- Main is bundled by Vite (`vite.main.config.mts`) through Electron Forge’s Vite plugin (`forge.config.ts`).
-- Forge emits the preload as `.vite/preload/index.cjs`; the BrowserWindow preload path must match it.
+- Main is bundled by Vite (`apps/cosmo-desktop/vite.main.config.mts`) through Electron Forge’s Vite plugin (`apps/cosmo-desktop/forge.config.ts`).
+- Forge emits the preload as `apps/cosmo-desktop/.vite/preload/index.cjs`; the BrowserWindow preload path must match it.
 - Root `postinstall` runs `scripts/patch-electron-forge-plugin-vite.mjs` to keep Forge's preload build compatible with the current Vite version.
-- PGlite is treated as external (not bundled); Forge hooks copy `@electric-sql/*` into the packaged app.
-- Renderer assets come from `apps/cosmo-web/out/` and are copied into the package via `apps/cosmo-desktop/src/NextPlugin.ts`.
+- PGlite is treated as external (not bundled); Forge hooks copy `@electric-sql/*` from `node_modules` into the packaged app.
+- Renderer assets come from `apps/cosmo-web/out/` and are copied into `apps/cosmo-desktop/.vite/renderer/main_window` via `apps/cosmo-desktop/src/NextPlugin.ts`.
 
 ## Logging
 

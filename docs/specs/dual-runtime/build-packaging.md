@@ -2,10 +2,10 @@
 
 ## Status
 
-Accepted for v1. Electron packaging remains the existing shareable desktop app path. HTTP packaging produces a distributable Node service under `.vite/http`.
+Accepted for v1. Electron packaging remains the existing shareable desktop app path. HTTP packaging produces a distributable Node service under `apps/cosmo-http/.vite/http`.
 
 Electron installs also run `scripts/patch-electron-forge-plugin-vite.mjs` in root `postinstall` so Forge's preload build stays compatible with the current Vite version.
-Forge emits the Electron preload at `.vite/preload/index.cjs`, which the main process loads for each window.
+Forge emits the Electron preload at `apps/cosmo-desktop/.vite/preload/index.cjs`, which the main process loads for each window.
 
 ## Commands
 
@@ -20,7 +20,7 @@ Forge emits the Electron preload at `.vite/preload/index.cjs`, which the main pr
 | `npm run package`                 | Electron | Builds Electron renderer and packages through Electron Forge.                 |
 | `npm run make`                    | Electron | Builds Electron renderer and makes platform artifacts.                        |
 | `npm run build:http`              | HTTP     | Generates APIs, builds HTTP renderer, builds Nest entry, copies assets.       |
-| `npm run start:http`              | HTTP     | Starts `.vite/http/main.js`.                                                  |
+| `npm run start:http`              | HTTP     | Starts `apps/cosmo-http/.vite/http/main.js`.                                  |
 
 ## Build Graph
 
@@ -70,8 +70,6 @@ Run these after changing runtime, controller, renderer transport, or packaging c
 npm run generate-api
 npm run lint
 npm run test
-cd src/renderer && npm run lint
-cd src/renderer && npm run test
 npm run build:http
 ```
 
@@ -79,7 +77,6 @@ For release-risk changes, also run:
 
 ```bash
 npm run test:coverage
-cd src/renderer && npm run test:coverage
 npm run package
 npm run start:http
 ```

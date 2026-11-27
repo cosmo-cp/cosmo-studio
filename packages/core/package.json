@@ -1,6 +1,11 @@
 {
     "name": "core",
     "version": "1.0.0",
+    "scripts": {
+        "lint": "cd ../.. && eslint \"packages/core/**/*.{ts,tsx,js,jsx,mts,mjs}\" --no-error-on-unmatched-pattern",
+        "test": "cd ../.. && vitest run --config vitest.config.mts packages/core",
+        "test:coverage": "cd ../.. && vitest run --config vitest.config.mts --coverage --coverage.include=\"packages/core/**\" --coverage.reportsDirectory=packages/core/coverage packages/core"
+    },
     "dependencies": {
         "@opencode-ai/models": "^0.0.120",
         "guardrails": "*"

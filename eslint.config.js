@@ -13,11 +13,11 @@ module.exports = [
     {
         ignores: [
             '**/node_modules/**',
-            '.vite/**',
-            'coverage/**',
+            '**/.vite/**',
+            '**/coverage/**',
             'dist/**',
             'eslint.config.js',
-            'out/**',
+            '**/out/**',
             'apps/cosmo-web/**',
             'package-lock.json',
             'yarn.lock',

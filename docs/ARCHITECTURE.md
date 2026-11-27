@@ -131,9 +131,9 @@ flowchart LR
 
 1. Build renderer: `npm run build:renderer:electron`
     - Produces static output under `src/renderer/out/`.
-2. Electron Forge packaging:
+2. Electron Forge packaging (`apps/cosmo-desktop/forge.config.ts`):
     - Root `postinstall` runs `scripts/patch-electron-forge-plugin-vite.mjs` so Forge's preload build stays compatible with the current Vite version.
-    - Vite plugin builds main and preload (`vite.main.config.mts`, `vite.preload.config.mts`).
+    - Vite plugin builds main and preload (`apps/cosmo-desktop/vite.main.config.mts`, `apps/cosmo-desktop/vite.preload.config.mts`) into `apps/cosmo-desktop/.vite/`.
     - `NextPlugin` copies `src/renderer/out/` into the packaged renderer directory.
     - `@electric-sql/*` is copied into the package so PGlite works at runtime.
 
@@ -141,8 +141,8 @@ flowchart LR
 
 1. Generate APIs: preload API, HTTP RPC manifest, and renderer HTTP client.
 2. Build renderer: `npm run build:renderer:http`.
-3. Vite builds the Nest entry from `src/main/http/index.ts` to `.vite/http/main.js`.
-4. `vite.http.config.mts` copies `src/renderer/out/` to `.vite/http/public` and `migrations/` to `.vite/http/migrations`.
+3. Vite builds the Nest entry from `apps/cosmo-http/src/index.ts` to `apps/cosmo-http/.vite/http/main.js`.
+4. `apps/cosmo-http/vite.config.mts` copies `apps/cosmo-web/out/` to `apps/cosmo-http/.vite/http/public` and `migrations/` to `apps/cosmo-http/.vite/http/migrations`.
 5. `npm run start:http` starts the built Nest service.
 
 For the detailed accepted specs, see `docs/specs/dual-runtime/`.

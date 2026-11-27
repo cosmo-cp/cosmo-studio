@@ -25,23 +25,14 @@ jobs:
             - name: Install dependencies
               run: npm install
 
-            - name: Run root lint
+            - name: Run lint
               run: npm run lint
 
-            - name: Run renderer lint
-              run: npm run lint --prefix apps/cosmo-web
-
-            - name: Run root tests
+            - name: Run tests
               run: npm run test
 
-            - name: Run renderer tests
-              run: npm run test --prefix apps/cosmo-web
-
-            - name: Run root tests (coverage)
+            - name: Run tests (coverage)
               run: npm run test:coverage
-
-            - name: Run renderer tests (coverage)
-              run: npm run test:coverage --prefix apps/cosmo-web
 
             - name: Upload coverage artifacts
               uses: actions/upload-artifact@v4
@@ -49,7 +40,8 @@ jobs:
                   name: coverage-ubuntu-latest
                   path: |
                       coverage
-                      apps/cosmo-web/coverage
+                      apps/*/coverage
+                      packages/*/coverage
 
             - name: Package application
               env:
@@ -60,4 +52,4 @@ jobs:
               uses: actions/upload-artifact@v4
               with:
                   name: package-ubuntu-latest
-                  path: out
+                  path: apps/cosmo-desktop/out

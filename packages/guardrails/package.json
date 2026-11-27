@@ -3,5 +3,10 @@
     "version": "1.0.0",
     "private": true,
     "main": "./index.ts",
-    "types": "./index.ts"
+    "types": "./index.ts",
+    "scripts": {
+        "lint": "cd ../.. && eslint \"packages/guardrails/**/*.{ts,tsx,js,jsx,mts,mjs}\" --no-error-on-unmatched-pattern",
+        "test": "cd ../.. && vitest run --config vitest.config.mts packages/guardrails",
+        "test:coverage": "cd ../.. && vitest run --config vitest.config.mts --coverage --coverage.include=\"packages/guardrails/**\" --coverage.reportsDirectory=packages/guardrails/coverage packages/guardrails"
+    }
 }

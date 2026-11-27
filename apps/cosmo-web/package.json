@@ -7,6 +7,8 @@
         "dev:electron": "cross-env NEXT_PUBLIC_COSMO_BACKEND=electron next dev --turbopack",
         "dev:http": "cross-env NEXT_PUBLIC_COSMO_BACKEND=http NEXT_PUBLIC_COSMO_API_BASE=http://127.0.0.1:4000/api next dev --turbopack",
         "build": "next build",
+        "build:electron": "cross-env NEXT_PUBLIC_COSMO_BACKEND=electron npm run build -- --webpack",
+        "build:http": "cross-env NEXT_PUBLIC_COSMO_BACKEND=http NEXT_PUBLIC_COSMO_API_BASE=/api npm run build -- --webpack",
         "start": "next start",
         "lint": "eslint .",
         "test": "vitest run --config vitest.config.mts",

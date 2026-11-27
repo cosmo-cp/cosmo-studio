@@ -8,7 +8,7 @@ import { FusesPlugin } from '@electron-forge/plugin-fuses';
 import { VitePlugin } from '@electron-forge/plugin-vite';
 import type { ForgeConfig } from '@electron-forge/shared-types';
 import { FuseV1Options, FuseVersion } from '@electron/fuses';
-import NextPlugin from './apps/cosmo-desktop/src/NextPlugin';
+import NextPlugin from './src/NextPlugin';
 
 const isMacSigning = process.env.ENABLE_MAC_SIGNING === 'true';
 
@@ -58,12 +58,12 @@ const config: ForgeConfig = {
             build: [
                 {
                     // `entry` is just an alias for `build.lib.entry` in the corresponding file of `config`.
-                    entry: 'apps/cosmo-desktop/src/index.ts',
+                    entry: 'src/index.ts',
                     config: 'vite.main.config.mts',
                     target: 'main',
                 },
                 {
-                    entry: 'apps/cosmo-desktop/preload/index.ts',
+                    entry: 'preload/index.ts',
                     config: 'vite.preload.config.mts',
                     target: 'preload',
                 },
@@ -74,7 +74,7 @@ const config: ForgeConfig = {
         //next.js frontend app is build part of `make/packages` script
         new NextPlugin({
             outDir: './.vite/renderer/main_window',
-            sourceDir: './apps/cosmo-web/out',
+            sourceDir: '../cosmo-web/out',
         }),
         // Fuses are used to enable/disable various Electron functionality
         // at packages time, before code signing the application
@@ -111,14 +111,25 @@ const config: ForgeConfig = {
             const requiredNativePackages = ['@electric-sql'];
 
             // __dirname isn't accessible from here
-            const dirnamePath: string = '.';
-            const sourceNodeModulesPath = path.resolve(dirnamePath, 'node_modules');
+            const candidateNodeModulesPaths = [
+                path.resolve('.', 'node_modules'),
+                path.resolve('../..', 'node_modules'),
+            ];
             const destNodeModulesPath = path.resolve(buildPath, 'node_modules');
 
             // Copy all asked packages in /node_modules directory inside the asar archive
             await Promise.all(
                 requiredNativePackages.map(async (packageName) => {
-                    const sourcePath = path.join(sourceNodeModulesPath, packageName);
+                    const sourcePath = candidateNodeModulesPaths
+                        .map((nodeModulesPath) => {
+                            return path.join(nodeModulesPath, packageName);
+                        })
+                        .find((candidatePath) => {
+                            return fs.existsSync(candidatePath);
+                        });
+                    if (!sourcePath) {
+                        throw new Error(`Unable to locate native package "${packageName}" in node_modules.`);
+                    }
                     const destPath = path.join(destNodeModulesPath, packageName);
 
                     fs.mkdirSync(destPath, { recursive: true });

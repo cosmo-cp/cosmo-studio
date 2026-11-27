@@ -29,21 +29,13 @@ jobs:
             - name: Install dependencies
               run: npm ci
 
-            - name: Run root tests (coverage)
+            - name: Run tests (coverage)
               if: matrix.os == 'ubuntu-latest'
               run: npm run test:coverage
 
-            - name: Run root tests
+            - name: Run tests
               if: matrix.os != 'ubuntu-latest'
               run: npm run test
-
-            - name: Run renderer tests (coverage)
-              if: matrix.os == 'ubuntu-latest'
-              run: npm run test:coverage --prefix apps/cosmo-web
-
-            - name: Run renderer tests
-              if: matrix.os != 'ubuntu-latest'
-              run: npm run test --prefix apps/cosmo-web
 
             - name: Upload coverage artifacts
               if: matrix.os == 'ubuntu-latest'
@@ -52,7 +44,8 @@ jobs:
                   name: coverage-${{ matrix.os }}
                   path: |
                       coverage
-                      apps/cosmo-web/coverage
+                      apps/*/coverage
+                      packages/*/coverage
 
             - name: Install the Apple certificate for Signing
               if: runner.os == 'macOS'
@@ -98,8 +91,9 @@ jobs:
                   TAG_NAME="${FULL_TAG_REF#refs/tags/}"
                   # Remove a leading 'v' if present (e.g., 1.2.3)
                   VERSION_NUMBER="${TAG_NAME#v}"
-                  # Update version in package.json from tag(don't commit)
-                  npm version --no-git-tag-version $VERSION_NUMBER
+                  # Update version in root and desktop package.json from tag (don't commit)
+                  npm version --no-git-tag-version "$VERSION_NUMBER"
+                  npm version --no-git-tag-version --workspace=cosmo-desktop "$VERSION_NUMBER"
             - name: Check Apple release env vars
               if: runner.os == 'macOS'
               env:

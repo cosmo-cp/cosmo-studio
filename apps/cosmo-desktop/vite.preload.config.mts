@@ -11,7 +11,7 @@ export default defineConfig({
     build: {
         outDir: path.resolve(dirname, '.vite/preload'),
         lib: {
-            entry: './apps/cosmo-desktop/preload/index.ts',
+            entry: './preload/index.ts',
             formats: ['cjs'],
         },
         rollupOptions: {
