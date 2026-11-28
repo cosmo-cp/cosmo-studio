@@ -14,20 +14,6 @@ Cosmo Studio is a local-first AI workspace and chat application for Windows, mac
 - **Tasks & Workflows (Optional):** Turn on experimental Tasks and Workflows in Settings to run background tasks and build multi-step visual workflows.
 - **Light & Dark Themes:** Switch effortlessly between light and dark appearance modes.
 
-## Repository workspaces
-
-Cosmo Studio shares one interface and backend across an Electron desktop app and a local HTTP service. Each workspace README explains its role and how it connects to the rest of the project.
-
-| Workspace | Role |
-| --- | --- |
-| [Cosmo Desktop](apps/cosmo-desktop/README.md) | Electron app, native integrations, and packaging |
-| [Cosmo HTTP](apps/cosmo-http/README.md) | Local HTTP service and browser hosting |
-| [Cosmo Web](apps/cosmo-web/README.md) | Shared user interface |
-| [Backend Common](packages/backend-common/README.md) | Shared API controllers and execution services |
-| [Contracts](packages/contracts/README.md) | Shared API types and browser HTTP clients |
-| [Core](packages/core/README.md) | Domain logic, local persistence, and AI provider integration |
-| [Guardrails](packages/guardrails/README.md) | Prompt and sensitive data safeguards |
-
 ## Development setup
 
 After installing dependencies with `pnpm install`, follow the [desktop setup](apps/cosmo-desktop/README.md#run-and-package) or [HTTP setup](apps/cosmo-http/README.md#run-locally) for app-specific environment configuration and launch commands. Configure model provider credentials in the app.
