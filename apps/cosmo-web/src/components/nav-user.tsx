@@ -43,12 +43,16 @@ export function NavUser() {
         const handleKeyDown = (event: KeyboardEvent) => {
             if ((event.metaKey || event.ctrlKey) && event.key === '/') {
                 event.preventDefault();
-                setIsShortcutsOpen((prev) => !prev);
+                setIsShortcutsOpen((prev) => {
+                    return !prev;
+                });
             }
         };
 
         window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
+        return () => {
+            return window.removeEventListener('keydown', handleKeyDown);
+        };
     }, []);
 
     const displayName = user?.name?.trim() ? user.name : 'Gaurav';
@@ -71,7 +75,7 @@ export function NavUser() {
                     >
                         <div className="size-7 rounded-full bg-amber-600 text-white flex items-center justify-center font-semibold text-xs shrink-0 shadow-2xs overflow-hidden">
                             {user?.photo ? (
-                                /* eslint-disable-next-line @next/next/no-img-element */
+                                /* biome-ignore lint/performance/noImgElement: The image source is supplied at runtime. */
                                 <img src={user.photo} alt={displayName} className="size-full object-cover" />
                             ) : (
                                 displayInitials
@@ -135,7 +139,9 @@ export function NavUser() {
                             {/* Help center */}
                             <DropdownMenuItem
                                 className="flex items-center gap-3 px-2.5 py-2 rounded-xl cursor-pointer text-sm font-medium"
-                                onClick={() => openExternalUrl('https://cosmocp.com/docs/home')}
+                                onClick={() => {
+                                    return openExternalUrl('https://cosmocp.com/docs/home');
+                                }}
                             >
                                 <CircleHelp className="size-4 shrink-0" />
                                 <span>Help center</span>
@@ -144,7 +150,9 @@ export function NavUser() {
                             {/* Privacy center */}
                             <DropdownMenuItem
                                 className="flex items-center gap-3 px-2.5 py-2 rounded-xl cursor-pointer text-sm font-medium"
-                                onClick={() => openExternalUrl('https://cosmocp.com/docs/privacy-and-data')}
+                                onClick={() => {
+                                    return openExternalUrl('https://cosmocp.com/docs/privacy-and-data');
+                                }}
                             >
                                 <ShieldCheck className="size-4 shrink-0" />
                                 <span>Privacy guidance</span>
@@ -153,7 +161,9 @@ export function NavUser() {
                             {/* Release notes */}
                             <DropdownMenuItem
                                 className="flex items-center gap-3 px-2.5 py-2 rounded-xl cursor-pointer text-sm font-medium"
-                                onClick={() => openExternalUrl('https://cosmocp.com/docs/release-notes')}
+                                onClick={() => {
+                                    return openExternalUrl('https://cosmocp.com/docs/release-notes');
+                                }}
                             >
                                 <FilePenLine className="size-4 shrink-0" />
                                 <span>Release notes</span>
@@ -162,7 +172,9 @@ export function NavUser() {
                             {/* Download apps */}
                             <DropdownMenuItem
                                 className="flex items-center gap-3 px-2.5 py-2 rounded-xl cursor-pointer text-sm font-medium"
-                                onClick={() => openExternalUrl('https://cosmocp.com/download')}
+                                onClick={() => {
+                                    return openExternalUrl('https://cosmocp.com/download');
+                                }}
                             >
                                 <CircleArrowDown className="size-4 shrink-0" />
                                 <span>Download apps</span>
@@ -171,7 +183,9 @@ export function NavUser() {
                             {/* Keyboard shortcuts */}
                             <DropdownMenuItem
                                 className="flex items-center gap-3 px-2.5 py-2 rounded-xl cursor-pointer text-sm font-medium"
-                                onClick={() => setIsShortcutsOpen(true)}
+                                onClick={() => {
+                                    return setIsShortcutsOpen(true);
+                                }}
                             >
                                 <Keyboard className="size-4 shrink-0" />
                                 <span className="flex-1">Keyboard shortcuts</span>
@@ -182,9 +196,11 @@ export function NavUser() {
 
                             <DropdownMenuItem
                                 className="flex items-center gap-3 px-2.5 py-2 rounded-xl cursor-pointer text-sm font-medium"
-                                onClick={() =>
-                                    openExternalUrl('https://github.com/cosmo-cp/cosmo-studio/blob/main/LICENSE')
-                                }
+                                onClick={() => {
+                                    return openExternalUrl(
+                                        'https://github.com/cosmo-cp/cosmo-studio/blob/main/LICENSE',
+                                    );
+                                }}
                             >
                                 <FileText className="size-4 shrink-0" />
                                 <span>Software license</span>
@@ -193,7 +209,9 @@ export function NavUser() {
                             {/* Report a bug */}
                             <DropdownMenuItem
                                 className="flex items-center gap-3 px-2.5 py-2 rounded-xl cursor-pointer text-sm font-medium"
-                                onClick={() => openExternalUrl('https://github.com/cosmo-cp/cosmo-studio/issues')}
+                                onClick={() => {
+                                    return openExternalUrl('https://github.com/cosmo-cp/cosmo-studio/issues');
+                                }}
                             >
                                 <Bug className="size-4 shrink-0" />
                                 <span>Report a bug</span>

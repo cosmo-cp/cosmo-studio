@@ -39,7 +39,7 @@ import { useTheme } from 'next-themes';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Streamdown } from 'streamdown';
 
-const streamdownPlugins = { cjk, code, math, mermaid };
+const streamdownPlugins = { cjk: cjk, code: code, math: math, mermaid: mermaid };
 
 // Keep streaming reasoning visible until it has finished, then allow the reader to reopen it.
 function ReasoningTrace({ text, isStreaming }: { text: string; isStreaming: boolean }) {
@@ -51,17 +51,27 @@ function ReasoningTrace({ text, isStreaming }: { text: string; isStreaming: bool
         if (isStreaming) {
             hasStreamed.current = true;
             started.current ??= Date.now();
-            const timer = setTimeout(() => setOpen(true), 0);
-            return () => clearTimeout(timer);
+            const timer = setTimeout(() => {
+                return setOpen(true);
+            }, 0);
+            return () => {
+                return clearTimeout(timer);
+            };
         }
         if (started.current !== null) {
             const elapsed = Math.ceil((Date.now() - started.current) / 1000);
-            setTimeout(() => setDuration(elapsed), 0);
+            setTimeout(() => {
+                return setDuration(elapsed);
+            }, 0);
             started.current = null;
         }
         if (hasStreamed.current) {
-            const timer = setTimeout(() => setOpen(false), 1000);
-            return () => clearTimeout(timer);
+            const timer = setTimeout(() => {
+                return setOpen(false);
+            }, 1000);
+            return () => {
+                return clearTimeout(timer);
+            };
         }
     }, [isStreaming]);
     return (
@@ -131,7 +141,7 @@ const splitModelIdentifier = (modelIdentifier: string) => {
     if (modelParts.length === 0) {
         return { providerName: undefined, modelId: modelIdentifier };
     }
-    return { providerName, modelId: modelParts.join(':') };
+    return { providerName: providerName, modelId: modelParts.join(':') };
 };
 
 // Extract the model identifier from message metadata so UI can render per-model badges.
@@ -211,7 +221,12 @@ function computeMessageData(parts: UIMessage['parts']): MessageDerivedData {
         }
     }
 
-    return { reasoningParts, sourcesParts, hasTextContent, hasAnyContent };
+    return {
+        reasoningParts: reasoningParts,
+        sourcesParts: sourcesParts,
+        hasTextContent: hasTextContent,
+        hasAnyContent: hasAnyContent,
+    };
 }
 
 // --- Memoized ToolPartRenderer: prevents re-render of static tool parts ---
@@ -346,10 +361,9 @@ const MessageItem = memo(
         const isAssistant = message.role === 'assistant';
 
         // Single-pass computation of derived data
-        const { reasoningParts, sourcesParts, hasTextContent, hasAnyContent } = useMemo(
-            () => computeMessageData(message.parts),
-            [message.parts],
-        );
+        const { reasoningParts, sourcesParts, hasTextContent, hasAnyContent } = useMemo(() => {
+            return computeMessageData(message.parts);
+        }, [message.parts]);
 
         const isReasoningStreaming = status === 'streaming' && !hasTextContent;
         const isLoading =
@@ -443,7 +457,9 @@ const MessageItem = memo(
                                                     variant="ghost"
                                                     size="icon-sm"
                                                     aria-label="Copy"
-                                                    onClick={() => handleCopy(part.text)}
+                                                    onClick={() => {
+                                                        return handleCopy(part.text);
+                                                    }}
                                                 >
                                                     <CopyIcon className="size-3" />
                                                 </Button>
@@ -493,13 +509,15 @@ const MessageItem = memo(
                         <div className="flex min-w-0 flex-col gap-2">
                             {assistantName}
                             {reasoningParts.length > 0 &&
-                                reasoningParts.map((part, i) => (
-                                    <ReasoningTrace
-                                        key={`${message.id}-reasoning-${i}`}
-                                        isStreaming={isReasoningStreaming}
-                                        text={part.text}
-                                    />
-                                ))}
+                                reasoningParts.map((part, i) => {
+                                    return (
+                                        <ReasoningTrace
+                                            key={`${message.id}-reasoning-${i}`}
+                                            isStreaming={isReasoningStreaming}
+                                            text={part.text}
+                                        />
+                                    );
+                                })}
                             {sourcesParts.length > 0 && (
                                 <Trace className="not-prose mb-4">
                                     <TraceCollapsible>
@@ -513,24 +531,29 @@ const MessageItem = memo(
                                         </TraceCollapsibleTrigger>
                                         <TraceCollapsibleContent>
                                             <Trace>
-                                                {sourcesParts.map((part, idx) => (
-                                                    <a
-                                                        key={`${message.id}-source-${idx}`}
-                                                        href={part.url}
-                                                        rel="noreferrer"
-                                                        target="_blank"
-                                                    >
-                                                        <TraceLine>
-                                                            <TraceIcon>
-                                                                <GlobeIcon />
-                                                            </TraceIcon>
-                                                            <TraceTitle>
-                                                                {part.url}
-                                                                <span className="sr-only"> (opens in a new tab)</span>
-                                                            </TraceTitle>
-                                                        </TraceLine>
-                                                    </a>
-                                                ))}
+                                                {sourcesParts.map((part, idx) => {
+                                                    return (
+                                                        <a
+                                                            key={`${message.id}-source-${idx}`}
+                                                            href={part.url}
+                                                            rel="noreferrer"
+                                                            target="_blank"
+                                                        >
+                                                            <TraceLine>
+                                                                <TraceIcon>
+                                                                    <GlobeIcon />
+                                                                </TraceIcon>
+                                                                <TraceTitle>
+                                                                    {part.url}
+                                                                    <span className="sr-only">
+                                                                        {' '}
+                                                                        (opens in a new tab)
+                                                                    </span>
+                                                                </TraceTitle>
+                                                            </TraceLine>
+                                                        </a>
+                                                    );
+                                                })}
                                             </Trace>
                                         </TraceCollapsibleContent>
                                     </TraceCollapsible>
@@ -591,7 +614,11 @@ function PureMessages({
     const prevMatchIndexRef = useRef<number | null>(null);
 
     const providersByName = useMemo(() => {
-        return new Map(providers.map((provider) => [provider.name, provider]));
+        return new Map(
+            providers.map((provider) => {
+                return [provider.name, provider];
+            }),
+        );
     }, [providers]);
 
     const { matches, matchStartIndexMap } = useMemo(() => {
@@ -613,6 +640,7 @@ function PureMessages({
                     const partKey = `${m.id}-${pIndex}`;
                     newMatchStartIndexMap[partKey] = newMatches.length;
 
+                    // biome-ignore lint/suspicious/noAssignInExpressions: The loop advances through each match.
                     while ((index = text.indexOf(query, startIndex)) > -1) {
                         newMatches.push({ messageId: m.id, partIndex: pIndex });
                         startIndex = index + query.length;
@@ -654,7 +682,7 @@ function PureMessages({
             const label = modelId ?? modelIdentifier;
             map.set(message.id, {
                 identifier: modelIdentifier,
-                label,
+                label: label,
                 providerType: provider?.type,
             });
         });
@@ -694,7 +722,9 @@ function PureMessages({
                         if (element) {
                             element.scrollIntoView({ behavior: 'smooth', block: 'center' });
                             element.classList.add('bg-muted');
-                            fallbackResetTimer = window.setTimeout(() => element.classList.remove('bg-muted'), 2000);
+                            fallbackResetTimer = window.setTimeout(() => {
+                                return element.classList.remove('bg-muted');
+                            }, 2000);
                         }
                     }
                 }

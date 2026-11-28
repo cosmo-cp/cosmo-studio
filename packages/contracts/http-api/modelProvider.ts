@@ -1,4 +1,4 @@
-import type { ModelProviderCreateInput, ModelProviderLite, NewModel, ProviderWithModels } from 'core/dto';
+import type { ModelProviderLite, ModelProviderCreateInput, NewModel, ProviderWithModels } from 'core/dto';
 import type { ModelProviderApi } from '../contracts/modelProvider';
 import { callRpc } from './common';
 

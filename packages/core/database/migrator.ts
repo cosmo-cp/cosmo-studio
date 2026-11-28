@@ -8,13 +8,16 @@ import * as schema from './schema/schema';
 
 export const CORE_MIGRATIONS_TABLE = '__drizzle_migrations_core';
 
+// A journal distinguishes the Drizzle migrations from any other assets in the directory.
 function hasMigrationJournal(migrationDir: string): boolean {
     return fs.existsSync(path.join(migrationDir, 'meta', '_journal.json'));
 }
 
+// Bundles copy migrations next to the entry point, while source runs use Core's workspace.
 function resolveMigrationsFolder(): string {
     const candidates = [
         path.resolve(__dirname, './migrations/core'),
+        path.resolve(__dirname, '../migrations'),
         path.resolve(process.cwd(), 'migrations/core'),
         path.resolve(__dirname, './migrations'),
         path.resolve(process.cwd(), 'migrations'),

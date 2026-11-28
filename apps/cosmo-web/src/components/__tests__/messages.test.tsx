@@ -6,10 +6,13 @@ import type { UIMessage } from 'ai';
 import { describe, expect, it, vi } from 'vitest';
 
 class ResizeObserverMock {
+    // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
     observe() {}
 
+    // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
     unobserve() {}
 
+    // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
     disconnect() {}
 }
 
@@ -35,11 +38,13 @@ describe('Messages', () => {
     it('keeps new user messages in the bottom-following flow while responses stream', async () => {
         vi.stubGlobal('ResizeObserver', ResizeObserverMock);
         const user: UIMessage = { id: 'user-1', role: 'user', parts: [{ type: 'text', text: 'Hello' }] };
-        const view = (messages: UIMessage[], status: 'submitted' | 'streaming') => (
-            <StoreProvider appDataSource={createMockAppDataSource()}>
-                <Messages chatId="chat-1" messages={messages} status={status} />
-            </StoreProvider>
-        );
+        const view = (messages: UIMessage[], status: 'submitted' | 'streaming') => {
+            return (
+                <StoreProvider appDataSource={createMockAppDataSource()}>
+                    <Messages chatId="chat-1" messages={messages} status={status} />
+                </StoreProvider>
+            );
+        };
         const { rerender } = render(view([], 'submitted'));
         rerender(view([user], 'submitted'));
         const item = (await screen.findByText('Hello')).closest('[data-message-id]');
@@ -86,8 +91,8 @@ describe('Messages', () => {
     });
     it('closes finished tool calls and lets readers reopen them', async () => {
         vi.stubGlobal('ResizeObserver', ResizeObserverMock);
-        const message = (state: string) =>
-            [
+        const message = (state: string) => {
+            return [
                 {
                     id: 'message-1',
                     role: 'assistant',
@@ -96,18 +101,21 @@ describe('Messages', () => {
                             type: 'dynamic-tool',
                             toolCallId: 'call-1',
                             toolName: 'readFile',
-                            state,
+                            state: state,
                             input: { path: 'file.txt' },
                             output: 'contents',
                         },
                     ],
                 },
             ] as UIMessage[];
-        const view = (state: string) => (
-            <StoreProvider appDataSource={createMockAppDataSource()}>
-                <Messages chatId="chat-1" messages={message(state)} status="ready" />
-            </StoreProvider>
-        );
+        };
+        const view = (state: string) => {
+            return (
+                <StoreProvider appDataSource={createMockAppDataSource()}>
+                    <Messages chatId="chat-1" messages={message(state)} status="ready" />
+                </StoreProvider>
+            );
+        };
         const { rerender } = render(view('input-available'));
         const trigger = await screen.findByRole('button', { name: /readFile.*Running/ });
         expect(trigger).toHaveAttribute('aria-expanded', 'true');

@@ -1,5 +1,5 @@
+import type { NewMessage, Message } from 'core/dto';
 import type { UIMessage } from 'ai';
-import type { Message, NewMessage } from 'core/dto';
 import type { MessageApi } from '../contracts/message';
 import { callRpc } from './common';
 

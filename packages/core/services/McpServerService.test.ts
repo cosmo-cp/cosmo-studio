@@ -21,6 +21,9 @@ describe('McpServerService', () => {
     it('passes through getter methods', async () => {
         const now = new Date();
         const server: McpServer = {
+            organizationId: null,
+            userId: null,
+            toolApprovals: {},
             id: 'server-id',
             name: 'Server',
             description: null,
@@ -51,6 +54,9 @@ describe('McpServerService', () => {
     it('trims required fields when creating a server', async () => {
         const now = new Date();
         const created: McpServer = {
+            organizationId: null,
+            userId: null,
+            toolApprovals: {},
             id: 'created-id',
             name: 'My Server',
             description: null,
@@ -189,6 +195,9 @@ describe('McpServerService', () => {
     it('accepts stdio transport with optional config', async () => {
         const now = new Date();
         const created: McpServer = {
+            organizationId: null,
+            userId: null,
+            toolApprovals: {},
             id: 'created-stdio',
             name: 'Stdio Server',
             description: null,
@@ -215,6 +224,9 @@ describe('McpServerService', () => {
     it('normalizes updates and validates config using provided transport type', async () => {
         const now = new Date();
         const updated: McpServer = {
+            organizationId: null,
+            userId: null,
+            toolApprovals: {},
             id: 'server-id',
             name: 'Updated Name',
             description: null,
@@ -245,6 +257,9 @@ describe('McpServerService', () => {
     it('validates config using existing transport type when updating config only', async () => {
         const now = new Date();
         const existing: McpServer = {
+            organizationId: null,
+            userId: null,
+            toolApprovals: {},
             id: 'server-id',
             name: 'Existing',
             description: null,
@@ -298,6 +313,9 @@ describe('McpServerService', () => {
     it('enables, disables, and deletes servers', async () => {
         const now = new Date();
         const server: McpServer = {
+            organizationId: null,
+            userId: null,
+            toolApprovals: {},
             id: 'server-id',
             name: 'Server',
             description: null,

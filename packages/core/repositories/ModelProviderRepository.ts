@@ -30,7 +30,7 @@ export class ModelProviderRepository {
         if (columns.withApiKey) {
             return this.db.select().from(modelProvider);
         } else {
-            // eslint-disable-next-line @typescript-eslint/no-unused-vars
+            // biome-ignore lint/correctness/noUnusedVariables: Exclude the secret from the selected columns.
             const { apiKey, ...rest } = getTableColumns(modelProvider);
             return this.db.select({ ...rest }).from(modelProvider);
         }
@@ -85,9 +85,9 @@ export class ModelProviderRepository {
             apiKey: this.encryptApiKey(newProvider.apiKey),
         };
 
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        // biome-ignore lint/correctness/noUnusedVariables: Exclude the secret from the selected columns.
         const { apiKey, ...providerRest } = getTableColumns(modelProvider);
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        // biome-ignore lint/correctness/noUnusedVariables: Exclude the secret from the selected columns.
         const { providerId, ...modelRest } = getTableColumns(model);
 
         return this.db.transaction(async (tx) => {
@@ -129,9 +129,8 @@ export class ModelProviderRepository {
         updateObject: Partial<ModelProviderCreateInput>,
         newModels?: NewModel[],
     ): Promise<ProviderWithModels> {
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        // biome-ignore lint/correctness/noUnusedVariables: Exclude the secret from the selected columns.
         const { apiKey, ...providerRest } = getTableColumns(modelProvider);
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { providerId: _, ...modelRest } = getTableColumns(model);
 
         // If apiKey is being updated, always encrypt it before persistence.

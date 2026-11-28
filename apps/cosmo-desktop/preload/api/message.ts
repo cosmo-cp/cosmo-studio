@@ -1,6 +1,6 @@
-import type { MessageApi } from 'contracts/contracts/message';
-import type { NewMessage } from 'core/dto';
 import { ipcRenderer } from 'electron';
+import type { NewMessage } from 'core/dto';
+import type { MessageApi } from 'contracts/contracts/message';
 
 export const messageApi: MessageApi = {
     getByChat: (chatId: string) => {

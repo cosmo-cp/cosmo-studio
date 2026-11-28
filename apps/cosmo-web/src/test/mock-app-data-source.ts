@@ -21,164 +21,256 @@ type AppDataSourceOverrides = {
 export function createMockAppDataSource(overrides: AppDataSourceOverrides = {}): AppDataSource {
     return {
         chat: {
-            getAllChats: async () => [],
-            getChatById: async () => undefined,
-            createChat: async (newChat) => ({
-                id: 'mock-chat-id',
-                organizationId: null,
-                userId: null,
-                title: newChat.title ?? 'New Chat',
-                createdAt: new Date(),
-                updatedAt: new Date(),
-                pinned: false,
-                pinnedAt: null,
-                selectedProvider: null,
-                selectedModelId: null,
-                selectedRuntime: 'model',
-                selectedAgentId: null,
-                selectedPersonaId: null,
-                selected: true,
-                lastMessage: null,
-                lastMessageAt: null,
-                workspaceId: null,
-            }),
+            getAllChats: async () => {
+                return [];
+            },
+            getChatById: async () => {
+                return undefined;
+            },
+            createChat: async (newChat) => {
+                return {
+                    id: 'mock-chat-id',
+                    organizationId: null,
+                    userId: null,
+                    title: newChat.title ?? 'New Chat',
+                    createdAt: new Date(),
+                    updatedAt: new Date(),
+                    pinned: false,
+                    pinnedAt: null,
+                    selectedProvider: null,
+                    selectedModelId: null,
+                    selectedRuntime: 'model',
+                    selectedAgentId: null,
+                    selectedPersonaId: null,
+                    selected: true,
+                    lastMessage: null,
+                    lastMessageAt: null,
+                    workspaceId: null,
+                };
+            },
             updateChat: async () => {
                 throw new Error('chat.updateChat not mocked');
             },
-            updateSelectedChat: async () => undefined,
-            deleteChat: async () => undefined,
-            updatePinnedStatusForChat: async () => undefined,
-            getSelectedModelForChat: async () => null,
-            updateSelectedModelForChat: async () => undefined,
-            updateSelectedAgentForChat: async () => undefined,
-            updateSelectedPersonaForChat: async () => undefined,
-            updateSelectedWorkspaceForChat: async () => undefined,
+            updateSelectedChat: async () => {
+                return undefined;
+            },
+            deleteChat: async () => {
+                return undefined;
+            },
+            updatePinnedStatusForChat: async () => {
+                return undefined;
+            },
+            getSelectedModelForChat: async () => {
+                return null;
+            },
+            updateSelectedModelForChat: async () => {
+                return undefined;
+            },
+            updateSelectedAgentForChat: async () => {
+                return undefined;
+            },
+            updateSelectedPersonaForChat: async () => {
+                return undefined;
+            },
+            updateSelectedWorkspaceForChat: async () => {
+                return undefined;
+            },
             ...overrides.chat,
         },
         message: {
-            getByChat: async () => [],
+            getByChat: async () => {
+                return [];
+            },
             save: async () => {
                 throw new Error('message.save not mocked');
             },
-            update: async () => undefined,
-            delete: async () => undefined,
+            update: async () => {
+                return undefined;
+            },
+            delete: async () => {
+                return undefined;
+            },
             ...overrides.message,
         },
         command: {
-            listAll: async () => [],
+            listAll: async () => {
+                return [];
+            },
             create: async () => {
                 throw new Error('command.create not mocked');
             },
             update: async () => {
                 throw new Error('command.update not mocked');
             },
-            delete: async () => undefined,
-            execute: async () => ({
-                name: '/noop',
-                resolvedText: '',
-            }),
+            delete: async () => {
+                return undefined;
+            },
+            execute: async () => {
+                return {
+                    name: '/noop',
+                    resolvedText: '',
+                };
+            },
             ...overrides.command,
         },
         persona: {
-            getAll: async () => [],
-            getById: async () => undefined,
-            getByName: async () => undefined,
+            getAll: async () => {
+                return [];
+            },
+            getById: async () => {
+                return undefined;
+            },
+            getByName: async () => {
+                return undefined;
+            },
             create: async () => {
                 throw new Error('persona.create not mocked');
             },
             update: async () => {
                 throw new Error('persona.update not mocked');
             },
-            delete: async () => undefined,
+            delete: async () => {
+                return undefined;
+            },
             ...overrides.persona,
         },
         modelProvider: {
-            getProviderForId: async () => undefined,
-            getProviders: async () => [],
-            getProvidersWithModels: async () => [],
-            getAvailableModelsFromProviders: async () => [],
+            getProviderForId: async () => {
+                return undefined;
+            },
+            getProviders: async () => {
+                return [];
+            },
+            getProvidersWithModels: async () => {
+                return [];
+            },
+            getAvailableModelsFromProviders: async () => {
+                return [];
+            },
             addProvider: async () => {
                 throw new Error('modelProvider.addProvider not mocked');
             },
             updateProvider: async () => {
                 throw new Error('modelProvider.updateProvider not mocked');
             },
-            deleteProvider: async () => undefined,
+            deleteProvider: async () => {
+                return undefined;
+            },
             ...overrides.modelProvider,
         },
         webSearch: {
-            getConfig: async () => null,
+            getConfig: async () => {
+                return null;
+            },
             saveConfig: async () => {
                 throw new Error('webSearch.saveConfig not mocked');
             },
-            deleteConfig: async () => undefined,
+            deleteConfig: async () => {
+                return undefined;
+            },
             ...overrides.webSearch,
         },
         mcpServer: {
-            getAll: async () => [],
-            getAllEnabled: async () => [],
-            getById: async () => undefined,
-            getByName: async () => undefined,
+            getAll: async () => {
+                return [];
+            },
+            getAllEnabled: async () => {
+                return [];
+            },
+            getById: async () => {
+                return undefined;
+            },
+            getByName: async () => {
+                return undefined;
+            },
             create: async () => {
                 throw new Error('mcpServer.create not mocked');
             },
             update: async () => {
                 throw new Error('mcpServer.update not mocked');
             },
-            delete: async () => undefined,
+            delete: async () => {
+                return undefined;
+            },
             enable: async () => {
                 throw new Error('mcpServer.enable not mocked');
             },
             disable: async () => {
                 throw new Error('mcpServer.disable not mocked');
             },
-            refreshClient: async () => undefined,
-            getClientCount: async () => 0,
-            getServerTools: async () => [],
+            refreshClient: async () => {
+                return undefined;
+            },
+            getClientCount: async () => {
+                return 0;
+            },
+            getServerTools: async () => {
+                return [];
+            },
             updateToolApproval: async () => {
                 throw new Error('mcpServer.updateToolApproval not mocked');
             },
             ...overrides.mcpServer,
         },
         acpAgent: {
-            getAll: async () => [],
+            getAll: async () => {
+                return [];
+            },
             create: async () => {
                 throw new Error('acpAgent.create not mocked');
             },
             update: async () => {
                 throw new Error('acpAgent.update not mocked');
             },
-            delete: async () => undefined,
+            delete: async () => {
+                return undefined;
+            },
             enable: async () => {
                 throw new Error('acpAgent.enable not mocked');
             },
             disable: async () => {
                 throw new Error('acpAgent.disable not mocked');
             },
-            getRegistry: async () => ({ version: 'test', fetchedAt: null, agents: [] }),
-            refreshRegistry: async () => ({ version: 'test', fetchedAt: new Date(), agents: [] }),
+            getRegistry: async () => {
+                return { version: 'test', fetchedAt: null, agents: [] };
+            },
+            refreshRegistry: async () => {
+                return { version: 'test', fetchedAt: new Date(), agents: [] };
+            },
             installFromRegistry: async () => {
                 throw new Error('acpAgent.installFromRegistry not mocked');
             },
-            test: async () => ({ ok: true, message: 'ok' }),
+            test: async () => {
+                return { ok: true, message: 'ok' };
+            },
             ...overrides.acpAgent,
         },
         workflow: {
-            list: async () => [],
-            get: async () => undefined,
-            create: async (input) => ({
-                id: crypto.randomUUID(),
-                organizationId: null,
-                userId: null,
-                title: input.title,
-                summary: input.summary ?? null,
-                status: 'active',
-                latestVersion: 1,
-                createdAt: new Date(),
-                updatedAt: new Date(),
-            }),
-            update: async () => undefined,
-            delete: async () => undefined,
+            list: async () => {
+                return [];
+            },
+            get: async () => {
+                return undefined;
+            },
+            create: async (input) => {
+                return {
+                    id: crypto.randomUUID(),
+                    organizationId: null,
+                    userId: null,
+                    title: input.title,
+                    summary: input.summary ?? null,
+                    status: 'active',
+                    latestVersion: 1,
+                    createdAt: new Date(),
+                    updatedAt: new Date(),
+                };
+            },
+            update: async () => {
+                return undefined;
+            },
+            delete: async () => {
+                return undefined;
+            },
             saveGraph: async (id, graph) => {
                 const now = new Date();
                 return {
@@ -187,7 +279,7 @@ export function createMockAppDataSource(overrides: AppDataSourceOverrides = {}):
                     userId: null,
                     workflowId: id,
                     version: 1,
-                    graph,
+                    graph: graph,
                     createdAt: now,
                     updatedAt: now,
                 };
@@ -208,13 +300,21 @@ export function createMockAppDataSource(overrides: AppDataSourceOverrides = {}):
                     updatedAt: now,
                 };
             },
-            runCancel: async () => undefined,
-            runGet: async () => undefined,
+            runCancel: async () => {
+                return undefined;
+            },
+            runGet: async () => {
+                return undefined;
+            },
             ...overrides.workflow,
         },
         task: {
-            list: async () => [],
-            get: async () => undefined,
+            list: async () => {
+                return [];
+            },
+            get: async () => {
+                return undefined;
+            },
             create: async () => {
                 throw new Error('task.create not mocked');
             },
@@ -227,105 +327,164 @@ export function createMockAppDataSource(overrides: AppDataSourceOverrides = {}):
             overrideStatus: async () => {
                 throw new Error('task.overrideStatus not mocked');
             },
-            link: async () => undefined,
-            unlink: async () => undefined,
+            link: async () => {
+                return undefined;
+            },
+            unlink: async () => {
+                return undefined;
+            },
             execute: async () => {
                 throw new Error('task.execute not mocked');
             },
-            cancel: async () => undefined,
-            listComments: async () => [],
+            cancel: async () => {
+                return undefined;
+            },
+            listComments: async () => {
+                return [];
+            },
             createComment: async () => {
                 throw new Error('task.createComment not mocked');
             },
             ...overrides.task,
         },
         workspace: {
-            list: async () => [],
-            get: async () => undefined,
+            list: async () => {
+                return [];
+            },
+            get: async () => {
+                return undefined;
+            },
             create: async () => {
                 throw new Error('workspace.create not mocked');
             },
             update: async () => {
                 throw new Error('workspace.update not mocked');
             },
-            delete: async () => false,
-            pickFolder: async () => null,
-            checkReachability: async () => ({ reachable: true }),
-            checkAllReachability: async () => ({}),
+            delete: async () => {
+                return false;
+            },
+            pickFolder: async () => {
+                return null;
+            },
+            checkReachability: async () => {
+                return { reachable: true };
+            },
+            checkAllReachability: async () => {
+                return {};
+            },
             ...overrides.workspace,
         },
         user: {
-            evaluateExperimentalFlags: async () => ({ tasks: true, workflow: true }),
+            evaluateExperimentalFlags: async () => {
+                return { tasks: true, workflow: true };
+            },
+            // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
             saveExperimentalFlag: async () => {},
-            getProfile: async () => ({
-                name: 'Gaurav',
-                initials: 'GA',
-                photo: null,
-                isConfigured: true,
-            }),
-            saveProfile: async (input) => ({
-                name: input.name,
-                initials: input.name.slice(0, 2).toUpperCase(),
-                photo: input.photo ?? null,
-                isConfigured: true,
-            }),
+            getProfile: async () => {
+                return {
+                    name: 'Gaurav',
+                    initials: 'GA',
+                    photo: null,
+                    isConfigured: true,
+                };
+            },
+            saveProfile: async (input) => {
+                return {
+                    name: input.name,
+                    initials: input.name.slice(0, 2).toUpperCase(),
+                    photo: input.photo ?? null,
+                    isConfigured: true,
+                };
+            },
             ...overrides.user,
         },
         guardrails: {
-            getConfig: async () => ({
-                id: 'mock-guardrails-id',
-                createdAt: new Date(),
-                updatedAt: null,
-                enabled: true,
-                injectionEnabled: true,
-                injectionMode: 'heuristic',
-                injectionThreshold: 0.7,
-                leakageEnabled: true,
-                leakageMode: 'heuristic',
-                leakageThreshold: 0.7,
-                piiEnabled: true,
-                piiMode: 'redact',
-                secretEnabled: true,
-                secretMode: 'block',
-            }),
-            saveConfig: async (input) => ({
-                id: 'mock-guardrails-id',
-                createdAt: new Date(),
-                updatedAt: new Date(),
-                ...input,
-            }),
-            evaluate: async (text) => ({
-                passed: true,
-                blocked: false,
-                redacted: false,
-                violations: [],
-                sanitizedText: text,
-                originalText: text,
-            }),
+            getConfig: async () => {
+                return {
+                    id: 'mock-guardrails-id',
+                    createdAt: new Date(),
+                    updatedAt: null,
+                    enabled: true,
+                    injectionEnabled: true,
+                    injectionMode: 'heuristic',
+                    injectionThreshold: 0.7,
+                    leakageEnabled: true,
+                    leakageMode: 'heuristic',
+                    leakageThreshold: 0.7,
+                    piiEnabled: true,
+                    piiMode: 'redact',
+                    secretEnabled: true,
+                    secretMode: 'block',
+                };
+            },
+            saveConfig: async (input) => {
+                return {
+                    id: 'mock-guardrails-id',
+                    createdAt: new Date(),
+                    updatedAt: new Date(),
+                    ...input,
+                };
+            },
+            evaluate: async (text) => {
+                return {
+                    passed: true,
+                    blocked: false,
+                    redacted: false,
+                    violations: [],
+                    sanitizedText: text,
+                    originalText: text,
+                };
+            },
             ...overrides.guardrails,
         },
         streaming: {
-            sendMessage: () => undefined,
-            abortMessage: () => undefined,
-            runStreamStart: () => undefined,
-            runStreamAbort: () => undefined,
-            onData: () => undefined,
-            onEnd: () => undefined,
-            onError: () => undefined,
-            removeListeners: () => undefined,
+            sendMessage: () => {
+                return undefined;
+            },
+            abortMessage: () => {
+                return undefined;
+            },
+            runStreamStart: () => {
+                return undefined;
+            },
+            runStreamAbort: () => {
+                return undefined;
+            },
+            onData: () => {
+                return undefined;
+            },
+            onEnd: () => {
+                return undefined;
+            },
+            onError: () => {
+                return undefined;
+            },
+            removeListeners: () => {
+                return undefined;
+            },
             ...overrides.streaming,
         },
         skill: {
-            getAll: async () => [],
-            getByName: async () => undefined,
-            getContent: async () => undefined,
-            upload: async (input) => ({
-                name: input.name ?? 'uploaded-skill',
-                description: 'Mock uploaded skill',
-                path: `/mock/skills/${input.name ?? 'uploaded-skill'}`,
-                isBuiltIn: false,
-            }),
-            delete: async () => true,
+            getAll: async () => {
+                return [];
+            },
+            getByName: async () => {
+                return undefined;
+            },
+            getContent: async () => {
+                return undefined;
+            },
+            upload: async (input) => {
+                return {
+                    name: input.name ?? 'uploaded-skill',
+                    description: 'Mock uploaded skill',
+                    path: `/mock/skills/${input.name ?? 'uploaded-skill'}`,
+                    isBuiltIn: false,
+                };
+            },
+            delete: async () => {
+                return true;
+            },
             ...overrides.skill,
         },
     };

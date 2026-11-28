@@ -18,6 +18,8 @@ describe('McpClientManager', () => {
         const now = new Date();
         return {
             id: 'server-id',
+            organizationId: null,
+            userId: null,
             name: 'Server',
             description: null,
             transportType: 'sse',
@@ -31,6 +33,7 @@ describe('McpClientManager', () => {
     };
 
     beforeEach(() => {
+        // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
         consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
         mcpServerService = {
             getAllEnabled: vi.fn(),

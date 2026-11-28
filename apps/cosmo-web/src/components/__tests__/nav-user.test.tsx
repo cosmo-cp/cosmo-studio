@@ -11,29 +11,40 @@ import { SWRConfig } from 'swr';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 class ResizeObserverMock {
+    // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
     observe() {}
+    // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
     unobserve() {}
+    // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
     disconnect() {}
 }
 
-vi.mock('next/link', () => ({
-    default: ({ children, href, ...props }: ComponentProps<'a'> & { href: string; prefetch?: boolean }) => {
-        const { prefetch, ...anchorProps } = props;
-        void prefetch;
+vi.mock('next/link', () => {
+    return {
+        default: ({ children, href, ...props }: ComponentProps<'a'> & { href: string; prefetch?: boolean }) => {
+            const { prefetch, ...anchorProps } = props;
+            void prefetch;
 
-        return (
-            <a href={href} {...anchorProps}>
-                {children}
-            </a>
-        );
-    },
-}));
+            return (
+                <a href={href} {...anchorProps}>
+                    {children}
+                </a>
+            );
+        },
+    };
+});
 
 function renderNavUser(customStore?: ReturnType<typeof createAppStore>) {
     const store = customStore ?? createAppStore(createMockAppDataSource());
 
     return render(
-        <SWRConfig value={{ provider: () => new Map() }}>
+        <SWRConfig
+            value={{
+                provider: () => {
+                    return new Map();
+                },
+            }}
+        >
             <TooltipProvider>
                 <StoreContext.Provider value={store}>
                     <SidebarProvider>
@@ -87,7 +98,9 @@ describe('NavUser', () => {
 
     it('renders all help submenu options and opens their links', async () => {
         const user = userEvent.setup();
-        const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+        const openSpy = vi.spyOn(window, 'open').mockImplementation(() => {
+            return null;
+        });
 
         renderNavUser();
 
@@ -145,12 +158,14 @@ describe('NavUser', () => {
         const store = createAppStore(
             createMockAppDataSource({
                 user: {
-                    getProfile: async () => ({
-                        name: 'Gaurav',
-                        initials: 'GA',
-                        photo: 'data:image/png;base64,myavatar',
-                        isConfigured: true,
-                    }),
+                    getProfile: async () => {
+                        return {
+                            name: 'Gaurav',
+                            initials: 'GA',
+                            photo: 'data:image/png;base64,myavatar',
+                            isConfigured: true,
+                        };
+                    },
                 },
             }),
         );

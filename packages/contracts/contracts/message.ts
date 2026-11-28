@@ -1,5 +1,5 @@
+import type { NewMessage, Message } from 'core/dto';
 import type { UIMessage } from 'ai';
-import type { Message, NewMessage } from 'core/dto';
 
 export interface MessageApi {
     getByChat(chatId: string): Promise<UIMessage[]>;

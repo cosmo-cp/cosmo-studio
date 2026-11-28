@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setCoreLogger } from '../platform/CoreLogger';
@@ -34,7 +35,7 @@ describe('runMigrations', () => {
 
         await runMigrations({ execute: executeMock } as never);
 
-        const expectedDir = path.resolve(process.cwd(), 'migrations/core');
+        const expectedDir = path.resolve(__dirname, '../migrations');
         expect(executeMock).toHaveBeenCalledTimes(1);
         expect(migrateMock).toHaveBeenCalledWith(expect.anything(), {
             migrationsFolder: expectedDir,
@@ -44,6 +45,25 @@ describe('runMigrations', () => {
         expect(logger.info).toHaveBeenCalledWith('Migrations checked/applied successfully in 60 ms.');
 
         nowSpy.mockRestore();
+    });
+
+    it('prefers the migration journal beside the bundled entry point', async () => {
+        const bundledDirectory = path.resolve(__dirname, 'migrations/core');
+        const existsSync = fs.existsSync.bind(fs);
+        const journalSpy = vi.spyOn(fs, 'existsSync').mockImplementation((file) => {
+            return file === path.join(bundledDirectory, 'meta', '_journal.json') || existsSync(file);
+        });
+
+        try {
+            await runMigrations({} as never);
+
+            expect(migrateMock).toHaveBeenCalledWith(expect.anything(), {
+                migrationsFolder: bundledDirectory,
+                migrationsTable: CORE_MIGRATIONS_TABLE,
+            });
+        } finally {
+            journalSpy.mockRestore();
+        }
     });
 
     it('skips ledger sync when client execute is unavailable and wraps migration failures', async () => {

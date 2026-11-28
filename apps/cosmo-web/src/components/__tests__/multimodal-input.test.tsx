@@ -13,10 +13,13 @@ import type { AcpAgentView, Chat, Persona, ProviderWithModels, WebSearchConfigVi
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 class ResizeObserverMock {
+    // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
     observe() {}
 
+    // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
     unobserve() {}
 
+    // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
     disconnect() {}
 }
 
@@ -107,7 +110,9 @@ function buildPersona(overrides: Partial<Persona> = {}): Persona {
 describe('MultimodalInput', () => {
     beforeEach(() => {
         vi.stubGlobal('ResizeObserver', ResizeObserverMock);
-        HTMLElement.prototype.hasPointerCapture = vi.fn(() => false);
+        HTMLElement.prototype.hasPointerCapture = vi.fn(() => {
+            return false;
+        });
         HTMLElement.prototype.setPointerCapture = vi.fn();
         HTMLElement.prototype.releasePointerCapture = vi.fn();
         HTMLElement.prototype.scrollIntoView = vi.fn();
@@ -115,17 +120,26 @@ describe('MultimodalInput', () => {
 
     it('sends an attached file as a data URL when Enter is pressed', async () => {
         const user = userEvent.setup();
-        const sendMessage = vi.fn(async () => undefined);
+        const sendMessage = vi.fn(async () => {
+            return undefined;
+        });
         vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:attachment');
+        // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
         const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
-        const fetchMock = vi
-            .spyOn(globalThis, 'fetch')
-            .mockResolvedValue({ blob: async () => new Blob(['hello'], { type: 'text/plain' }) } as Response);
+        const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+            blob: async () => {
+                return new Blob(['hello'], { type: 'text/plain' });
+            },
+        } as Response);
         render(
             <TooltipProvider>
                 <StoreProvider
                     appDataSource={createMockAppDataSource({
-                        modelProvider: { getProvidersWithModels: async () => [buildProvider()] },
+                        modelProvider: {
+                            getProvidersWithModels: async () => {
+                                return [buildProvider()];
+                            },
+                        },
                     })}
                 >
                     <MultimodalInput
@@ -148,16 +162,18 @@ describe('MultimodalInput', () => {
         );
         expect(screen.getByText('hello.txt')).toBeInTheDocument();
         await user.type(screen.getByRole('textbox'), 'Read this{Enter}');
-        await waitFor(() =>
-            expect(sendMessage).toHaveBeenCalledWith(
+        await waitFor(() => {
+            return expect(sendMessage).toHaveBeenCalledWith(
                 expect.objectContaining({
                     text: 'Read this',
                     files: [expect.objectContaining({ filename: 'hello.txt', url: 'data:text/plain;base64,aGVsbG8=' })],
                 }),
                 expect.anything(),
-            ),
-        );
-        await waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:attachment'));
+            );
+        });
+        await waitFor(() => {
+            return expect(revoke).toHaveBeenCalledWith('blob:attachment');
+        });
         fetchMock.mockRestore();
     });
 
@@ -191,14 +207,22 @@ describe('MultimodalInput', () => {
         const { container } = render(
             <TooltipProvider>
                 <StoreProvider
-                    appDataSource={createMockAppDataSource({ acpAgent: { getAll: async () => [agent, nextAgent] } })}
+                    appDataSource={createMockAppDataSource({
+                        acpAgent: {
+                            getAll: async () => {
+                                return [agent, nextAgent];
+                            },
+                        },
+                    })}
                 >
                     <MultimodalInput
                         chat={buildChat({ selectedRuntime: 'agent', selectedAgentId: agent.id })}
                         hideWebSearchControls
                         messages={[]}
                         status="ready"
-                        sendMessage={vi.fn(async () => undefined)}
+                        sendMessage={vi.fn(async () => {
+                            return undefined;
+                        })}
                         onModelChange={vi.fn()}
                         onAgentChange={onAgentChange}
                         onPersonaChange={vi.fn()}
@@ -210,7 +234,9 @@ describe('MultimodalInput', () => {
         );
 
         const trigger = screen.getByRole('combobox');
-        await waitFor(() => expect(trigger).toHaveTextContent(agent.name));
+        await waitFor(() => {
+            return expect(trigger).toHaveTextContent(agent.name);
+        });
         onAgentChange.mockClear();
 
         const nativeSelect = container.querySelector('select');
@@ -232,7 +258,9 @@ describe('MultimodalInput', () => {
     it('shows web search choices from the shared app data source and reports selection changes', async () => {
         const user = userEvent.setup();
         const onWebSearchChange = vi.fn();
-        const sendMessage = vi.fn(async () => undefined);
+        const sendMessage = vi.fn(async () => {
+            return undefined;
+        });
         const exaConfig: WebSearchConfigView = {
             id: 'exa-config-1',
             createdAt: new Date('2026-03-18T00:00:00.000Z'),
@@ -247,13 +275,19 @@ describe('MultimodalInput', () => {
                 <StoreProvider
                     appDataSource={createMockAppDataSource({
                         modelProvider: {
-                            getProvidersWithModels: async () => [buildProvider()],
+                            getProvidersWithModels: async () => {
+                                return [buildProvider()];
+                            },
                         },
                         persona: {
-                            getAll: async () => [buildPersona()],
+                            getAll: async () => {
+                                return [buildPersona()];
+                            },
                         },
                         webSearch: {
-                            getConfig: async () => exaConfig,
+                            getConfig: async () => {
+                                return exaConfig;
+                            },
                         },
                     })}
                 >
@@ -292,10 +326,14 @@ describe('MultimodalInput', () => {
                 <StoreProvider
                     appDataSource={createMockAppDataSource({
                         modelProvider: {
-                            getProvidersWithModels: async () => [buildProvider()],
+                            getProvidersWithModels: async () => {
+                                return [buildProvider()];
+                            },
                         },
                         persona: {
-                            getAll: async () => [buildPersona()],
+                            getAll: async () => {
+                                return [buildPersona()];
+                            },
                         },
                     })}
                 >
@@ -303,7 +341,9 @@ describe('MultimodalInput', () => {
                         chat={buildChat()}
                         messages={[] as UIMessage[]}
                         status="ready"
-                        sendMessage={vi.fn(async () => undefined)}
+                        sendMessage={vi.fn(async () => {
+                            return undefined;
+                        })}
                         onModelChange={vi.fn()}
                         onAgentChange={vi.fn()}
                         onPersonaChange={onPersonaChange}
@@ -329,10 +369,14 @@ describe('MultimodalInput', () => {
                 <StoreProvider
                     appDataSource={createMockAppDataSource({
                         modelProvider: {
-                            getProvidersWithModels: async () => [buildProvider()],
+                            getProvidersWithModels: async () => {
+                                return [buildProvider()];
+                            },
                         },
                         persona: {
-                            getAll: async () => [buildPersona()],
+                            getAll: async () => {
+                                return [buildPersona()];
+                            },
                         },
                     })}
                 >
@@ -342,7 +386,9 @@ describe('MultimodalInput', () => {
                         })}
                         messages={[] as UIMessage[]}
                         status="ready"
-                        sendMessage={vi.fn(async () => undefined)}
+                        sendMessage={vi.fn(async () => {
+                            return undefined;
+                        })}
                         onModelChange={vi.fn()}
                         onAgentChange={vi.fn()}
                         onPersonaChange={vi.fn()}
@@ -360,14 +406,18 @@ describe('MultimodalInput', () => {
 
     it('hides the persona selector when no personas exist and leaves @ input untouched', async () => {
         const user = userEvent.setup();
-        const sendMessage = vi.fn(async () => undefined);
+        const sendMessage = vi.fn(async () => {
+            return undefined;
+        });
 
         render(
             <TooltipProvider>
                 <StoreProvider
                     appDataSource={createMockAppDataSource({
                         modelProvider: {
-                            getProvidersWithModels: async () => [buildProvider()],
+                            getProvidersWithModels: async () => {
+                                return [buildProvider()];
+                            },
                         },
                     })}
                 >
@@ -416,17 +466,23 @@ describe('MultimodalInput', () => {
 
     it('hides agent controls and falls back to model submission when configured', async () => {
         const user = userEvent.setup();
-        const sendMessage = vi.fn(async () => undefined);
+        const sendMessage = vi.fn(async () => {
+            return undefined;
+        });
 
         render(
             <TooltipProvider>
                 <StoreProvider
                     appDataSource={createMockAppDataSource({
                         modelProvider: {
-                            getProvidersWithModels: async () => [buildProvider()],
+                            getProvidersWithModels: async () => {
+                                return [buildProvider()];
+                            },
                         },
                         persona: {
-                            getAll: async () => [buildPersona()],
+                            getAll: async () => {
+                                return [buildPersona()];
+                            },
                         },
                     })}
                 >
@@ -480,7 +536,9 @@ describe('MultimodalInput', () => {
 
     it('hides web search controls and submits without web search metadata when configured', async () => {
         const user = userEvent.setup();
-        const sendMessage = vi.fn(async () => undefined);
+        const sendMessage = vi.fn(async () => {
+            return undefined;
+        });
         const exaConfig: WebSearchConfigView = {
             id: 'exa-config-1',
             createdAt: new Date('2026-03-18T00:00:00.000Z'),
@@ -495,13 +553,19 @@ describe('MultimodalInput', () => {
                 <StoreProvider
                     appDataSource={createMockAppDataSource({
                         modelProvider: {
-                            getProvidersWithModels: async () => [buildProvider()],
+                            getProvidersWithModels: async () => {
+                                return [buildProvider()];
+                            },
                         },
                         persona: {
-                            getAll: async () => [buildPersona()],
+                            getAll: async () => {
+                                return [buildPersona()];
+                            },
                         },
                         webSearch: {
-                            getConfig: async () => exaConfig,
+                            getConfig: async () => {
+                                return exaConfig;
+                            },
                         },
                     })}
                 >
@@ -551,7 +615,9 @@ describe('MultimodalInput', () => {
 
     it('renders workspace selector and submits with workspaceId in agent mode', async () => {
         const user = userEvent.setup();
-        const sendMessage = vi.fn(async () => undefined);
+        const sendMessage = vi.fn(async () => {
+            return undefined;
+        });
         const agent: AcpAgentView = {
             id: 'agent-1',
             organizationId: null,
@@ -590,8 +656,16 @@ describe('MultimodalInput', () => {
             <TooltipProvider>
                 <StoreProvider
                     appDataSource={createMockAppDataSource({
-                        acpAgent: { getAll: async () => [agent] },
-                        workspace: { list: async () => [mockWorkspace] },
+                        acpAgent: {
+                            getAll: async () => {
+                                return [agent];
+                            },
+                        },
+                        workspace: {
+                            list: async () => {
+                                return [mockWorkspace];
+                            },
+                        },
                     })}
                 >
                     <MultimodalInput
@@ -679,8 +753,16 @@ describe('MultimodalInput', () => {
             <TooltipProvider>
                 <StoreProvider
                     appDataSource={createMockAppDataSource({
-                        acpAgent: { getAll: async () => [agent] },
-                        workspace: { list: async () => [mockWorkspace] },
+                        acpAgent: {
+                            getAll: async () => {
+                                return [agent];
+                            },
+                        },
+                        workspace: {
+                            list: async () => {
+                                return [mockWorkspace];
+                            },
+                        },
                     })}
                 >
                     <MultimodalInput
@@ -688,7 +770,9 @@ describe('MultimodalInput', () => {
                         hideWebSearchControls
                         messages={[{ id: 'msg-1', role: 'user', content: 'test', parts: [] } as UIMessage]}
                         status="ready"
-                        sendMessage={vi.fn(async () => undefined)}
+                        sendMessage={vi.fn(async () => {
+                            return undefined;
+                        })}
                         selectedWorkspaceId="ws-1"
                         isWorkspaceLocked={true}
                         onModelChange={vi.fn()}

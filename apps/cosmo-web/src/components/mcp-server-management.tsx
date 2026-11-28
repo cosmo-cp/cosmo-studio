@@ -18,6 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { CONFIG_PLACEHOLDER, useMcpServerPageState } from '@/features/mcp-servers/use-mcp-server-page-state';
 import { ChevronDown, ChevronRight, Edit, Plus, RefreshCw, Trash2, Wrench } from 'lucide-react';
+// biome-ignore lint/correctness/noUnresolvedImports: Biome does not recognize React's Fragment export.
 import { Fragment } from 'react';
 
 export function McpServerManagement() {
@@ -102,7 +103,9 @@ export function McpServerManagement() {
                                                     variant="ghost"
                                                     size="icon"
                                                     className="h-6 w-6"
-                                                    onClick={() => toggleServerTools(server.id)}
+                                                    onClick={() => {
+                                                        return toggleServerTools(server.id);
+                                                    }}
                                                     disabled={!server.enabled}
                                                     aria-label={isExpanded ? 'Collapse tools' : 'Expand tools'}
                                                 >
@@ -117,7 +120,9 @@ export function McpServerManagement() {
                                                 <Switch
                                                     size="sm"
                                                     checked={server.enabled}
-                                                    onCheckedChange={() => void toggleServerEnabled(server)}
+                                                    onCheckedChange={() => {
+                                                        return void toggleServerEnabled(server);
+                                                    }}
                                                     aria-label={`Toggle ${server.name}`}
                                                 />
                                             </TableCell>
@@ -141,7 +146,9 @@ export function McpServerManagement() {
                                                     size="icon"
                                                     variant="ghost"
                                                     aria-label={`Edit ${server.name}`}
-                                                    onClick={() => editServer(server)}
+                                                    onClick={() => {
+                                                        return editServer(server);
+                                                    }}
                                                 >
                                                     <Edit className="size-4" />
                                                 </Button>
@@ -149,7 +156,9 @@ export function McpServerManagement() {
                                                     size="icon"
                                                     variant="ghost"
                                                     aria-label={`Delete ${server.name}`}
-                                                    onClick={() => requestDeleteServer(server.id)}
+                                                    onClick={() => {
+                                                        return requestDeleteServer(server.id);
+                                                    }}
                                                 >
                                                     <Trash2 className="size-4" />
                                                 </Button>
@@ -176,7 +185,9 @@ export function McpServerManagement() {
                                                                 variant="ghost"
                                                                 size="icon"
                                                                 className="h-6 w-6"
-                                                                onClick={() => refreshServerTools(server.id)}
+                                                                onClick={() => {
+                                                                    return refreshServerTools(server.id);
+                                                                }}
                                                                 disabled={isLoadingTools}
                                                                 aria-label="Refresh tools"
                                                             >
@@ -192,9 +203,9 @@ export function McpServerManagement() {
                                                         ) : tools && tools.length > 0 ? (
                                                             <div className="space-y-1.5 max-h-48 overflow-y-auto">
                                                                 {tools.map((tool) => {
-                                                                    const serverData = servers.find(
-                                                                        (s) => s.id === server.id,
-                                                                    );
+                                                                    const serverData = servers.find((s) => {
+                                                                        return s.id === server.id;
+                                                                    });
                                                                     const approvals =
                                                                         (serverData?.toolApprovals as Record<
                                                                             string,
@@ -280,7 +291,11 @@ export function McpServerManagement() {
                                 id="server-name"
                                 placeholder="e.g. filesystem-server"
                                 value={formState.name}
-                                onChange={(e) => setFormState((prev) => ({ ...prev, name: e.target.value }))}
+                                onChange={(e) => {
+                                    return setFormState((prev) => {
+                                        return { ...prev, name: e.target.value };
+                                    });
+                                }}
                                 required
                             />
                         </div>
@@ -292,7 +307,11 @@ export function McpServerManagement() {
                                 id="server-description"
                                 placeholder="Brief description of the server"
                                 value={formState.description}
-                                onChange={(e) => setFormState((prev) => ({ ...prev, description: e.target.value }))}
+                                onChange={(e) => {
+                                    return setFormState((prev) => {
+                                        return { ...prev, description: e.target.value };
+                                    });
+                                }}
                             />
                         </div>
                         <div className="space-y-2">
@@ -316,7 +335,9 @@ export function McpServerManagement() {
                                 id="server-config"
                                 value={formState.configJson}
                                 onChange={(e) => {
-                                    setFormState((prev) => ({ ...prev, configJson: e.target.value }));
+                                    setFormState((prev) => {
+                                        return { ...prev, configJson: e.target.value };
+                                    });
                                     setJsonError(null);
                                 }}
                                 placeholder={CONFIG_PLACEHOLDER[formState.transportType]}
@@ -341,7 +362,11 @@ export function McpServerManagement() {
                             <Switch
                                 id="server-enabled"
                                 checked={formState.enabled}
-                                onCheckedChange={(checked) => setFormState((prev) => ({ ...prev, enabled: checked }))}
+                                onCheckedChange={(checked) => {
+                                    return setFormState((prev) => {
+                                        return { ...prev, enabled: checked };
+                                    });
+                                }}
                             />
                         </div>
                         <DialogFooter>

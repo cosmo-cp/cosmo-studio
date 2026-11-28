@@ -60,26 +60,26 @@ const AGENT_NONE_VALUE = '__agent_none__';
 const parsePersonaDirective = (text: string) => {
     const match = text.match(/^\s*@persona(?:\s*[:=])?\s*(?:"([^"]+)"|'([^']+)'|([^\s]+))\s*/i);
     if (!match) {
-        return { text, personaName: undefined };
+        return { text: text, personaName: undefined };
     }
 
     const personaName = match[1] ?? match[2] ?? match[3];
     const remainingText = text.slice(match[0].length).trimStart();
     return {
         text: remainingText,
-        personaName,
+        personaName: personaName,
     };
 };
 
 const parseAgentDirective = (text: string) => {
     const match = text.match(/^\s*\/agent\s+(?:"([^"]+)"|'([^']+)'|([^\s]+))\s*/i);
     if (!match) {
-        return { text, agentName: undefined };
+        return { text: text, agentName: undefined };
     }
     const agentName = match[1] ?? match[2] ?? match[3];
     return {
         text: text.slice(match[0].length).trimStart(),
-        agentName,
+        agentName: agentName,
     };
 };
 
@@ -117,7 +117,9 @@ export function MultimodalInput({
     onWorkspaceChange?: (workspaceId: string | null) => void;
     stop?: UseChatHelpers<UIMessage>['stop'];
 }) {
-    const parallelConfig = useAppStore((state) => state.parallelConfig);
+    const parallelConfig = useAppStore((state) => {
+        return state.parallelConfig;
+    });
     const { data: providers = [] } = useGetProvidersQuery();
     const { data: personas = [] } = useGetPersonasQuery();
     const { data: agents = [] } = useGetAcpAgentsQuery();
@@ -157,7 +159,9 @@ export function MultimodalInput({
             return;
         }
 
-        const firstProvider = providers.find((p) => p.models.length > 0);
+        const firstProvider = providers.find((p) => {
+            return p.models.length > 0;
+        });
         if (firstProvider) {
             const firstModel = firstProvider.models[0];
             if (firstModel) {
@@ -181,9 +185,9 @@ export function MultimodalInput({
             let resolvedText = agentDirective.text;
 
             if (agentDirective.agentName) {
-                const directiveAgent = agents.find(
-                    (agent) => agent.name.toLowerCase() === agentDirective.agentName!.toLowerCase(),
-                );
+                const directiveAgent = agents.find((agent) => {
+                    return agent.name.toLowerCase() === agentDirective.agentName!.toLowerCase();
+                });
                 if (!directiveAgent) {
                     toast.error(`ACP agent "${agentDirective.agentName}" was not found.`);
                     return;
@@ -200,7 +204,9 @@ export function MultimodalInput({
                 resolvedText = commandResult.data.resolvedText;
             }
 
-            const activeAgent = agents.find((agent) => agent.id === resolvedAgentId);
+            const activeAgent = agents.find((agent) => {
+                return agent.id === resolvedAgentId;
+            });
             const effectiveWorkspaceId =
                 activeWorkspaceId || chat.workspaceId || activeAgent?.defaultWorkspaceId || null;
             if (runtime === 'model' && !modelId) {
@@ -229,8 +235,8 @@ export function MultimodalInput({
                 },
                 {
                     metadata: {
-                        modelId,
-                        runtime,
+                        modelId: modelId,
+                        runtime: runtime,
                         agentId: runtime === 'agent' ? resolvedAgentId : null,
                         agentCwd: runtime === 'agent' ? agentCwd.trim() || activeAgent?.defaultCwd || null : null,
                         workspaceId: runtime === 'agent' ? effectiveWorkspaceId : null,
@@ -285,11 +291,15 @@ export function MultimodalInput({
 
     const personaOptions = useMemo(() => {
         return personas
-            .map((persona) => ({
-                id: persona.id ?? persona.name ?? '',
-                name: persona.name ?? '',
-            }))
-            .filter((persona) => persona.id && persona.name);
+            .map((persona) => {
+                return {
+                    id: persona.id ?? persona.name ?? '',
+                    name: persona.name ?? '',
+                };
+            })
+            .filter((persona) => {
+                return persona.id && persona.name;
+            });
     }, [personas]);
 
     return (
@@ -396,7 +406,9 @@ function PromptInputContent({
         if (!selectedPersonaId) {
             return PERSONA_NONE_VALUE;
         }
-        return personaOptions.some((persona) => persona.id === selectedPersonaId)
+        return personaOptions.some((persona) => {
+            return persona.id === selectedPersonaId;
+        })
             ? selectedPersonaId
             : PERSONA_NONE_VALUE;
     }, [personaOptions, selectedPersonaId]);
@@ -404,11 +416,17 @@ function PromptInputContent({
         if (selectedPersonaValue === PERSONA_NONE_VALUE) {
             return '@';
         }
-        return personaOptions.find((persona) => persona.id === selectedPersonaValue)?.name ?? '@';
+        return (
+            personaOptions.find((persona) => {
+                return persona.id === selectedPersonaValue;
+            })?.name ?? '@'
+        );
     }, [personaOptions, selectedPersonaValue]);
 
     const selectedWebSearchValue = useMemo(() => {
-        return webSearchOptions.some((option) => option.id === selectedWebSearchOptionId && !option.disabled)
+        return webSearchOptions.some((option) => {
+            return option.id === selectedWebSearchOptionId && !option.disabled;
+        })
             ? selectedWebSearchOptionId
             : WEB_SEARCH_NONE_OPTION_ID;
     }, [selectedWebSearchOptionId, webSearchOptions]);
@@ -417,11 +435,19 @@ function PromptInputContent({
         if (!selectedAgentId) {
             return AGENT_NONE_VALUE;
         }
-        return agents.some((agent) => agent.id === selectedAgentId) ? selectedAgentId : AGENT_NONE_VALUE;
+        return agents.some((agent) => {
+            return agent.id === selectedAgentId;
+        })
+            ? selectedAgentId
+            : AGENT_NONE_VALUE;
     }, [agents, selectedAgentId]);
 
     const selectedAgent = useMemo(() => {
-        return selectedAgentId ? agents.find((agent) => agent.id === selectedAgentId) : undefined;
+        return selectedAgentId
+            ? agents.find((agent) => {
+                  return agent.id === selectedAgentId;
+              })
+            : undefined;
     }, [agents, selectedAgentId]);
     const hasPersonaOptions = personaOptions.length > 0;
 
@@ -466,7 +492,9 @@ function PromptInputContent({
                 return;
             }
             onAgentChange(value === AGENT_NONE_VALUE ? null : value, 'agent');
-            const nextAgent = agents.find((agent) => agent.id === value);
+            const nextAgent = agents.find((agent) => {
+                return agent.id === value;
+            });
             onAgentCwdChange(nextAgent?.defaultCwd ?? '');
             if (!isWorkspaceLocked) {
                 onWorkspaceChange?.(nextAgent?.defaultWorkspaceId ?? null);
@@ -524,7 +552,7 @@ function PromptInputContent({
                 event.preventDefault();
                 try {
                     const files = await serializeChatAttachments(attachments.files);
-                    await submitForm({ text: input, files });
+                    await submitForm({ text: input, files: files });
                     attachments.clear();
                 } catch (error) {
                     toast.error(error instanceof Error ? error.message : 'Could not read attachments');
@@ -550,7 +578,7 @@ function PromptInputContent({
                                 <AttachmentMedia variant={file.mediaType?.startsWith('image/') ? 'image' : 'icon'}>
                                     {file.mediaType?.startsWith('image/') ? (
                                         // Blob URLs are generated locally for selected files.
-                                        // eslint-disable-next-line @next/next/no-img-element
+                                        // biome-ignore lint/performance/noImgElement: The image source is supplied at runtime.
                                         <img src={file.url} alt="" />
                                     ) : file.mediaType?.startsWith('video/') ? (
                                         <video className="size-full object-cover" muted src={file.url} />
@@ -567,7 +595,9 @@ function PromptInputContent({
                                             <AttachmentAction
                                                 type="button"
                                                 aria-label={`Remove ${file.filename ?? 'attachment'}`}
-                                                onClick={() => attachments.remove(file.id)}
+                                                onClick={() => {
+                                                    return attachments.remove(file.id);
+                                                }}
                                             >
                                                 <X />
                                             </AttachmentAction>
@@ -585,14 +615,20 @@ function PromptInputContent({
                         placeholder="What would you like to know?"
                         onPaste={(event) => {
                             const files = Array.from(event.clipboardData.items)
-                                .map((item) => (item.kind === 'file' ? item.getAsFile() : null))
-                                .filter((file): file is File => file !== null);
+                                .map((item) => {
+                                    return item.kind === 'file' ? item.getAsFile() : null;
+                                })
+                                .filter((file): file is File => {
+                                    return file !== null;
+                                });
                             if (files.length) {
                                 event.preventDefault();
                                 attachments.add(files);
                             }
                         }}
-                        onChange={(e) => setInput(e.target.value)}
+                        onChange={(e) => {
+                            return setInput(e.target.value);
+                        }}
                         onFocus={handleTextareaFocus}
                         onKeyDown={handleTextareaKeyDown}
                         value={input}
@@ -629,7 +665,9 @@ function PromptInputContent({
                                             ? 'h-7 rounded-md bg-background px-2.5 text-xs font-medium text-foreground shadow-xs flex items-center gap-1 cursor-pointer transition-colors'
                                             : 'h-7 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer transition-colors'
                                     }
-                                    onClick={() => onAgentChange(selectedAgentId, 'agent')}
+                                    onClick={() => {
+                                        return onAgentChange(selectedAgentId, 'agent');
+                                    }}
                                     type="button"
                                 >
                                     <Zap className="h-3 w-3 text-amber-500 fill-amber-500" />
@@ -661,27 +699,33 @@ function PromptInputContent({
                                         <CommandInput placeholder="Search models..." />
                                         <CommandList>
                                             <CommandEmpty>No models found.</CommandEmpty>
-                                            {providers.map((provider) => (
-                                                <CommandGroup heading={provider.name} key={provider.name}>
-                                                    {provider.models.map((m) => (
-                                                        <CommandItem
-                                                            key={m.modelId}
-                                                            onSelect={() => {
-                                                                setModelSelectorOpen(false);
-                                                                onModelChange(provider.name, m.modelId);
-                                                            }}
-                                                            value={m.modelId}
-                                                        >
-                                                            <ModelSelectorLogo provider={provider.type.toString()} />
-                                                            <span>{m.name}</span>
-                                                            {chat.selectedProvider === provider.name &&
-                                                            chat.selectedModelId === m.modelId ? (
-                                                                <CheckIcon className="ml-auto size-4 text-[#0B6E99]" />
-                                                            ) : null}
-                                                        </CommandItem>
-                                                    ))}
-                                                </CommandGroup>
-                                            ))}
+                                            {providers.map((provider) => {
+                                                return (
+                                                    <CommandGroup heading={provider.name} key={provider.name}>
+                                                        {provider.models.map((m) => {
+                                                            return (
+                                                                <CommandItem
+                                                                    key={m.modelId}
+                                                                    onSelect={() => {
+                                                                        setModelSelectorOpen(false);
+                                                                        onModelChange(provider.name, m.modelId);
+                                                                    }}
+                                                                    value={m.modelId}
+                                                                >
+                                                                    <ModelSelectorLogo
+                                                                        provider={provider.type.toString()}
+                                                                    />
+                                                                    <span>{m.name}</span>
+                                                                    {chat.selectedProvider === provider.name &&
+                                                                    chat.selectedModelId === m.modelId ? (
+                                                                        <CheckIcon className="ml-auto size-4 text-[#0B6E99]" />
+                                                                    ) : null}
+                                                                </CommandItem>
+                                                            );
+                                                        })}
+                                                    </CommandGroup>
+                                                );
+                                            })}
                                         </CommandList>
                                     </Command>
                                 </PopoverContent>
@@ -699,11 +743,13 @@ function PromptInputContent({
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value={AGENT_NONE_VALUE}>None</SelectItem>
-                                        {agents.map((agent) => (
-                                            <SelectItem disabled={!agent.enabled} key={agent.id} value={agent.id}>
-                                                {agent.name}
-                                            </SelectItem>
-                                        ))}
+                                        {agents.map((agent) => {
+                                            return (
+                                                <SelectItem disabled={!agent.enabled} key={agent.id} value={agent.id}>
+                                                    {agent.name}
+                                                </SelectItem>
+                                            );
+                                        })}
                                     </SelectContent>
                                 </Select>
                                 <WorkspaceSelector
@@ -734,14 +780,18 @@ function PromptInputContent({
                                     <SelectValue placeholder="Web Search" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {webSearchOptions.map((option) => (
-                                        <SelectItem disabled={option.disabled} key={option.id} value={option.id}>
-                                            <div className="flex flex-col">
-                                                <span>{option.label}</span>
-                                                <span className="text-xs text-muted-foreground">{option.label}</span>
-                                            </div>
-                                        </SelectItem>
-                                    ))}
+                                    {webSearchOptions.map((option) => {
+                                        return (
+                                            <SelectItem disabled={option.disabled} key={option.id} value={option.id}>
+                                                <div className="flex flex-col">
+                                                    <span>{option.label}</span>
+                                                    <span className="text-xs text-muted-foreground">
+                                                        {option.label}
+                                                    </span>
+                                                </div>
+                                            </SelectItem>
+                                        );
+                                    })}
                                 </SelectContent>
                             </Select>
                         ) : null}
@@ -773,11 +823,13 @@ function PromptInputContent({
                                         value={selectedPersonaValue}
                                     >
                                         <DropdownMenuRadioItem value={PERSONA_NONE_VALUE}>None</DropdownMenuRadioItem>
-                                        {personaOptions.map((persona) => (
-                                            <DropdownMenuRadioItem key={persona.id} value={persona.id}>
-                                                {persona.name}
-                                            </DropdownMenuRadioItem>
-                                        ))}
+                                        {personaOptions.map((persona) => {
+                                            return (
+                                                <DropdownMenuRadioItem key={persona.id} value={persona.id}>
+                                                    {persona.name}
+                                                </DropdownMenuRadioItem>
+                                            );
+                                        })}
                                     </DropdownMenuRadioGroup>
                                 </DropdownMenuContent>
                             </DropdownMenu>
@@ -793,7 +845,9 @@ function PromptInputContent({
                                     variant="ghost"
                                     size="icon"
                                     className="h-8 w-8 text-muted-foreground hover:text-foreground cursor-pointer rounded-lg"
-                                    onClick={() => fileInputRef.current?.click()}
+                                    onClick={() => {
+                                        return fileInputRef.current?.click();
+                                    }}
                                     aria-label="Add attachments"
                                 >
                                     <Paperclip className="h-4 w-4" />

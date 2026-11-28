@@ -17,7 +17,9 @@ export function McpToolsSelector() {
     });
     const servers = data?.servers ?? [];
     const serverTools = data?.toolsByServerId ?? {};
-    const totalTools = Object.values(serverTools).reduce((acc, tools) => acc + tools.length, 0);
+    const totalTools = Object.values(serverTools).reduce((acc, tools) => {
+        return acc + tools.length;
+    }, 0);
     const enabledServersCount = servers.length;
 
     return (
@@ -81,54 +83,58 @@ export function McpToolsSelector() {
                                 </p>
                             </div>
                         ) : (
-                            servers.map((server) => (
-                                <div key={server.id} className="space-y-2">
-                                    <div className="flex items-center justify-between px-2">
-                                        <div className="flex items-center gap-2 min-w-0">
-                                            <div className="h-1.5 w-1.5 rounded-full bg-green-500 shrink-0" />
-                                            <span className="text-xs font-bold truncate">{server.name}</span>
-                                        </div>
-                                        {serverTools[server.id] && (
-                                            <Badge
-                                                variant="outline"
-                                                className="text-[10px] px-1.5 py-0 h-4 font-normal"
-                                            >
-                                                {serverTools[server.id].length} tools
-                                            </Badge>
-                                        )}
-                                    </div>
-
-                                    <div className="grid gap-1">
-                                        {isFetching && !serverTools[server.id] ? (
-                                            <div className="px-2 py-1 text-[11px] text-muted-foreground">
-                                                Loading tools...
+                            servers.map((server) => {
+                                return (
+                                    <div key={server.id} className="space-y-2">
+                                        <div className="flex items-center justify-between px-2">
+                                            <div className="flex items-center gap-2 min-w-0">
+                                                <div className="h-1.5 w-1.5 rounded-full bg-green-500 shrink-0" />
+                                                <span className="text-xs font-bold truncate">{server.name}</span>
                                             </div>
-                                        ) : serverTools[server.id]?.length === 0 ? (
-                                            <div className="px-2 py-1 text-[11px] text-muted-foreground italic">
-                                                No tools available for this server.
-                                            </div>
-                                        ) : (
-                                            serverTools[server.id]?.map((tool) => (
-                                                <div
-                                                    key={tool.name}
-                                                    className="group flex flex-col gap-0.5 rounded-md border border-transparent bg-background/50 px-2.5 py-2 hover:border-border hover:bg-accent/30 transition-all duration-200"
+                                            {serverTools[server.id] && (
+                                                <Badge
+                                                    variant="outline"
+                                                    className="text-[10px] px-1.5 py-0 h-4 font-normal"
                                                 >
-                                                    <div className="flex items-center justify-between gap-2">
-                                                        <span className="text-[11px] font-semibold font-mono text-primary group-hover:text-foreground transition-colors">
-                                                            {tool.name}
-                                                        </span>
-                                                    </div>
-                                                    {(tool.description || tool.title) && (
-                                                        <p className="text-[10px] text-muted-foreground leading-relaxed line-clamp-2 italic">
-                                                            {tool.description || tool.title}
-                                                        </p>
-                                                    )}
+                                                    {serverTools[server.id].length} tools
+                                                </Badge>
+                                            )}
+                                        </div>
+
+                                        <div className="grid gap-1">
+                                            {isFetching && !serverTools[server.id] ? (
+                                                <div className="px-2 py-1 text-[11px] text-muted-foreground">
+                                                    Loading tools...
                                                 </div>
-                                            ))
-                                        )}
+                                            ) : serverTools[server.id]?.length === 0 ? (
+                                                <div className="px-2 py-1 text-[11px] text-muted-foreground italic">
+                                                    No tools available for this server.
+                                                </div>
+                                            ) : (
+                                                serverTools[server.id]?.map((tool) => {
+                                                    return (
+                                                        <div
+                                                            key={tool.name}
+                                                            className="group flex flex-col gap-0.5 rounded-md border border-transparent bg-background/50 px-2.5 py-2 hover:border-border hover:bg-accent/30 transition-all duration-200"
+                                                        >
+                                                            <div className="flex items-center justify-between gap-2">
+                                                                <span className="text-[11px] font-semibold font-mono text-primary group-hover:text-foreground transition-colors">
+                                                                    {tool.name}
+                                                                </span>
+                                                            </div>
+                                                            {(tool.description || tool.title) && (
+                                                                <p className="text-[10px] text-muted-foreground leading-relaxed line-clamp-2 italic">
+                                                                    {tool.description || tool.title}
+                                                                </p>
+                                                            )}
+                                                        </div>
+                                                    );
+                                                })
+                                            )}
+                                        </div>
                                     </div>
-                                </div>
-                            ))
+                                );
+                            })
                         )}
                     </div>
                 </ScrollArea>

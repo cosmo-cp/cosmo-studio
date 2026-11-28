@@ -78,7 +78,7 @@ export class McpClientManager {
             }
             case 'stdio': {
                 const config = server.config as StdioTransportConfig;
-                // eslint-disable-next-line @typescript-eslint/no-require-imports
+                // biome-ignore lint/style/noCommonJs: This dependency requires runtime loading.
                 const { Experimental_StdioMCPTransport } = require('@ai-sdk/mcp/mcp-stdio') as {
                     Experimental_StdioMCPTransport: new (options: {
                         command: string;

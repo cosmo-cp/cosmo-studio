@@ -77,14 +77,14 @@ describe('ModelProviderRepository', () => {
         expect(storedProviders[0].apiKey).toBe(expectedEncrypted);
 
         const withoutKey = await repository.findAll({ withApiKey: false });
-        expect(Object.prototype.hasOwnProperty.call(withoutKey[0], 'apiKey')).toBe(false);
+        expect(Object.hasOwn(withoutKey[0], 'apiKey')).toBe(false);
 
         const withKey = await repository.findAll({ withApiKey: true });
         expect(withKey[0].apiKey).toBe(expectedEncrypted);
 
         const withModels = await repository.getAllWithModels();
         expect(withModels[0].models).toHaveLength(1);
-        expect(Object.prototype.hasOwnProperty.call(withModels[0], 'apiKey')).toBe(false);
+        expect(Object.hasOwn(withModels[0], 'apiKey')).toBe(false);
 
         const byId = await repository.findProviderById(created.id);
         expect(byId?.id).toBe(created.id);

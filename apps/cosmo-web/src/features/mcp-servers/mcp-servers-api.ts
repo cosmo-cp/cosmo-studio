@@ -9,7 +9,9 @@ interface McpToolCatalog {
 
 const mcpServerKeys = {
     list: ['mcp-servers', 'list'] as const,
-    tools: (serverId: string) => ['mcp-servers', 'tools', serverId] as const,
+    tools: (serverId: string) => {
+        return ['mcp-servers', 'tools', serverId] as const;
+    },
     catalog: ['mcp-servers', 'catalog'] as const,
 };
 
@@ -27,7 +29,9 @@ async function revalidateMcpServerData(revalidateKeys: BackendCacheHelpers['reva
 }
 
 export function useGetMcpServersQuery() {
-    return useBackendQuery(mcpServerKeys.list, (appDataSource) => appDataSource.mcpServer.getAll());
+    return useBackendQuery(mcpServerKeys.list, (appDataSource) => {
+        return appDataSource.mcpServer.getAll();
+    });
 }
 
 export function useGetMcpToolCatalogQuery(
@@ -40,11 +44,13 @@ export function useGetMcpToolCatalogQuery(
         mcpServerKeys.catalog,
         async (appDataSource) => {
             const servers = await appDataSource.mcpServer.getAll();
-            const enabledServers = servers.filter((server) => server.enabled);
+            const enabledServers = servers.filter((server) => {
+                return server.enabled;
+            });
             const toolEntries = await Promise.all(
-                enabledServers.map(
-                    async (server) => [server.id, await appDataSource.mcpServer.getServerTools(server.id)] as const,
-                ),
+                enabledServers.map(async (server) => {
+                    return [server.id, await appDataSource.mcpServer.getServerTools(server.id)] as const;
+                }),
             );
 
             return {
@@ -59,7 +65,9 @@ export function useGetMcpToolCatalogQuery(
 export function useLazyGetMcpServerToolsQuery() {
     return useBackendMutation({
         errorMessage: 'Failed to load tools',
-        run: (appDataSource, serverId: string) => appDataSource.mcpServer.getServerTools(serverId),
+        run: (appDataSource, serverId: string) => {
+            return appDataSource.mcpServer.getServerTools(serverId);
+        },
         revalidate: async (serverId, _result, { revalidateKeys }) => {
             await revalidateKeys([mcpServerKeys.tools(serverId)]);
         },
@@ -69,10 +77,12 @@ export function useLazyGetMcpServerToolsQuery() {
 export function useSaveMcpServerMutation() {
     return useBackendMutation({
         errorMessage: 'Failed to save MCP server',
-        successMessage: (_result, payload: SaveMcpServerInput) =>
-            payload.serverId ? 'MCP server updated' : 'MCP server added',
-        run: (appDataSource, { serverId, input }: SaveMcpServerInput) =>
-            serverId ? appDataSource.mcpServer.update(serverId, input) : appDataSource.mcpServer.create(input),
+        successMessage: (_result, payload: SaveMcpServerInput) => {
+            return payload.serverId ? 'MCP server updated' : 'MCP server added';
+        },
+        run: (appDataSource, { serverId, input }: SaveMcpServerInput) => {
+            return serverId ? appDataSource.mcpServer.update(serverId, input) : appDataSource.mcpServer.create(input);
+        },
         revalidate: async ({ serverId }, _result, { revalidateKeys }) => {
             await revalidateMcpServerData(revalidateKeys, serverId);
         },
@@ -83,7 +93,9 @@ export function useDeleteMcpServerMutation() {
     return useBackendMutation({
         errorMessage: 'Failed to delete MCP server',
         successMessage: 'MCP server deleted',
-        run: (appDataSource, serverId: string) => appDataSource.mcpServer.delete(serverId),
+        run: (appDataSource, serverId: string) => {
+            return appDataSource.mcpServer.delete(serverId);
+        },
         revalidate: async (serverId, _result, { revalidateKeys }) => {
             await revalidateMcpServerData(revalidateKeys, serverId);
         },
@@ -93,9 +105,12 @@ export function useDeleteMcpServerMutation() {
 export function useToggleMcpServerEnabledMutation() {
     return useBackendMutation({
         errorMessage: 'Failed to toggle server',
-        successMessage: (result: McpServer) => `${result.name} ${result.enabled ? 'enabled' : 'disabled'}`,
-        run: (appDataSource, { serverId, enabled }: { serverId: string; enabled: boolean }) =>
-            enabled ? appDataSource.mcpServer.enable(serverId) : appDataSource.mcpServer.disable(serverId),
+        successMessage: (result: McpServer) => {
+            return `${result.name} ${result.enabled ? 'enabled' : 'disabled'}`;
+        },
+        run: (appDataSource, { serverId, enabled }: { serverId: string; enabled: boolean }) => {
+            return enabled ? appDataSource.mcpServer.enable(serverId) : appDataSource.mcpServer.disable(serverId);
+        },
         revalidate: async ({ serverId }, _result, { revalidateKeys }) => {
             await revalidateMcpServerData(revalidateKeys, serverId);
         },
@@ -108,7 +123,9 @@ export function useUpdateMcpToolApprovalMutation() {
         run: (
             appDataSource,
             { serverId, toolName, needsApproval }: { serverId: string; toolName: string; needsApproval: boolean },
-        ) => appDataSource.mcpServer.updateToolApproval(serverId, toolName, needsApproval),
+        ) => {
+            return appDataSource.mcpServer.updateToolApproval(serverId, toolName, needsApproval);
+        },
         revalidate: async ({ serverId }, _result, { revalidateKeys }) => {
             await revalidateMcpServerData(revalidateKeys, serverId);
         },

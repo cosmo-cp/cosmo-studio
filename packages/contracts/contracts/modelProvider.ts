@@ -1,4 +1,4 @@
-import type { ModelProviderCreateInput, ModelProviderLite, NewModel, ProviderWithModels } from 'core/dto';
+import type { ModelProviderLite, ModelProviderCreateInput, NewModel, ProviderWithModels } from 'core/dto';
 
 export interface ModelProviderApi {
     addProvider(providerData: ModelProviderCreateInput, models: NewModel[]): Promise<ProviderWithModels>;

@@ -1,6 +1,6 @@
-import type { ModelProviderApi } from 'contracts/contracts/modelProvider';
-import type { ModelProviderCreateInput, NewModel } from 'core/dto';
 import { ipcRenderer } from 'electron';
+import type { ModelProviderCreateInput, NewModel } from 'core/dto';
+import type { ModelProviderApi } from 'contracts/contracts/modelProvider';
 
 export const modelProviderApi: ModelProviderApi = {
     addProvider: (providerData: ModelProviderCreateInput, models: NewModel[]) => {

@@ -25,6 +25,7 @@ describe('McpServerController', () => {
     };
 
     beforeEach(() => {
+        // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
         consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
         mcpServerService = {
             getAll: vi.fn(),

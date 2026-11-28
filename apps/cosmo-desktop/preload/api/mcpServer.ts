@@ -1,6 +1,6 @@
-import type { McpServerApi } from 'contracts/contracts/mcpServer';
-import type { McpServerCreateInput, McpServerUpdateInput } from 'core/dto';
 import { ipcRenderer } from 'electron';
+import type { McpServerCreateInput, McpServerUpdateInput } from 'core/dto';
+import type { McpServerApi } from 'contracts/contracts/mcpServer';
 
 export const mcpServerApi: McpServerApi = {
     getAll: () => {
