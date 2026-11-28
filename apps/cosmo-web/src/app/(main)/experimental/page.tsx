@@ -24,29 +24,33 @@ export default function ExperimentalPage() {
                         Unable to evaluate experimental features. Please try again.
                     </p>
                 )}
-                <FlagValues values={{ tasks, workflow }} />
+                <FlagValues values={{ tasks: tasks, workflow: workflow }} />
                 <div className="rounded-lg border bg-background divide-y">
                     {(
                         [
                             ['tasks', 'Tasks', tasks],
                             ['workflow', 'Workflow', workflow],
                         ] as const
-                    ).map(([key, label, enabled]) => (
-                        <div key={key} className="flex items-center justify-between gap-4 p-4">
-                            <div>
-                                <p className="font-medium">{label}</p>
-                                <p className="text-sm text-muted-foreground">
-                                    {data ? (enabled ? 'Enabled' : 'Disabled') : 'Checking…'}
-                                </p>
+                    ).map(([key, label, enabled]) => {
+                        return (
+                            <div key={key} className="flex items-center justify-between gap-4 p-4">
+                                <div>
+                                    <p className="font-medium">{label}</p>
+                                    <p className="text-sm text-muted-foreground">
+                                        {data ? (enabled ? 'Enabled' : 'Disabled') : 'Checking…'}
+                                    </p>
+                                </div>
+                                <Switch
+                                    aria-label={`Enable ${label}`}
+                                    checked={enabled}
+                                    disabled={!data || isLoading}
+                                    onCheckedChange={(value) => {
+                                        return void setFlag({ feature: key, enabled: value });
+                                    }}
+                                />
                             </div>
-                            <Switch
-                                aria-label={`Enable ${label}`}
-                                checked={enabled}
-                                disabled={!data || isLoading}
-                                onCheckedChange={(value) => void setFlag({ feature: key, enabled: value })}
-                            />
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
             </div>
         </div>

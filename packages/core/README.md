@@ -1,0 +1,27 @@
+# Core
+
+Core is the shared domain and data layer for Cosmo Studio. The Electron app and the local HTTP service use it to apply the same business rules and work with the same database schema. Each runtime opens its own local database by default.
+
+## What Core owns
+
+- **Domain behavior.** Core manages conversations, personas, commands, provider settings, workspaces, tasks, workflows, and other persisted app data. It also manages model discovery, agent definitions and installation, and integrations such as MCP tool discovery.
+- **Local persistence.** Repositories use Drizzle ORM with PGlite, an embedded PostgreSQL database. The checked-in SQL and Drizzle metadata live in [`migrations/`](migrations/). Both runtimes apply that history when they open their databases.
+- **Platform interfaces.** Core defines interfaces for concerns such as credential storage and logging. Each runtime supplies its own adapters where needed.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    Desktop["Electron runtime"] --> Backend["Shared backend"]
+    HTTP["Local HTTP runtime"] --> Backend
+    Backend --> Services["Core domain services"]
+    Services --> Repositories["Core repositories"]
+    Repositories --> Database["PGlite via Drizzle ORM"]
+    Services --> Integrations["Model providers and integrations"]
+    Services --> Platform["Platform interfaces"]
+    Repositories --> Platform
+```
+
+The [shared backend](../backend-common/README.md) connects Core to app requests and coordinates live operations such as chat streams and task execution. Core owns the rules and records those operations depend on. The [Guardrails package](../guardrails/README.md) provides the text checks that Core configures for chat.
+
+For development conventions and verification commands, see the [Core development guide](AGENTS.md).

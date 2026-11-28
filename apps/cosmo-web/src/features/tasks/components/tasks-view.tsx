@@ -59,7 +59,9 @@ export function TasksView() {
                 onSearchChange={setSearchQuery}
                 onStatusFilterChange={setStatusFilter}
                 onSelectTask={setSelectedTaskId}
-                onOpenCreateDialog={() => setIsCreateDialogOpen(true)}
+                onOpenCreateDialog={() => {
+                    return setIsCreateDialogOpen(true);
+                }}
             />
 
             {/* Right Column: Selected Task Detail */}
@@ -72,7 +74,9 @@ export function TasksView() {
                     onClose={handleCloseTask}
                     onOverrideStatus={handleOverrideStatus}
                     onSelectTask={setSelectedTaskId}
-                    onOpenLinkDialog={() => setIsLinkDialogOpen(true)}
+                    onOpenLinkDialog={() => {
+                        return setIsLinkDialogOpen(true);
+                    }}
                     onUnlinkTask={handleUnlinkTask}
                     onAddComment={handleAddComment}
                     isExecuting={isExecuting}

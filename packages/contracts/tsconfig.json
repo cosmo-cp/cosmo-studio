@@ -1,0 +1,76 @@
+{
+    "compilerOptions": {
+        "target": "ESNext",
+        "module": "esnext",
+        "allowJs": true,
+        "skipLibCheck": true,
+        "esModuleInterop": true,
+        "noImplicitAny": true,
+        "sourceMap": true,
+        "baseUrl": "../..",
+        "outDir": "dist",
+        "moduleResolution": "bundler",
+        "resolveJsonModule": true,
+        "emitDecoratorMetadata": true,
+        "experimentalDecorators": true,
+        "paths": {
+            "@database/*": [
+                "packages/core/database/*"
+            ],
+            "core/*": [
+                "packages/core/*"
+            ],
+            "guardrails": [
+                "packages/guardrails/index"
+            ],
+            "guardrails/*": [
+                "packages/guardrails/*"
+            ],
+            "contracts": [
+                "packages/contracts/api"
+            ],
+            "contracts/*": [
+                "packages/contracts/*"
+            ],
+            "backend-common/*": [
+                "packages/backend-common/*"
+            ],
+            "@ee/*": [
+                "apps/cosmo-http/src/ee/*",
+                "apps/cosmo-http/src/ee-stub/*"
+            ],
+            "@opencode-ai/models": [
+                "node_modules/@opencode-ai/models/dist/index"
+            ],
+            "@opencode-ai/models/snapshot": [
+                "node_modules/@opencode-ai/models/dist/snapshot"
+            ],
+            "inversify": [
+                "node_modules/inversify/lib/index"
+            ]
+        },
+        "types": [
+            "node"
+        ],
+        "noEmit": true,
+        "allowImportingTsExtensions": true,
+        "jsx": "react-jsx"
+    },
+    "include": [
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.mts",
+        "**/*.cts",
+        "../../scripts/**/*.ts",
+        "../../scripts/**/*.tsx",
+        "../../scripts/**/*.mts",
+        "../../scripts/**/*.cts"
+    ],
+    "exclude": [
+        "**/node_modules",
+        "**/out",
+        "**/dist",
+        "**/.vite",
+        "**/coverage"
+    ]
+}

@@ -6,6 +6,8 @@ describe('mergeCommands', () => {
         const merged = mergeCommands([
             {
                 id: '1',
+                organizationId: null,
+                userId: null,
                 name: '/summarize',
                 description: 'User command',
                 template: 'User template',

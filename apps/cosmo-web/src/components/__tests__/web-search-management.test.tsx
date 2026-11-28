@@ -7,10 +7,13 @@ import { WebSearchProviderTypeEnum } from 'core/database/schema/webSearchConfigS
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 class ResizeObserverMock {
+    // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
     observe() {}
 
+    // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
     unobserve() {}
 
+    // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
     disconnect() {}
 }
 
@@ -35,21 +38,25 @@ describe('WebSearchManagement', () => {
 
     it('saves Exa settings from the dialog and updates the card state', async () => {
         const user = userEvent.setup();
-        const saveConfig = vi.fn(async (input) => ({
-            id: 'exa-config-1',
-            createdAt: new Date('2026-03-18T00:00:00.000Z'),
-            updatedAt: new Date('2026-03-18T01:00:00.000Z'),
-            type: input.type,
-            enabled: input.enabled,
-            hasApiKey: true,
-        }));
+        const saveConfig = vi.fn(async (input) => {
+            return {
+                id: 'exa-config-1',
+                createdAt: new Date('2026-03-18T00:00:00.000Z'),
+                updatedAt: new Date('2026-03-18T01:00:00.000Z'),
+                type: input.type,
+                enabled: input.enabled,
+                hasApiKey: true,
+            };
+        });
 
         render(
             <StoreProvider
                 appDataSource={createMockAppDataSource({
                     webSearch: {
-                        getConfig: async () => null,
-                        saveConfig,
+                        getConfig: async () => {
+                            return null;
+                        },
+                        saveConfig: saveConfig,
                     },
                 })}
             >

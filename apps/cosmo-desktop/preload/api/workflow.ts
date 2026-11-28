@@ -1,6 +1,6 @@
-import type { WorkflowApi } from 'contracts/contracts/workflow';
-import type { WorkflowCreateInput, WorkflowGraph, WorkflowRunInsert } from 'core/dto';
 import { ipcRenderer } from 'electron';
+import type { WorkflowCreateInput, WorkflowGraph, WorkflowRunInsert } from 'core/dto';
+import type { WorkflowApi } from 'contracts/contracts/workflow';
 
 export const workflowApi: WorkflowApi = {
     list: (searchQuery: string | null) => {

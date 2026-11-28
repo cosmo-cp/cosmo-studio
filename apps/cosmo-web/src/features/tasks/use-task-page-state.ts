@@ -83,7 +83,12 @@ export function useTaskPageState() {
 
     // Keep task preview hidden until the user selects a task.
     const effectiveSelectedTaskId = useMemo(() => {
-        if (selectedTaskId && allTasks.some((t) => t.id === selectedTaskId)) {
+        if (
+            selectedTaskId &&
+            allTasks.some((t) => {
+                return t.id === selectedTaskId;
+            })
+        ) {
             return selectedTaskId;
         }
         return null;
@@ -96,8 +101,12 @@ export function useTaskPageState() {
         }
         const alreadyLinkedTargetIds = new Set(
             allTasks
-                .filter((t) => t.id !== effectiveSelectedTaskId && Boolean(t.nextTaskId))
-                .map((t) => t.nextTaskId as string),
+                .filter((t) => {
+                    return t.id !== effectiveSelectedTaskId && Boolean(t.nextTaskId);
+                })
+                .map((t) => {
+                    return t.nextTaskId as string;
+                }),
         );
 
         return allTasks.filter((t) => {
@@ -117,7 +126,7 @@ export function useTaskPageState() {
         if (!effectiveSelectedTaskId) {
             return;
         }
-        const result = await updateTaskMutation({ id: effectiveSelectedTaskId, updates });
+        const result = await updateTaskMutation({ id: effectiveSelectedTaskId, updates: updates });
         if ('data' in result) {
             setIsEditDialogOpen(false);
         }
@@ -134,7 +143,7 @@ export function useTaskPageState() {
         if (!effectiveSelectedTaskId) {
             return;
         }
-        await overrideStatusMutation({ id: effectiveSelectedTaskId, status });
+        await overrideStatusMutation({ id: effectiveSelectedTaskId, status: status });
     };
 
     const handleLinkTask = async (targetTaskId: string) => {
@@ -143,7 +152,7 @@ export function useTaskPageState() {
         }
         const result = await linkTasksMutation({
             sourceTaskId: effectiveSelectedTaskId,
-            targetTaskId,
+            targetTaskId: targetTaskId,
         });
         if ('data' in result) {
             setIsLinkDialogOpen(false);
@@ -188,52 +197,52 @@ export function useTaskPageState() {
     return {
         // Data
         tasks: filteredTasks,
-        allTasks,
-        selectedTask,
+        allTasks: allTasks,
+        selectedTask: selectedTask,
         selectedTaskId: effectiveSelectedTaskId,
-        comments,
-        providers,
-        agents,
-        linkCandidates,
+        comments: comments,
+        providers: providers,
+        agents: agents,
+        linkCandidates: linkCandidates,
 
         // Loading states
-        isTasksLoading,
-        isTaskLoading,
-        isCommentsLoading,
-        isCreating,
-        isUpdating,
-        isClosing,
-        isOverriding,
-        isLinking,
-        isUnlinking,
-        isExecuting,
-        isCancelling,
-        isPostingComment,
+        isTasksLoading: isTasksLoading,
+        isTaskLoading: isTaskLoading,
+        isCommentsLoading: isCommentsLoading,
+        isCreating: isCreating,
+        isUpdating: isUpdating,
+        isClosing: isClosing,
+        isOverriding: isOverriding,
+        isLinking: isLinking,
+        isUnlinking: isUnlinking,
+        isExecuting: isExecuting,
+        isCancelling: isCancelling,
+        isPostingComment: isPostingComment,
 
         // Search & Filter
-        searchQuery,
-        setSearchQuery,
-        statusFilter,
-        setStatusFilter,
-        setSelectedTaskId,
+        searchQuery: searchQuery,
+        setSearchQuery: setSearchQuery,
+        statusFilter: statusFilter,
+        setStatusFilter: setStatusFilter,
+        setSelectedTaskId: setSelectedTaskId,
 
         // Dialog controls
-        isCreateDialogOpen,
-        setIsCreateDialogOpen,
-        isEditDialogOpen,
-        setIsEditDialogOpen,
-        isLinkDialogOpen,
-        setIsLinkDialogOpen,
+        isCreateDialogOpen: isCreateDialogOpen,
+        setIsCreateDialogOpen: setIsCreateDialogOpen,
+        isEditDialogOpen: isEditDialogOpen,
+        setIsEditDialogOpen: setIsEditDialogOpen,
+        isLinkDialogOpen: isLinkDialogOpen,
+        setIsLinkDialogOpen: setIsLinkDialogOpen,
 
         // Handlers
-        handleCreateTask,
-        handleUpdateTask,
-        handleCloseTask,
-        handleOverrideStatus,
-        handleLinkTask,
-        handleUnlinkTask,
-        handleExecuteTask,
-        handleCancelTask,
-        handleAddComment,
+        handleCreateTask: handleCreateTask,
+        handleUpdateTask: handleUpdateTask,
+        handleCloseTask: handleCloseTask,
+        handleOverrideStatus: handleOverrideStatus,
+        handleLinkTask: handleLinkTask,
+        handleUnlinkTask: handleUnlinkTask,
+        handleExecuteTask: handleExecuteTask,
+        handleCancelTask: handleCancelTask,
+        handleAddComment: handleAddComment,
     };
 }

@@ -253,10 +253,10 @@ function renderRpcGroupFileContent(group: PreloadGroupDescriptor): string {
 
     const objectMembers = [
         ...group.methods.map(({ methodName, params, args, channel }) => {
-            return `    ${methodName}: (${params}) => ipcRenderer.invoke('${channel}'${args ? `, ${args}` : ''})`;
+            return `    ${methodName}: (${params}) => { return ipcRenderer.invoke('${channel}'${args ? `, ${args}` : ''}); }`;
         }),
         ...group.onMethods.map(({ methodName, params, args, channel }) => {
-            return `    ${methodName}: (${params}) => ipcRenderer.send('${channel}'${args ? `, ${args}` : ''})`;
+            return `    ${methodName}: (${params}) => { return ipcRenderer.send('${channel}'${args ? `, ${args}` : ''}); }`;
         }),
     ];
 
@@ -278,7 +278,7 @@ function renderHttpGroupFileContent(groupName: string, group: PreloadGroupDescri
 
     const objectMembers = [
         ...group.methods.map(({ methodName, params, args, handlerName, returnType }) => {
-            return `    ${methodName}: (${params}) => callRpc<${returnType}>('${groupName}', '${handlerName}', [${args}])`;
+            return `    ${methodName}: (${params}) => { return callRpc<${returnType}>('${groupName}', '${handlerName}', [${args}]); }`;
         }),
     ];
 
@@ -324,17 +324,17 @@ function renderRpcStreamingFileContent(group: PreloadGroupDescriptor): string {
 
     const objectMembers = [
         ...group.onMethods.map(({ methodName, params, args, channel }) => {
-            return `    ${methodName}: (${params}) => ipcRenderer.send('${channel}'${args ? `, ${args}` : ''})`;
+            return `    ${methodName}: (${params}) => { return ipcRenderer.send('${channel}'${args ? `, ${args}` : ''}); }`;
         }),
         `    onData: (channel: string, listener: (data: UIMessageChunk) => void) => {
-      const subscription = (_event: unknown, data: UIMessageChunk) => listener(data);
+      const subscription = (_event: unknown, data: UIMessageChunk) => { return listener(data); };
       ipcRenderer.on(\`${'${channel}'}-data\`, subscription);
     }`,
         `    onEnd: (channel: string, listener: () => void) => {
       ipcRenderer.on(\`${'${channel}'}-end\`, listener);
     }`,
         `    onError: (channel: string, listener: (error: unknown) => void) => {
-      const subscription = (_event: unknown, error: unknown) => listener(error);
+      const subscription = (_event: unknown, error: unknown) => { return listener(error); };
       ipcRenderer.on(\`${'${channel}'}-error\`, subscription);
     }`,
         `    removeListeners: (channel: string) => {
@@ -376,10 +376,10 @@ function renderHttpStreamingFileContent(group: PreloadGroupDescriptor): string {
       throw new Error('Workflow streaming is not available through the HTTP RPC client.');
     }`;
             }),
-        '    onData: () => undefined',
-        '    onEnd: () => undefined',
-        '    onError: () => undefined',
-        '    removeListeners: () => undefined',
+        '    onData: () => { return undefined; }',
+        '    onEnd: () => { return undefined; }',
+        '    onError: () => { return undefined; }',
+        '    removeListeners: () => { return undefined; }',
     ];
 
     return `${importLines.join('\n')}

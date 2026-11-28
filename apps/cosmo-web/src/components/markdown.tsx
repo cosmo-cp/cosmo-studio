@@ -3,7 +3,9 @@ import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 const components: Partial<Components> = {
-    pre: ({ children }) => <>{children}</>,
+    pre: ({ children }) => {
+        return <>{children}</>;
+    },
     ol: ({ children, ...props }) => {
         return (
             <ol className="list-decimal list-outside ml-4" {...props}>
@@ -86,4 +88,6 @@ const NonMemoizedMarkdown = ({ children }: { children: string }) => {
     );
 };
 
-export const Markdown = memo(NonMemoizedMarkdown, (prevProps, nextProps) => prevProps.children === nextProps.children);
+export const Markdown = memo(NonMemoizedMarkdown, (prevProps, nextProps) => {
+    return prevProps.children === nextProps.children;
+});

@@ -67,40 +67,46 @@ export function CommandManagement() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {commands.map((command) => (
-                                <TableRow key={command.id ?? command.name}>
-                                    <TableCell className="font-medium">{command.name}</TableCell>
-                                    <TableCell className="text-muted-foreground">{command.description}</TableCell>
-                                    <TableCell>
-                                        <Badge variant={command.builtIn ? 'outline' : 'secondary'}>
-                                            {command.builtIn ? 'Built-in' : 'Custom'}
-                                        </Badge>
-                                    </TableCell>
-                                    <TableCell className="text-muted-foreground">
-                                        {command.argumentLabel ?? '—'}
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        <Button
-                                            size="icon"
-                                            variant="ghost"
-                                            aria-label={`Edit ${command.name}`}
-                                            onClick={() => editCommand(command)}
-                                            disabled={command.builtIn}
-                                        >
-                                            <Edit className="size-4" />
-                                        </Button>
-                                        <Button
-                                            size="icon"
-                                            variant="ghost"
-                                            aria-label={`Delete ${command.name}`}
-                                            onClick={() => requestDeleteCommand(command.id as string)}
-                                            disabled={command.builtIn}
-                                        >
-                                            <Trash2 className="size-4" />
-                                        </Button>
-                                    </TableCell>
-                                </TableRow>
-                            ))}
+                            {commands.map((command) => {
+                                return (
+                                    <TableRow key={command.id ?? command.name}>
+                                        <TableCell className="font-medium">{command.name}</TableCell>
+                                        <TableCell className="text-muted-foreground">{command.description}</TableCell>
+                                        <TableCell>
+                                            <Badge variant={command.builtIn ? 'outline' : 'secondary'}>
+                                                {command.builtIn ? 'Built-in' : 'Custom'}
+                                            </Badge>
+                                        </TableCell>
+                                        <TableCell className="text-muted-foreground">
+                                            {command.argumentLabel ?? '—'}
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            <Button
+                                                size="icon"
+                                                variant="ghost"
+                                                aria-label={`Edit ${command.name}`}
+                                                onClick={() => {
+                                                    return editCommand(command);
+                                                }}
+                                                disabled={command.builtIn}
+                                            >
+                                                <Edit className="size-4" />
+                                            </Button>
+                                            <Button
+                                                size="icon"
+                                                variant="ghost"
+                                                aria-label={`Delete ${command.name}`}
+                                                onClick={() => {
+                                                    return requestDeleteCommand(command.id as string);
+                                                }}
+                                                disabled={command.builtIn}
+                                            >
+                                                <Trash2 className="size-4" />
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                );
+                            })}
                         </TableBody>
                     </Table>
                 </div>
@@ -124,12 +130,14 @@ export function CommandManagement() {
                                 id="command-name"
                                 placeholder="/summarize"
                                 value={formState.name}
-                                onChange={(event) =>
-                                    setFormState((prev) => ({
-                                        ...prev,
-                                        name: event.target.value,
-                                    }))
-                                }
+                                onChange={(event) => {
+                                    return setFormState((prev) => {
+                                        return {
+                                            ...prev,
+                                            name: event.target.value,
+                                        };
+                                    });
+                                }}
                             />
                         </div>
                         <div className="space-y-2">
@@ -140,12 +148,14 @@ export function CommandManagement() {
                                 id="command-description"
                                 placeholder="Describe what this command does."
                                 value={formState.description}
-                                onChange={(event) =>
-                                    setFormState((prev) => ({
-                                        ...prev,
-                                        description: event.target.value,
-                                    }))
-                                }
+                                onChange={(event) => {
+                                    return setFormState((prev) => {
+                                        return {
+                                            ...prev,
+                                            description: event.target.value,
+                                        };
+                                    });
+                                }}
                             />
                         </div>
                         <div className="space-y-2">
@@ -156,12 +166,14 @@ export function CommandManagement() {
                                 id="command-template"
                                 placeholder="Summarize the last response. {{input}}"
                                 value={formState.template}
-                                onChange={(event) =>
-                                    setFormState((prev) => ({
-                                        ...prev,
-                                        template: event.target.value,
-                                    }))
-                                }
+                                onChange={(event) => {
+                                    return setFormState((prev) => {
+                                        return {
+                                            ...prev,
+                                            template: event.target.value,
+                                        };
+                                    });
+                                }}
                             />
                             <p className="text-xs text-muted-foreground">
                                 Use <code>{'{{input}}'}</code> to inject the optional argument.
@@ -171,13 +183,15 @@ export function CommandManagement() {
                             <span className="text-sm font-medium">Argument</span>
                             <Select
                                 value={formState.argumentMode}
-                                onValueChange={(value) =>
-                                    setFormState((prev) => ({
-                                        ...prev,
-                                        argumentMode: value as 'none' | 'optional',
-                                        argumentLabel: value === 'none' ? '' : prev.argumentLabel,
-                                    }))
-                                }
+                                onValueChange={(value) => {
+                                    return setFormState((prev) => {
+                                        return {
+                                            ...prev,
+                                            argumentMode: value as 'none' | 'optional',
+                                            argumentLabel: value === 'none' ? '' : prev.argumentLabel,
+                                        };
+                                    });
+                                }}
                             >
                                 <SelectTrigger>
                                     <SelectValue placeholder="Select argument mode" />
@@ -196,12 +210,14 @@ export function CommandManagement() {
                                         id="command-argument-label"
                                         placeholder="Focus (optional)"
                                         value={formState.argumentLabel}
-                                        onChange={(event) =>
-                                            setFormState((prev) => ({
-                                                ...prev,
-                                                argumentLabel: event.target.value,
-                                            }))
-                                        }
+                                        onChange={(event) => {
+                                            return setFormState((prev) => {
+                                                return {
+                                                    ...prev,
+                                                    argumentLabel: event.target.value,
+                                                };
+                                            });
+                                        }}
                                     />
                                 </div>
                             )}

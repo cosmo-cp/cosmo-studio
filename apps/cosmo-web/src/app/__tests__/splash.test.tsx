@@ -7,9 +7,11 @@ import { useRouter } from 'next/navigation';
 import { SWRConfig } from 'swr';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('next/navigation', () => ({
-    useRouter: vi.fn(),
-}));
+vi.mock('next/navigation', () => {
+    return {
+        useRouter: vi.fn(),
+    };
+});
 
 describe('SplashPage', () => {
     const mockPush = vi.fn();
@@ -28,17 +30,25 @@ describe('SplashPage', () => {
         const store = createAppStore(
             createMockAppDataSource({
                 user: {
-                    getProfile: async () => ({
-                        name: 'Gaurav',
-                        initials: 'GA',
-                        isConfigured: true,
-                    }),
+                    getProfile: async () => {
+                        return {
+                            name: 'Gaurav',
+                            initials: 'GA',
+                            isConfigured: true,
+                        };
+                    },
                 },
             }),
         );
 
         render(
-            <SWRConfig value={{ provider: () => new Map() }}>
+            <SWRConfig
+                value={{
+                    provider: () => {
+                        return new Map();
+                    },
+                }}
+            >
                 <StoreContext.Provider value={store}>
                     <SplashPage />
                 </StoreContext.Provider>
@@ -57,17 +67,25 @@ describe('SplashPage', () => {
         const store = createAppStore(
             createMockAppDataSource({
                 user: {
-                    getProfile: async () => ({
-                        name: '',
-                        initials: 'GA',
-                        isConfigured: false,
-                    }),
+                    getProfile: async () => {
+                        return {
+                            name: '',
+                            initials: 'GA',
+                            isConfigured: false,
+                        };
+                    },
                 },
             }),
         );
 
         render(
-            <SWRConfig value={{ provider: () => new Map() }}>
+            <SWRConfig
+                value={{
+                    provider: () => {
+                        return new Map();
+                    },
+                }}
+            >
                 <StoreContext.Provider value={store}>
                     <SplashPage />
                 </StoreContext.Provider>

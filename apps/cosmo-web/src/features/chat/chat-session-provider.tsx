@@ -11,17 +11,20 @@ const Context = createContext<ChatSessionRegistry | null>(null);
 export function ChatSessionProvider({ children }: { children: ReactNode }) {
     const backend = useAppDataSource();
     const { mutate } = useSWRConfig();
-    const [registry] = useState(
-        () =>
-            new ChatSessionRegistry(backend, () => {
-                void mutate((key) => Array.isArray(key) && key[0] === 'chat' && key[1] === 'history');
-            }),
-    );
+    const [registry] = useState(() => {
+        return new ChatSessionRegistry(backend, () => {
+            void mutate((key) => {
+                return Array.isArray(key) && key[0] === 'chat' && key[1] === 'history';
+            });
+        });
+    });
     const disposal = useRef<ReturnType<typeof setTimeout> | null>(null);
     useEffect(() => {
         if (disposal.current) clearTimeout(disposal.current);
         return () => {
-            disposal.current = setTimeout(() => registry.dispose(), 0);
+            disposal.current = setTimeout(() => {
+                return registry.dispose();
+            }, 0);
         };
     }, [registry]);
     return <Context.Provider value={registry}>{children}</Context.Provider>;

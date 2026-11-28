@@ -36,37 +36,43 @@ export function WorkflowPageContent() {
                     }}
                     className="w-full max-w-xs shrink-0"
                     emptyState={<div className="p-4 text-sm text-muted-foreground">No workflows yet.</div>}
-                    getItemKey={(workflow) => workflow.id}
+                    getItemKey={(workflow) => {
+                        return workflow.id;
+                    }}
                     items={visibleWorkflows}
                     onSearch={searchWorkflows}
-                    renderPreview={(workflow) => ({
-                        footerTrailing: (
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button
-                                        aria-label={`Delete ${workflow.title}`}
-                                        className="h-8 w-8 shrink-0 cursor-pointer"
-                                        onClick={(event) => {
-                                            event.stopPropagation();
-                                            requestDeleteWorkflow(workflow);
-                                        }}
-                                        size="icon"
-                                        variant="ghost"
-                                    >
-                                        <Trash2 className="h-4 w-4" />
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                    <p>Delete Workflow</p>
-                                </TooltipContent>
-                            </Tooltip>
-                        ),
-                        headerTrailing: formatHistoryTimestamp(workflow.updatedAt),
-                        onSelect: () => selectWorkflow(workflow.id),
-                        selected: selectedWorkflow?.id === workflow.id,
-                        summary: <p className="truncate pr-2 text-sm text-muted-foreground">{workflow.summary}</p>,
-                        title: <h3 className="truncate font-medium">{workflow.title}</h3>,
-                    })}
+                    renderPreview={(workflow) => {
+                        return {
+                            footerTrailing: (
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <Button
+                                            aria-label={`Delete ${workflow.title}`}
+                                            className="h-8 w-8 shrink-0 cursor-pointer"
+                                            onClick={(event) => {
+                                                event.stopPropagation();
+                                                requestDeleteWorkflow(workflow);
+                                            }}
+                                            size="icon"
+                                            variant="ghost"
+                                        >
+                                            <Trash2 className="h-4 w-4" />
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        <p>Delete Workflow</p>
+                                    </TooltipContent>
+                                </Tooltip>
+                            ),
+                            headerTrailing: formatHistoryTimestamp(workflow.updatedAt),
+                            onSelect: () => {
+                                return selectWorkflow(workflow.id);
+                            },
+                            selected: selectedWorkflow?.id === workflow.id,
+                            summary: <p className="truncate pr-2 text-sm text-muted-foreground">{workflow.summary}</p>,
+                            title: <h3 className="truncate font-medium">{workflow.title}</h3>,
+                        };
+                    }}
                     searchAriaLabel="Search workflows"
                     searchPlaceholder="Search workflows..."
                     title="Workflow"
@@ -77,7 +83,13 @@ export function WorkflowPageContent() {
                         title="Start a new Workflow"
                         description="Create a workflow to begin building your flow."
                         action={
-                            <Button variant="outline" size="sm" onClick={() => void createWorkflow()}>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                    return void createWorkflow();
+                                }}
+                            >
                                 New Workflow
                             </Button>
                         }

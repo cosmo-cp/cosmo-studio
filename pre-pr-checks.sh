@@ -6,7 +6,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$REPO_ROOT"
 
 install_dependencies=true
-if [[ "${1:-}" == "--skip-install" ]]; then
+if [[ $# -eq 1 && "${1:-}" == "--skip-install" ]]; then
     install_dependencies=false
 elif [[ $# -gt 0 ]]; then
     echo "Usage: $0 [--skip-install]" >&2
@@ -20,20 +20,22 @@ run_step() {
 }
 
 if [[ "$install_dependencies" == true ]]; then
-    run_step npm install
+    run_step pnpm install --frozen-lockfile
 fi
 
-run_step npm run lint
-run_step npm run test
-run_step npm run test:coverage
+run_step pnpm run typecheck
+run_step pnpm run lint
+run_step pnpm run format:check
+run_step pnpm run test
+run_step pnpm run test:coverage
 
 echo
 echo "==> Build PR package"
-ENABLE_MAC_SIGNING=false npm run package
+ENABLE_MAC_SIGNING=false pnpm run package
 
 echo
 echo "==> Build main release artifacts"
-ENABLE_MAC_SIGNING=false npm run make
+ENABLE_MAC_SIGNING=false pnpm run make
 
 echo
-echo "All build_pr.yml and build_main.yml local checks passed."
+echo "Local equivalents of build_pr.yml and build_main.yml checks passed."

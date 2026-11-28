@@ -112,7 +112,7 @@ export function useCommandManagementState() {
     };
 
     const requestDeleteCommand = (commandId: string) => {
-        setDeleteConfirmation({ isOpen: true, commandId });
+        setDeleteConfirmation({ isOpen: true, commandId: commandId });
     };
 
     const clearDeleteConfirmation = () => {
@@ -130,23 +130,23 @@ export function useCommandManagementState() {
     };
 
     return {
-        commands,
-        isLoading,
-        error,
+        commands: commands,
+        isLoading: isLoading,
+        error: error,
         hasCommands: commands.length > 0,
-        isDialogOpen,
-        isSubmitting,
-        editingCommand,
-        deleteConfirmation,
-        formState,
-        setFormState,
-        openCreateDialog,
-        closeDialog,
-        handleDialogOpenChange,
-        editCommand,
-        submitCommand,
-        requestDeleteCommand,
-        clearDeleteConfirmation,
-        confirmDeleteCommand,
+        isDialogOpen: isDialogOpen,
+        isSubmitting: isSubmitting,
+        editingCommand: editingCommand,
+        deleteConfirmation: deleteConfirmation,
+        formState: formState,
+        setFormState: setFormState,
+        openCreateDialog: openCreateDialog,
+        closeDialog: closeDialog,
+        handleDialogOpenChange: handleDialogOpenChange,
+        editCommand: editCommand,
+        submitCommand: submitCommand,
+        requestDeleteCommand: requestDeleteCommand,
+        clearDeleteConfirmation: clearDeleteConfirmation,
+        confirmDeleteCommand: confirmDeleteCommand,
     };
 }

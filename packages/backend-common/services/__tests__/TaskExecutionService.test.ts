@@ -54,6 +54,8 @@ describe('TaskExecutionService', () => {
     let tempWorkspaceDir: string;
 
     const sampleTask: Task = {
+        organizationId: null,
+        userId: null,
         id: '11111111-1111-1111-1111-111111111111',
         title: 'Build Module',
         description: 'Implement core functionality',
@@ -235,6 +237,8 @@ describe('TaskExecutionService', () => {
 
         it('starts non-blocking execution and completes with model runtime', async () => {
             const taskRecord: Task = {
+                organizationId: null,
+                userId: null,
                 ...sampleTask,
                 workspacePath: tempWorkspaceDir,
             };
@@ -293,6 +297,8 @@ describe('TaskExecutionService', () => {
                 });
 
                 const taskWithWs: Task = {
+                    organizationId: null,
+                    userId: null,
                     ...sampleTask,
                     id: 'task-with-ws',
                     workspaceId: 'ws-test-id',
@@ -312,6 +318,8 @@ describe('TaskExecutionService', () => {
 
         it('defaults to done when model finishes without calling completeTask tool', async () => {
             const taskRecord: Task = {
+                organizationId: null,
+                userId: null,
                 ...sampleTask,
                 workspacePath: tempWorkspaceDir,
             };
@@ -357,6 +365,8 @@ describe('TaskExecutionService', () => {
             mockAcpAgentRuntimeService.createProvider.mockResolvedValue(providerMock);
 
             const agentTask: Task = {
+                organizationId: null,
+                userId: null,
                 ...sampleTask,
                 id: 'agent-task-1',
                 runtime: 'agent',
@@ -394,6 +404,8 @@ describe('TaskExecutionService', () => {
 
         it('throws if ACP agent task has no agentId', async () => {
             const agentTaskNoId: Task = {
+                organizationId: null,
+                userId: null,
                 ...sampleTask,
                 id: 'agent-no-id',
                 runtime: 'agent',
@@ -431,6 +443,8 @@ describe('TaskExecutionService', () => {
 
         it('handles execution failure and records system comment', async () => {
             const taskRecord: Task = {
+                organizationId: null,
+                userId: null,
                 ...sampleTask,
                 workspacePath: tempWorkspaceDir,
             };
@@ -467,6 +481,8 @@ describe('TaskExecutionService', () => {
 
         it('assembles upstream task context within XML tags and truncates if large', async () => {
             const upstreamTask: Task = {
+                organizationId: null,
+                userId: null,
                 ...sampleTask,
                 id: 'upstream-task-id',
                 title: 'Task A (Upstream)',
@@ -474,6 +490,8 @@ describe('TaskExecutionService', () => {
             };
 
             const downstreamTask: Task = {
+                organizationId: null,
+                userId: null,
                 ...sampleTask,
                 id: 'downstream-task-id',
                 title: 'Task B (Downstream)',
@@ -527,12 +545,16 @@ describe('TaskExecutionService', () => {
 
         it('advances sequential chain handoff on done without workspace collision', async () => {
             const taskA: Task = {
+                organizationId: null,
+                userId: null,
                 ...sampleTask,
                 id: 'task-chain-A',
                 workspacePath: tempWorkspaceDir,
                 nextTaskId: 'task-chain-B',
             };
             const taskB: Task = {
+                organizationId: null,
+                userId: null,
                 ...sampleTask,
                 id: 'task-chain-B',
                 workspacePath: tempWorkspaceDir,
@@ -571,12 +593,16 @@ describe('TaskExecutionService', () => {
 
         it('advances sequential chain when follow-up task is linked mid-flight while task is in_progress', async () => {
             const taskA: Task = {
+                organizationId: null,
+                userId: null,
                 ...sampleTask,
                 id: 'task-midflight-A',
                 workspacePath: tempWorkspaceDir,
                 nextTaskId: null, // Initially not linked
             };
             const taskB: Task = {
+                organizationId: null,
+                userId: null,
                 ...sampleTask,
                 id: 'task-midflight-B',
                 workspacePath: tempWorkspaceDir,
@@ -621,12 +647,16 @@ describe('TaskExecutionService', () => {
 
         it('isolates downstream handoff failure so upstream task remains done', async () => {
             const taskA: Task = {
+                organizationId: null,
+                userId: null,
                 ...sampleTask,
                 id: 'task-handoff-A',
                 workspacePath: tempWorkspaceDir,
                 nextTaskId: 'task-handoff-B',
             };
             const taskB: Task = {
+                organizationId: null,
+                userId: null,
                 ...sampleTask,
                 id: 'task-handoff-B',
                 title: 'Task Handoff B',
@@ -676,6 +706,8 @@ describe('TaskExecutionService', () => {
     describe('cancel', () => {
         it('aborts running task and transitions to cancelled', async () => {
             const taskRecord: Task = {
+                organizationId: null,
+                userId: null,
                 ...sampleTask,
                 workspacePath: tempWorkspaceDir,
             };
@@ -722,6 +754,8 @@ describe('TaskExecutionService', () => {
 
         it('silently returns if aborted right after generateText finishes', async () => {
             const taskRecord: Task = {
+                organizationId: null,
+                userId: null,
                 ...sampleTask,
                 workspacePath: tempWorkspaceDir,
             };
@@ -754,6 +788,8 @@ describe('TaskExecutionService', () => {
 
         it('logs and continues if recording failure throws an error', async () => {
             const taskRecord: Task = {
+                organizationId: null,
+                userId: null,
                 ...sampleTask,
                 workspacePath: tempWorkspaceDir,
             };
@@ -783,6 +819,8 @@ describe('TaskExecutionService', () => {
 
         it('catches error and silently returns if signal was aborted', async () => {
             const taskRecord: Task = {
+                organizationId: null,
+                userId: null,
                 ...sampleTask,
                 status: 'in_progress',
                 workspacePath: tempWorkspaceDir,

@@ -123,7 +123,9 @@ export function TaskComments({ comments, onAddComment, isPosting = false, disabl
                 <Textarea
                     placeholder="Add human instruction or feedback (secrets are scrubbed automatically)..."
                     value={content}
-                    onChange={(e) => setContent(e.target.value)}
+                    onChange={(e) => {
+                        return setContent(e.target.value);
+                    }}
                     disabled={disabled || isPosting}
                     className="min-h-16 text-xs resize-none bg-background"
                 />

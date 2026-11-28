@@ -27,7 +27,7 @@ export class WebSearchConfigRepository {
             return result[0];
         }
 
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        // biome-ignore lint/correctness/noUnusedVariables: Exclude the secret from the selected columns.
         const { apiKey, ...rest } = getTableColumns(webSearchConfig);
         const result = await this.db
             .select({ ...rest })
@@ -44,7 +44,7 @@ export class WebSearchConfigRepository {
             apiKey: this.encryptApiKey(input.apiKey),
         };
 
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        // biome-ignore lint/correctness/noUnusedVariables: Exclude the secret from the selected columns.
         const { apiKey, ...rest } = getTableColumns(webSearchConfig);
         const [createdConfig] = await this.db
             .insert(webSearchConfig)
@@ -67,7 +67,7 @@ export class WebSearchConfigRepository {
             encryptedUpdates.apiKey = this.encryptApiKey(updates.apiKey);
         }
 
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        // biome-ignore lint/correctness/noUnusedVariables: Exclude the secret from the selected columns.
         const { apiKey, ...rest } = getTableColumns(webSearchConfig);
         const [updatedConfig] = await this.db
             .update(webSearchConfig)

@@ -4,8 +4,12 @@ import type { Workspace, WorkspaceCreateInput, WorkspaceUpdateInput } from 'core
 
 export const workspaceKeys = {
     all: ['workspaces'] as const,
-    list: () => ['workspaces', 'list'] as const,
-    detail: (id: string | null) => ['workspaces', 'detail', id] as const,
+    list: () => {
+        return ['workspaces', 'list'] as const;
+    },
+    detail: (id: string | null) => {
+        return ['workspaces', 'detail', id] as const;
+    },
 };
 
 async function revalidateWorkspaceData(revalidateMatching: BackendCacheHelpers['revalidateMatching']) {
@@ -38,7 +42,9 @@ export function useGetWorkspaceQuery(workspaceId: string | null) {
 export function useCreateWorkspaceMutation() {
     return useBackendMutation({
         errorMessage: 'Failed to create workspace',
-        successMessage: (workspace: Workspace) => `Workspace "${workspace.name}" added`,
+        successMessage: (workspace: Workspace) => {
+            return `Workspace "${workspace.name}" added`;
+        },
         run: (appDataSource, input: WorkspaceCreateInput) => {
             return appDataSource.workspace.create(input);
         },

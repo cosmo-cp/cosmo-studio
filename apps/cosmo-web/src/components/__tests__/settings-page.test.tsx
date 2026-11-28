@@ -4,15 +4,17 @@ import { render, waitFor } from '@testing-library/react';
 import { useRouter } from 'next/navigation';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('next/navigation', () => ({
-    useRouter: vi.fn(),
-}));
+vi.mock('next/navigation', () => {
+    return {
+        useRouter: vi.fn(),
+    };
+});
 
 describe('SettingsPage', () => {
     it('redirects to the first configured settings page', async () => {
         const replace = vi.fn();
         vi.mocked(useRouter).mockReturnValue({
-            replace,
+            replace: replace,
         } as unknown as ReturnType<typeof useRouter>);
 
         render(<SettingsPage />);

@@ -77,11 +77,12 @@ export function AppSidebar() {
                     <SidebarGroupContent>
                         <SidebarMenu>
                             {primaryMenuItems
-                                .filter(
-                                    (item) =>
+                                .filter((item) => {
+                                    return (
                                         (item.title !== 'Tasks' || tasksEnabled) &&
-                                        (item.title !== 'Workflows' || workflowEnabled),
-                                )
+                                        (item.title !== 'Workflows' || workflowEnabled)
+                                    );
+                                })
                                 .map((item) => {
                                     const active = !inSettingsSection && isMenuItemActive(pathname, item.pathname);
                                     return (

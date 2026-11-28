@@ -62,7 +62,7 @@ describe('WebSearchConfigRepository', () => {
 
         const withoutKey = await repository.getByType(WebSearchProviderTypeEnum.EXA, { withApiKey: false });
         expect(withoutKey).toBeDefined();
-        expect(Object.prototype.hasOwnProperty.call(withoutKey, 'apiKey')).toBe(false);
+        expect(Object.hasOwn(withoutKey, 'apiKey')).toBe(false);
 
         const withKey = await repository.getByType(WebSearchProviderTypeEnum.EXA, { withApiKey: true });
         expect(withKey).toBeDefined();

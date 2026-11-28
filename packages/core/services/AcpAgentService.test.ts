@@ -14,6 +14,8 @@ describe('AcpAgentService', () => {
     const now = new Date('2026-01-01T00:00:00.000Z');
 
     const agent: AcpAgent = {
+        organizationId: null,
+        userId: null,
         id: 'agent-id',
         name: 'Agent',
         description: null,

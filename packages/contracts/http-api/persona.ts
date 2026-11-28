@@ -1,4 +1,4 @@
-import type { NewPersona, Persona } from 'core/dto';
+import type { Persona, NewPersona } from 'core/dto';
 import type { PersonaApi } from '../contracts/persona';
 import { callRpc } from './common';
 

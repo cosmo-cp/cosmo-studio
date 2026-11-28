@@ -1,6 +1,6 @@
-import type { AcpAgentApi } from 'contracts/contracts/acpAgent';
-import type { AcpAgentCreateInput, AcpAgentUpdateInput, AcpRegistryInstallInput } from 'core/dto';
 import { ipcRenderer } from 'electron';
+import type { AcpAgentCreateInput, AcpAgentUpdateInput, AcpRegistryInstallInput } from 'core/dto';
+import type { AcpAgentApi } from 'contracts/contracts/acpAgent';
 
 export const acpAgentApi: AcpAgentApi = {
     getAll: () => {

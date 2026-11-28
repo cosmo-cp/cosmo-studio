@@ -19,52 +19,90 @@
     ],
     "tasks": {
         "build": {
-            "dependsOn": ["^build"],
-            "outputs": ["dist/**", "out/**", ".vite/**"]
+            "dependsOn": [
+                "^build"
+            ],
+            "outputs": [
+                "dist/**",
+                "out/**",
+                ".vite/**"
+            ]
         },
         "build:electron": {
-            "dependsOn": ["^build"],
-            "outputs": ["out/**"]
+            "dependsOn": [
+                "^build"
+            ],
+            "outputs": [
+                "out/**"
+            ]
         },
         "build:http": {
-            "dependsOn": ["^build"],
-            "outputs": ["out/**"]
+            "dependsOn": [
+                "^build"
+            ],
+            "outputs": [
+                "out/**"
+            ]
         },
         "cosmo-http#build": {
-            "dependsOn": ["cosmo-web#build:http"],
-            "outputs": [".vite/**"]
+            "dependsOn": [
+                "cosmo-web#build:http"
+            ],
+            "inputs": [
+                "$TURBO_DEFAULT$",
+                "$TURBO_ROOT$/packages/core/migrations/**"
+            ],
+            "outputs": [
+                ".vite/**"
+            ]
         },
         "package": {
-            "dependsOn": ["cosmo-web#build:electron"],
-            "outputs": [".vite/**", "out/**"]
+            "dependsOn": [
+                "cosmo-web#build:electron"
+            ],
+            "inputs": [
+                "$TURBO_DEFAULT$",
+                "$TURBO_ROOT$/packages/core/migrations/**"
+            ],
+            "outputs": [
+                ".vite/**",
+                "out/**"
+            ]
         },
         "make": {
-            "dependsOn": ["cosmo-web#build:electron"],
-            "outputs": [".vite/**", "out/**"]
+            "dependsOn": [
+                "cosmo-web#build:electron"
+            ],
+            "inputs": [
+                "$TURBO_DEFAULT$",
+                "$TURBO_ROOT$/packages/core/migrations/**"
+            ],
+            "outputs": [
+                ".vite/**",
+                "out/**"
+            ]
         },
         "publish": {
-            "dependsOn": ["cosmo-web#build:electron"],
+            "dependsOn": [
+                "cosmo-web#build:electron"
+            ],
             "cache": false
         },
         "test": {
-            "dependsOn": ["^build"]
+            "dependsOn": [
+                "^build"
+            ]
         },
         "test:coverage": {
-            "dependsOn": ["^build"],
-            "outputs": ["coverage/**"]
+            "dependsOn": [
+                "^build"
+            ],
+            "outputs": [
+                "coverage/**"
+            ]
         },
         "lint": {
             "dependsOn": []
-        },
-        "//#lint:root": {
-            "dependsOn": []
-        },
-        "//#test:root": {
-            "dependsOn": ["^build"]
-        },
-        "//#test:coverage:root": {
-            "dependsOn": ["^build"],
-            "outputs": ["coverage/**"]
         },
         "dev": {
             "cache": false,
@@ -77,6 +115,15 @@
         "dev:http": {
             "cache": false,
             "persistent": true
+        },
+        "format": {
+            "cache": false
+        },
+        "format:check": {
+            "cache": false
+        },
+        "fix": {
+            "cache": false
         }
     }
 }

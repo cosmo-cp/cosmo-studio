@@ -23,7 +23,9 @@ export default function SplashPage() {
             }
         }, 1000);
 
-        return () => clearTimeout(timeout);
+        return () => {
+            return clearTimeout(timeout);
+        };
     }, [router, user?.isConfigured, isLoading]);
 
     return (

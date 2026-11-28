@@ -1,45 +1,15 @@
-# `apps/cosmo-desktop/preload` (preload security boundary) — AGENTS override
+# `apps/cosmo-desktop/preload` — preload security boundary
 
-This file applies to changes under `apps/cosmo-desktop/preload/` (and generated shared contracts under `packages/contracts/`).
+This file applies under `preload/`. Follow the [desktop guide](../AGENTS.md) for workspace conventions.
 
-## Purpose
+## Boundary and ownership
 
-Preload is the **only** place where we bridge data/capabilities from Electron to the renderer via `contextBridge`.
+- `index.ts` exposes the generated `rpcApi` as `window.api` through `contextBridge`. The renderer's `Window.api` type comes from `CosmoApi` in `contracts/api`, via `apps/cosmo-web/src/globals.d.ts`.
+- Expose minimal, serializable capabilities. Never expose raw `ipcRenderer`, Node or Electron modules, or secrets. Do not add window globals unless explicitly required.
+- Renderer input is untrusted: shared controller handlers must validate inbound arguments with Zod at the runtime boundary. See the [backend-common guide](../../../packages/backend-common/AGENTS.md).
+- `rpc-api.ts` and `api/*.ts` are generated. Change controllers or `scripts/generate-api.ts` / `scripts/generate-api-lib.ts`, run `pnpm run generate-api` from the root, and review the shared contracts, HTTP clients, and RPC manifest as well. `packages/contracts/http-api/common.ts` is handwritten.
+- Use `electron-log/renderer` for preload logging and keep secrets and sensitive content out of logs.
 
-- Entry: `apps/cosmo-desktop/preload/index.ts`
-- Exposed API: `window.api`
-- Electron preload barrel: `apps/cosmo-desktop/preload/rpc-api.ts`
-- Browser-safe shared API & generated contracts/HTTP clients: `packages/contracts/api.ts`, `packages/contracts/contracts/*.ts`, `packages/contracts/api/*.ts`, `packages/contracts/http-api/*.ts`
+## Verification
 
-## Security rules (non-negotiable)
-
-- Expose **minimal capability APIs** only. Never expose:
-    - `fs`, `path`, `child_process`, or any Node/Electron modules
-    - raw `ipcRenderer`
-- All inputs from the renderer are untrusted:
-    - validate arguments (prefer `zod`) at the first trust boundary (usually in main controllers)
-    - keep data serializable (structured clone friendly)
-- Don’t create new global objects in `window` other than what’s explicitly required.
-
-## Generated file policy
-
-- `apps/cosmo-desktop/preload/rpc-api.ts`, `packages/contracts/api.ts`, `packages/contracts/contracts/*.ts`, `packages/contracts/api/*.ts`, `packages/contracts/http-api/*.ts`, and `apps/cosmo-http/src/rpc-manifest.ts` are produced by `scripts/generate-api.ts`.
-- Do not hand-edit the generated preload API or `packages/contracts/*` files unless you are also updating the generator to make the change reproducible.
-- After updating IPC controllers/decorators under `packages/backend-common/controllers/*`, run `npm run generate-api` and commit the regenerated files.
-
-## Renderer typing contract
-
-- The renderer uses the shared `CosmoApi` type from `contracts/contracts/api` via `apps/cosmo-web/src/globals.d.ts`.
-- If you change the exported API shape, ensure the type updates flow through generation and the renderer compiles.
-
-## Logging
-
-- Use `electron-log/renderer` (preload runs in a renderer-like context).
-- Never log secrets or raw API keys.
-
-## Testing expectations (preload)
-
-- Add tests that assert:
-    - `contextBridge.exposeInMainWorld('api', ...)` exports the expected shape.
-    - No forbidden modules are exposed.
-    - API surface changes are reflected in the renderer types.
+Test changes to the exposed API shape, argument forwarding, and security boundary in the desktop preload tests. Check renderer types and run the relevant contracts tests when changing the shared API. Follow the desktop and repository verification workflows, including the package build for preload changes.

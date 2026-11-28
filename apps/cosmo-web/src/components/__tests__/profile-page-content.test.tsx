@@ -12,18 +12,26 @@ describe('ProfilePageContent', () => {
         const store = createAppStore(
             createMockAppDataSource({
                 user: {
-                    getProfile: async () => ({
-                        name: 'Jane Doe',
-                        initials: 'JD',
-                        photo: null,
-                        isConfigured: true,
-                    }),
+                    getProfile: async () => {
+                        return {
+                            name: 'Jane Doe',
+                            initials: 'JD',
+                            photo: null,
+                            isConfigured: true,
+                        };
+                    },
                 },
             }),
         );
 
         render(
-            <SWRConfig value={{ provider: () => new Map() }}>
+            <SWRConfig
+                value={{
+                    provider: () => {
+                        return new Map();
+                    },
+                }}
+            >
                 <StoreContext.Provider value={store}>
                     <ProfilePageContent />
                 </StoreContext.Provider>
@@ -50,12 +58,14 @@ describe('ProfilePageContent', () => {
         const store = createAppStore(
             createMockAppDataSource({
                 user: {
-                    getProfile: async () => ({
-                        name: 'Jane Doe',
-                        initials: 'JD',
-                        photo: null,
-                        isConfigured: true,
-                    }),
+                    getProfile: async () => {
+                        return {
+                            name: 'Jane Doe',
+                            initials: 'JD',
+                            photo: null,
+                            isConfigured: true,
+                        };
+                    },
                     saveProfile: saveProfileSpy,
                 },
             }),
@@ -63,7 +73,13 @@ describe('ProfilePageContent', () => {
         const toastSpy = vi.spyOn(store.getState(), 'enqueueToast');
 
         render(
-            <SWRConfig value={{ provider: () => new Map() }}>
+            <SWRConfig
+                value={{
+                    provider: () => {
+                        return new Map();
+                    },
+                }}
+            >
                 <StoreContext.Provider value={store}>
                     <ProfilePageContent />
                 </StoreContext.Provider>
@@ -97,18 +113,26 @@ describe('ProfilePageContent', () => {
         const store = createAppStore(
             createMockAppDataSource({
                 user: {
-                    getProfile: async () => ({
-                        name: 'Jane Doe',
-                        initials: 'JD',
-                        photo: 'data:image/png;base64,existingphoto',
-                        isConfigured: true,
-                    }),
+                    getProfile: async () => {
+                        return {
+                            name: 'Jane Doe',
+                            initials: 'JD',
+                            photo: 'data:image/png;base64,existingphoto',
+                            isConfigured: true,
+                        };
+                    },
                 },
             }),
         );
 
         render(
-            <SWRConfig value={{ provider: () => new Map() }}>
+            <SWRConfig
+                value={{
+                    provider: () => {
+                        return new Map();
+                    },
+                }}
+            >
                 <StoreContext.Provider value={store}>
                     <ProfilePageContent />
                 </StoreContext.Provider>
@@ -132,7 +156,13 @@ describe('ProfilePageContent', () => {
         const store = createAppStore(createMockAppDataSource());
 
         const { container } = render(
-            <SWRConfig value={{ provider: () => new Map() }}>
+            <SWRConfig
+                value={{
+                    provider: () => {
+                        return new Map();
+                    },
+                }}
+            >
                 <StoreContext.Provider value={store}>
                     <ProfilePageContent />
                 </StoreContext.Provider>

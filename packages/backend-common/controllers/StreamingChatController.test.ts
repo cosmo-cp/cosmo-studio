@@ -211,7 +211,7 @@ describe('StreamingChatController', () => {
         });
         const sender = { isDestroyed: vi.fn().mockReturnValue(false), send: vi.fn() };
         const event = createIpcEvent(sender);
-        const args = { chatId: 'same', streamChannel: 'first', messages: [] } satisfies ChatSendMessageArgs;
+        const args = { chatId: 'same', streamChannel: 'first', messages: [] as never[] } satisfies ChatSendMessageArgs;
         const first = controller.sendMessage(args, event);
         await controller.sendMessage({ ...args, streamChannel: 'second' }, event);
         expect(sender.send).toHaveBeenCalledWith(
@@ -232,7 +232,7 @@ describe('StreamingChatController', () => {
         chats.getChatById.mockResolvedValue(undefined);
         const sender = { isDestroyed: vi.fn().mockReturnValue(false), send: vi.fn() };
         await controller.sendMessage(
-            { chatId: 'deleted', streamChannel: 'late', messages: [], modelIdentifier: 'provider:model' },
+            { chatId: 'deleted', streamChannel: 'late', messages: [] as never[], modelIdentifier: 'provider:model' },
             createIpcEvent(sender),
         );
         expect(sender.send).toHaveBeenCalledWith(
@@ -552,8 +552,11 @@ describe('StreamingChatController', () => {
     it('exposes renderer-side no-op listener helpers', () => {
         const { controller } = createControllerDependencies();
 
+        // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
         const cleanupData = controller.onData('x', () => {});
+        // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
         const cleanupEnd = controller.onEnd('x', () => {});
+        // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
         const cleanupError = controller.onError('x', () => {});
 
         expect(cleanupData).toEqual(expect.any(Function));

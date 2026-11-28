@@ -43,7 +43,7 @@ describe('ChatHttpController run ownership', () => {
         mocks.get.mockReturnValueOnce(service).mockReturnValueOnce({ getChatById: vi.fn().mockResolvedValue(null) });
         mocks.pipe.mockReturnValue(pending);
         const controller = new ChatHttpController();
-        const body = { id: 'one', messages: [], metadata: { modelId: 'provider:model' } };
+        const body = { id: 'one', messages: [] as never[], metadata: { modelId: 'provider:model' } };
         const firstResponse = response();
         const first = controller.sendMessage(body, {} as Request, firstResponse as unknown as Response);
         await vi.waitFor(() => {
@@ -71,7 +71,7 @@ describe('ChatHttpController run ownership', () => {
         const controller = new ChatHttpController();
         const body = {
             id: 'ws-chat',
-            messages: [],
+            messages: [] as never[],
             metadata: {
                 modelId: 'provider:model',
                 workspaceId: 'ws-123',

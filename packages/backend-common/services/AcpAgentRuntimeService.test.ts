@@ -21,15 +21,18 @@ describe('ACP process leases', () => {
             enabled: true,
             name: 'agent',
             command: 'agent',
-            args: [],
+            args: [] as string[],
             env: {},
             defaultCwd: '/tmp',
-            mcpServerIds: [],
+            mcpServerIds: [] as string[],
         };
         const agents = { getRuntimeConfig: vi.fn().mockResolvedValue(config) };
         const service = new AcpAgentRuntimeService(agents as never, {} as never);
         const providers: { initSession: ReturnType<typeof vi.fn>; cleanup: ReturnType<typeof vi.fn> }[] = [];
-        vi.spyOn(service as never, 'createProcessProvider').mockImplementation(() => {
+        vi.spyOn(
+            service as unknown as { createProcessProvider: (...args: never[]) => never },
+            'createProcessProvider',
+        ).mockImplementation(() => {
             const provider = {
                 initSession: vi.fn().mockResolvedValue({}),
                 cleanup: vi.fn(),
@@ -56,13 +59,23 @@ describe('ACP process leases', () => {
     });
     it('stops idle and active providers without affecting another agent', async () => {
         vi.useFakeTimers();
-        const config = { enabled: true, name: 'agent', command: 'agent', args: [], env: {}, defaultCwd: '/tmp' };
+        const config = {
+            enabled: true,
+            name: 'agent',
+            command: 'agent',
+            args: [] as string[],
+            env: {},
+            defaultCwd: '/tmp',
+        };
         const service = new AcpAgentRuntimeService(
             { getRuntimeConfig: vi.fn().mockResolvedValue(config) } as never,
             {} as never,
         );
         const providers: { cleanup: ReturnType<typeof vi.fn> }[] = [];
-        vi.spyOn(service as never, 'createProcessProvider').mockImplementation(() => {
+        vi.spyOn(
+            service as unknown as { createProcessProvider: (...args: never[]) => never },
+            'createProcessProvider',
+        ).mockImplementation(() => {
             const provider = { initSession: vi.fn().mockResolvedValue({}), cleanup: vi.fn() };
             providers.push(provider);
             return provider as never;
@@ -87,7 +100,10 @@ describe('ACP process leases', () => {
         };
         const service = new AcpAgentRuntimeService(agents as never, {} as never);
         const cleanup = vi.fn();
-        vi.spyOn(service as never, 'createProcessProvider').mockReturnValue({
+        vi.spyOn(
+            service as unknown as { createProcessProvider: (...args: never[]) => never },
+            'createProcessProvider',
+        ).mockReturnValue({
             initSession: vi.fn().mockRejectedValue(new Error('startup failed')),
             cleanup: cleanup,
         } as never);
@@ -108,7 +124,10 @@ describe('ACP process leases', () => {
         };
         const service = new AcpAgentRuntimeService(agents as never, {} as never);
         const create = vi
-            .spyOn(service as never, 'createProcessProvider')
+            .spyOn(
+                service as unknown as { createProcessProvider: (...args: never[]) => never },
+                'createProcessProvider',
+            )
             .mockReturnValue({ initSession: vi.fn().mockResolvedValue({}), cleanup: vi.fn() } as never);
         await service.createProvider('a');
         expect(create).toHaveBeenCalledWith(
@@ -132,10 +151,15 @@ describe('ACP process leases', () => {
             }),
         };
         const service = new AcpAgentRuntimeService(agents as never, {} as never);
-        const create = vi.spyOn(service as never, 'createProcessProvider').mockReturnValue({
-            initSession: vi.fn().mockResolvedValue({}),
-            cleanup: vi.fn(),
-        } as never);
+        const create = vi
+            .spyOn(
+                service as unknown as { createProcessProvider: (...args: never[]) => never },
+                'createProcessProvider',
+            )
+            .mockReturnValue({
+                initSession: vi.fn().mockResolvedValue({}),
+                cleanup: vi.fn(),
+            } as never);
         expect(await service.testAgent('a')).toMatchObject({ ok: true });
         expect(create).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -152,7 +176,7 @@ describe('ACP process leases', () => {
                 enabled: true,
                 name: 'agent',
                 command: 'npx',
-                args: [],
+                args: [] as string[],
                 env: {},
                 defaultCwd: '/workspaces/proj-a',
             }),
@@ -161,7 +185,10 @@ describe('ACP process leases', () => {
         const cleanup1 = vi.fn();
         const cleanup2 = vi.fn();
         let count = 0;
-        vi.spyOn(service as never, 'createProcessProvider').mockImplementation(() => {
+        vi.spyOn(
+            service as unknown as { createProcessProvider: (...args: never[]) => never },
+            'createProcessProvider',
+        ).mockImplementation(() => {
             count++;
             return {
                 initSession: vi.fn().mockResolvedValue({}),

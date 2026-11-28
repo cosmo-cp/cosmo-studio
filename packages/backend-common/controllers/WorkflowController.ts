@@ -204,22 +204,22 @@ export class WorkflowController implements Controller {
 
     // Documents the renderer event channel shape for generated preload API consumers.
     @IpcRendererOn('run-stream-data')
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     public onRunStreamData(channel: string, listener: (data: unknown) => void): () => void {
+        // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
         return () => {};
     }
 
     // Documents the renderer stream completion channel for generated preload API consumers.
     @IpcRendererOn('run-stream-end')
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     public onRunStreamEnd(channel: string, listener: () => void): () => void {
+        // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
         return () => {};
     }
 
     // Documents the renderer stream error channel for generated preload API consumers.
     @IpcRendererOn('run-stream-error')
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     public onRunStreamError(channel: string, listener: (error: unknown) => void): () => void {
+        // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
         return () => {};
     }
 }

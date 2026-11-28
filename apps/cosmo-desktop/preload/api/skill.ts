@@ -1,6 +1,6 @@
-import type { SkillApi } from 'contracts/contracts/skill';
-import type { SkillUploadInput } from 'core/dto';
 import { ipcRenderer } from 'electron';
+import type { SkillUploadInput } from 'core/dto';
+import type { SkillApi } from 'contracts/contracts/skill';
 
 export const skillApi: SkillApi = {
     getAll: () => {

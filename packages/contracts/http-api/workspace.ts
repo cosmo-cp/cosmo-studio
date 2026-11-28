@@ -1,4 +1,4 @@
-import type { Workspace, WorkspaceCreateInput, WorkspaceReachabilityResult, WorkspaceUpdateInput } from 'core/dto';
+import type { Workspace, WorkspaceCreateInput, WorkspaceUpdateInput, WorkspaceReachabilityResult } from 'core/dto';
 import type { WorkspaceApi } from '../contracts/workspace';
 import { callRpc } from './common';
 

@@ -72,7 +72,11 @@ describe('GuardrailsMiddleware', () => {
                     role: 'user',
                     content: [
                         { type: 'text', text: 'hello' },
-                        { type: 'file', data: 'data', mimeType: 'image/png' },
+                        {
+                            type: 'file',
+                            data: { type: 'data', data: new Uint8Array([1, 2, 3]) },
+                            mediaType: 'image/png',
+                        },
                     ],
                 },
             ];
@@ -88,7 +92,7 @@ describe('GuardrailsMiddleware', () => {
                 role: 'user',
                 content: [
                     { type: 'text', text: 'hello' },
-                    { type: 'file', data: 'data', mimeType: 'image/png' },
+                    { type: 'file', data: { type: 'data', data: new Uint8Array([1, 2, 3]) }, mediaType: 'image/png' },
                 ],
             });
         });
@@ -178,6 +182,7 @@ describe('GuardrailsMiddleware', () => {
         it('evaluates generated output and passes clean text', async () => {
             const middleware = createGuardrailsMiddleware(mockGuardrailsService as unknown as GuardrailsService);
             const generateResult: LanguageModelV4GenerateResult = {
+                warnings: [],
                 content: [{ type: 'text', text: 'Here is your answer' }],
                 finishReason: { unified: 'stop', raw: 'stop' },
                 usage: {

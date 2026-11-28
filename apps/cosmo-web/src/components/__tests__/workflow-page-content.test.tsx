@@ -9,26 +9,41 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 beforeAll(() => {
     class ResizeObserverMock {
+        // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
         public observe() {}
 
+        // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
         public unobserve() {}
 
+        // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
         public disconnect() {}
     }
 
     globalThis.ResizeObserver = ResizeObserverMock as unknown as typeof ResizeObserver;
     Object.defineProperty(window, 'matchMedia', {
         writable: true,
-        value: (query: string) => ({
-            matches: false,
-            media: query,
-            onchange: null,
-            addEventListener: () => undefined,
-            removeEventListener: () => undefined,
-            addListener: () => undefined,
-            removeListener: () => undefined,
-            dispatchEvent: () => false,
-        }),
+        value: (query: string) => {
+            return {
+                matches: false,
+                media: query,
+                onchange: null,
+                addEventListener: () => {
+                    return undefined;
+                },
+                removeEventListener: () => {
+                    return undefined;
+                },
+                addListener: () => {
+                    return undefined;
+                },
+                removeListener: () => {
+                    return undefined;
+                },
+                dispatchEvent: () => {
+                    return false;
+                },
+            };
+        },
     });
 });
 

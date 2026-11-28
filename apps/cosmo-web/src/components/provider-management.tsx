@@ -164,62 +164,79 @@ export function ProviderManagement() {
     };
 
     const toggleCardExpanded = (providerId: string, index: number) => {
-        setExpandedCards((prev) => ({
-            ...prev,
-            [providerId]: !isProviderExpanded(providerId, index),
-        }));
+        setExpandedCards((prev) => {
+            return {
+                ...prev,
+                [providerId]: !isProviderExpanded(providerId, index),
+            };
+        });
     };
 
     const isProviderEnabled = React.useCallback(
-        (providerId: string) => enabledStates[providerId] !== false,
+        (providerId: string) => {
+            return enabledStates[providerId] !== false;
+        },
         [enabledStates],
     );
 
     const toggleProviderEnabled = (providerId: string) => {
-        setEnabledStates((prev) => ({
-            ...prev,
-            [providerId]: !isProviderEnabled(providerId),
-        }));
+        setEnabledStates((prev) => {
+            return {
+                ...prev,
+                [providerId]: !isProviderEnabled(providerId),
+            };
+        });
     };
 
-    const getActiveTab = (providerId: string) => activeTabs[providerId] || 'models';
+    const getActiveTab = (providerId: string) => {
+        return activeTabs[providerId] || 'models';
+    };
 
     const setActiveTab = (providerId: string, tab: 'models' | 'configuration' | 'usage' | 'details') => {
-        setActiveTabs((prev) => ({
-            ...prev,
-            [providerId]: tab,
-        }));
+        setActiveTabs((prev) => {
+            return {
+                ...prev,
+                [providerId]: tab,
+            };
+        });
     };
 
     const toggleTableModel = (providerId: string, modelId: string) => {
-        setSelectedTableModels((prev) => ({
-            ...prev,
-            [providerId]: {
-                ...prev[providerId],
-                [modelId]: !prev[providerId]?.[modelId],
-            },
-        }));
+        setSelectedTableModels((prev) => {
+            return {
+                ...prev,
+                [providerId]: {
+                    ...prev[providerId],
+                    [modelId]: !prev[providerId]?.[modelId],
+                },
+            };
+        });
     };
 
     const toggleAllModels = (provider: ProviderWithModels) => {
         const currentSelected = selectedTableModels[provider.id] || {};
-        const allSelected = (provider.models || []).every((m) => currentSelected[m.modelId]);
+        const allSelected = (provider.models || []).every((m) => {
+            return currentSelected[m.modelId];
+        });
         const next: Record<string, boolean> = {};
         for (const m of provider.models || []) {
             next[m.modelId] = !allSelected;
         }
-        setSelectedTableModels((prev) => ({
-            ...prev,
-            [provider.id]: next,
-        }));
+        setSelectedTableModels((prev) => {
+            return {
+                ...prev,
+                [provider.id]: next,
+            };
+        });
     };
 
     // Filter calculations
     const allCount = providers.length;
-    const enabledCount = useMemo(
-        () => providers.filter((p) => isProviderEnabled(p.id)).length,
-        [providers, isProviderEnabled],
-    );
+    const enabledCount = useMemo(() => {
+        return providers.filter((p) => {
+            return isProviderEnabled(p.id);
+        }).length;
+    }, [providers, isProviderEnabled]);
     const disabledCount = allCount - enabledCount;
 
     const filteredList = useMemo(() => {
@@ -234,17 +251,20 @@ export function ProviderManagement() {
             if (!query) return true;
             const matchesName = provider.name.toLowerCase().includes(query);
             const matchesType = provider.type.toLowerCase().includes(query);
-            const matchesModel = (provider.models || []).some(
-                (m) => m.name.toLowerCase().includes(query) || m.modelId.toLowerCase().includes(query),
-            );
+            const matchesModel = (provider.models || []).some((m) => {
+                return m.name.toLowerCase().includes(query) || m.modelId.toLowerCase().includes(query);
+            });
             return matchesName || matchesType || matchesModel;
         });
     }, [providers, searchQuery, statusFilter, isProviderEnabled]);
 
-    const capabilityClassName = (isPresent: boolean) => (isPresent ? 'text-green-600' : 'text-red-600');
+    const capabilityClassName = (isPresent: boolean) => {
+        return isPresent ? 'text-green-600' : 'text-red-600';
+    };
 
-    const formatModality = (modality: string) =>
-        modality.toUpperCase() === 'PDF' ? 'PDF' : modality.charAt(0).toUpperCase() + modality.slice(1);
+    const formatModality = (modality: string) => {
+        return modality.toUpperCase() === 'PDF' ? 'PDF' : modality.charAt(0).toUpperCase() + modality.slice(1);
+    };
 
     const renderCapabilityIcon = ({
         label,
@@ -254,22 +274,24 @@ export function ProviderManagement() {
         label: string;
         isPresent: boolean;
         icon: React.ReactNode;
-    }) => (
-        <Tooltip>
-            <TooltipTrigger asChild>
-                <button
-                    type="button"
-                    aria-label={`${label}: ${isPresent ? 'present' : 'absent'}`}
-                    className={`${capabilityClassName(isPresent)} inline-flex items-center rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring`}
-                >
-                    {icon}
-                </button>
-            </TooltipTrigger>
-            <TooltipContent>
-                <p>{label}</p>
-            </TooltipContent>
-        </Tooltip>
-    );
+    }) => {
+        return (
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <button
+                        type="button"
+                        aria-label={`${label}: ${isPresent ? 'present' : 'absent'}`}
+                        className={`${capabilityClassName(isPresent)} inline-flex items-center rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring`}
+                    >
+                        {icon}
+                    </button>
+                </TooltipTrigger>
+                <TooltipContent>
+                    <p>{label}</p>
+                </TooltipContent>
+            </Tooltip>
+        );
+    };
 
     if (isLoadingProviders && providers.length === 0) {
         return (
@@ -316,7 +338,9 @@ export function ProviderManagement() {
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
                     <Input
                         value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
+                        onChange={(e) => {
+                            return setSearchQuery(e.target.value);
+                        }}
                         placeholder="Search providers or models..."
                         className="pl-9 pr-4 h-9 rounded-lg border-border bg-background text-sm w-full"
                     />
@@ -327,7 +351,9 @@ export function ProviderManagement() {
                     <div className="flex items-center gap-1.5">
                         <button
                             type="button"
-                            onClick={() => setStatusFilter('all')}
+                            onClick={() => {
+                                return setStatusFilter('all');
+                            }}
                             className={cn(
                                 'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer',
                                 statusFilter === 'all'
@@ -339,7 +365,9 @@ export function ProviderManagement() {
                         </button>
                         <button
                             type="button"
-                            onClick={() => setStatusFilter('enabled')}
+                            onClick={() => {
+                                return setStatusFilter('enabled');
+                            }}
                             className={cn(
                                 'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer',
                                 statusFilter === 'enabled'
@@ -351,7 +379,9 @@ export function ProviderManagement() {
                         </button>
                         <button
                             type="button"
-                            onClick={() => setStatusFilter('disabled')}
+                            onClick={() => {
+                                return setStatusFilter('disabled');
+                            }}
                             className={cn(
                                 'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer',
                                 statusFilter === 'disabled'
@@ -368,7 +398,9 @@ export function ProviderManagement() {
                         <button
                             type="button"
                             aria-label="Grid view"
-                            onClick={() => setViewMode('grid')}
+                            onClick={() => {
+                                return setViewMode('grid');
+                            }}
                             className={cn(
                                 'p-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors cursor-pointer',
                                 viewMode === 'grid' && 'bg-background text-foreground shadow-2xs',
@@ -379,7 +411,9 @@ export function ProviderManagement() {
                         <button
                             type="button"
                             aria-label="List view"
-                            onClick={() => setViewMode('list')}
+                            onClick={() => {
+                                return setViewMode('list');
+                            }}
                             className={cn(
                                 'p-1.5 rounded-md text-muted-foreground hover:text-foreground transition-colors cursor-pointer',
                                 viewMode === 'list' && 'bg-background text-foreground shadow-2xs',
@@ -406,7 +440,9 @@ export function ProviderManagement() {
                         const providerModels = provider.models || [];
                         const allModelsSelected =
                             providerModels.length > 0 &&
-                            providerModels.every((m) => selectedTableModels[provider.id]?.[m.modelId]);
+                            providerModels.every((m) => {
+                                return selectedTableModels[provider.id]?.[m.modelId];
+                            });
 
                         return (
                             <div
@@ -442,7 +478,9 @@ export function ProviderManagement() {
                                     <div className="flex items-center gap-2.5 shrink-0">
                                         <Switch
                                             checked={enabled}
-                                            onCheckedChange={() => toggleProviderEnabled(provider.id)}
+                                            onCheckedChange={() => {
+                                                return toggleProviderEnabled(provider.id);
+                                            }}
                                             aria-label={`Toggle ${provider.name}`}
                                             className="data-[state=checked]:bg-blue-600"
                                         />
@@ -450,7 +488,9 @@ export function ProviderManagement() {
                                             type="button"
                                             variant="ghost"
                                             size="icon-sm"
-                                            onClick={() => editProvider(provider)}
+                                            onClick={() => {
+                                                return editProvider(provider);
+                                            }}
                                             aria-label="Edit provider"
                                             title="Edit provider"
                                             className="h-8 w-8 text-muted-foreground hover:text-foreground cursor-pointer"
@@ -470,12 +510,18 @@ export function ProviderManagement() {
                                                 </Button>
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent align="end">
-                                                <DropdownMenuItem onClick={() => editProvider(provider)}>
+                                                <DropdownMenuItem
+                                                    onClick={() => {
+                                                        return editProvider(provider);
+                                                    }}
+                                                >
                                                     <SquarePen className="size-4 mr-2" />
                                                     Edit Provider
                                                 </DropdownMenuItem>
                                                 <DropdownMenuItem
-                                                    onClick={() => requestDeleteProvider(provider.id)}
+                                                    onClick={() => {
+                                                        return requestDeleteProvider(provider.id);
+                                                    }}
                                                     disabled={isDeleting === provider.id}
                                                     className="text-destructive focus:text-destructive"
                                                 >
@@ -488,7 +534,9 @@ export function ProviderManagement() {
                                             type="button"
                                             variant="ghost"
                                             size="icon-sm"
-                                            onClick={() => toggleCardExpanded(provider.id, index)}
+                                            onClick={() => {
+                                                return toggleCardExpanded(provider.id, index);
+                                            }}
                                             aria-label={expanded ? 'Collapse card' : 'Expand card'}
                                             className="h-8 w-8 text-muted-foreground hover:text-foreground cursor-pointer"
                                         >
@@ -508,7 +556,9 @@ export function ProviderManagement() {
                                         <div className="flex items-center gap-6 border-b border-border/60 text-sm overflow-x-auto">
                                             <button
                                                 type="button"
-                                                onClick={() => setActiveTab(provider.id, 'models')}
+                                                onClick={() => {
+                                                    return setActiveTab(provider.id, 'models');
+                                                }}
                                                 className={cn(
                                                     'pb-2.5 font-medium transition-colors cursor-pointer border-b-2',
                                                     currentTab === 'models'
@@ -520,7 +570,9 @@ export function ProviderManagement() {
                                             </button>
                                             <button
                                                 type="button"
-                                                onClick={() => setActiveTab(provider.id, 'configuration')}
+                                                onClick={() => {
+                                                    return setActiveTab(provider.id, 'configuration');
+                                                }}
                                                 className={cn(
                                                     'pb-2.5 font-medium transition-colors cursor-pointer border-b-2',
                                                     currentTab === 'configuration'
@@ -532,7 +584,9 @@ export function ProviderManagement() {
                                             </button>
                                             <button
                                                 type="button"
-                                                onClick={() => setActiveTab(provider.id, 'usage')}
+                                                onClick={() => {
+                                                    return setActiveTab(provider.id, 'usage');
+                                                }}
                                                 className={cn(
                                                     'pb-2.5 font-medium transition-colors cursor-pointer border-b-2',
                                                     currentTab === 'usage'
@@ -544,7 +598,9 @@ export function ProviderManagement() {
                                             </button>
                                             <button
                                                 type="button"
-                                                onClick={() => setActiveTab(provider.id, 'details')}
+                                                onClick={() => {
+                                                    return setActiveTab(provider.id, 'details');
+                                                }}
                                                 className={cn(
                                                     'pb-2.5 font-medium transition-colors cursor-pointer border-b-2',
                                                     currentTab === 'details'
@@ -567,9 +623,9 @@ export function ProviderManagement() {
                                                                     <th className="py-2.5 px-3.5 w-10">
                                                                         <Checkbox
                                                                             checked={allModelsSelected}
-                                                                            onCheckedChange={() =>
-                                                                                toggleAllModels(provider)
-                                                                            }
+                                                                            onCheckedChange={() => {
+                                                                                return toggleAllModels(provider);
+                                                                            }}
                                                                             aria-label="Select all models"
                                                                         />
                                                                     </th>
@@ -582,66 +638,70 @@ export function ProviderManagement() {
                                                                 </tr>
                                                             </thead>
                                                             <tbody className="divide-y divide-border/40">
-                                                                {providerModels.map((model) => (
-                                                                    <tr
-                                                                        key={model.id || model.modelId}
-                                                                        className="hover:bg-muted/20 transition-colors"
-                                                                    >
-                                                                        <td className="py-2.5 px-3.5">
-                                                                            <Checkbox
-                                                                                checked={Boolean(
-                                                                                    selectedTableModels[provider.id]?.[
-                                                                                        model.modelId
-                                                                                    ],
-                                                                                )}
-                                                                                onCheckedChange={() =>
-                                                                                    toggleTableModel(
-                                                                                        provider.id,
-                                                                                        model.modelId,
-                                                                                    )
-                                                                                }
-                                                                                aria-label={`Select ${model.name}`}
-                                                                            />
-                                                                        </td>
-                                                                        <td className="py-2.5 px-3.5 font-medium text-foreground">
-                                                                            {model.name || model.modelId}
-                                                                        </td>
-                                                                        <td className="py-2.5 px-3.5">
-                                                                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-sky-50 text-sky-700 border border-sky-200/50 dark:bg-sky-950/60 dark:text-sky-300">
-                                                                                Chat
-                                                                            </span>
-                                                                        </td>
-                                                                        <td className="py-2.5 px-3.5">
-                                                                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/60 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800/60">
-                                                                                <span className="size-1.5 rounded-full bg-emerald-500" />
-                                                                                Enabled
-                                                                            </span>
-                                                                        </td>
-                                                                        <td className="py-2.5 px-3.5 text-right">
-                                                                            <DropdownMenu>
-                                                                                <DropdownMenuTrigger asChild>
-                                                                                    <Button
-                                                                                        type="button"
-                                                                                        variant="ghost"
-                                                                                        size="icon-sm"
-                                                                                        className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                                                                                    >
-                                                                                        <MoreVertical className="size-3.5" />
-                                                                                    </Button>
-                                                                                </DropdownMenuTrigger>
-                                                                                <DropdownMenuContent align="end">
-                                                                                    <DropdownMenuItem
-                                                                                        onClick={() =>
-                                                                                            editProvider(provider)
-                                                                                        }
-                                                                                    >
-                                                                                        Configure Model
-                                                                                    </DropdownMenuItem>
-                                                                                </DropdownMenuContent>
-                                                                            </DropdownMenu>
-                                                                        </td>
-                                                                    </tr>
-                                                                ))}
+                                                                {providerModels.map((model) => {
+                                                                    return (
+                                                                        <tr
+                                                                            key={model.id || model.modelId}
+                                                                            className="hover:bg-muted/20 transition-colors"
+                                                                        >
+                                                                            <td className="py-2.5 px-3.5">
+                                                                                <Checkbox
+                                                                                    checked={Boolean(
+                                                                                        selectedTableModels[
+                                                                                            provider.id
+                                                                                        ]?.[model.modelId],
+                                                                                    )}
+                                                                                    onCheckedChange={() => {
+                                                                                        return toggleTableModel(
+                                                                                            provider.id,
+                                                                                            model.modelId,
+                                                                                        );
+                                                                                    }}
+                                                                                    aria-label={`Select ${model.name}`}
+                                                                                />
+                                                                            </td>
+                                                                            <td className="py-2.5 px-3.5 font-medium text-foreground">
+                                                                                {model.name || model.modelId}
+                                                                            </td>
+                                                                            <td className="py-2.5 px-3.5">
+                                                                                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-sky-50 text-sky-700 border border-sky-200/50 dark:bg-sky-950/60 dark:text-sky-300">
+                                                                                    Chat
+                                                                                </span>
+                                                                            </td>
+                                                                            <td className="py-2.5 px-3.5">
+                                                                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/60 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800/60">
+                                                                                    <span className="size-1.5 rounded-full bg-emerald-500" />
+                                                                                    Enabled
+                                                                                </span>
+                                                                            </td>
+                                                                            <td className="py-2.5 px-3.5 text-right">
+                                                                                <DropdownMenu>
+                                                                                    <DropdownMenuTrigger asChild>
+                                                                                        <Button
+                                                                                            type="button"
+                                                                                            variant="ghost"
+                                                                                            size="icon-sm"
+                                                                                            className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                                                                                        >
+                                                                                            <MoreVertical className="size-3.5" />
+                                                                                        </Button>
+                                                                                    </DropdownMenuTrigger>
+                                                                                    <DropdownMenuContent align="end">
+                                                                                        <DropdownMenuItem
+                                                                                            onClick={() => {
+                                                                                                return editProvider(
+                                                                                                    provider,
+                                                                                                );
+                                                                                            }}
+                                                                                        >
+                                                                                            Configure Model
+                                                                                        </DropdownMenuItem>
+                                                                                    </DropdownMenuContent>
+                                                                                </DropdownMenu>
+                                                                            </td>
+                                                                        </tr>
+                                                                    );
+                                                                })}
                                                             </tbody>
                                                         </table>
                                                     </div>
@@ -655,7 +715,9 @@ export function ProviderManagement() {
                                                     type="button"
                                                     variant="outline"
                                                     size="sm"
-                                                    onClick={() => editProvider(provider)}
+                                                    onClick={() => {
+                                                        return editProvider(provider);
+                                                    }}
                                                     className="rounded-lg text-xs font-medium h-8 border-border flex items-center gap-1.5 cursor-pointer bg-background"
                                                 >
                                                     <Plus className="size-3.5" />
@@ -689,7 +751,9 @@ export function ProviderManagement() {
                                                     type="button"
                                                     variant="outline"
                                                     size="sm"
-                                                    onClick={() => editProvider(provider)}
+                                                    onClick={() => {
+                                                        return editProvider(provider);
+                                                    }}
                                                     className="mt-2 text-xs"
                                                 >
                                                     <SquarePen className="size-3.5 mr-1.5" />
@@ -771,7 +835,9 @@ export function ProviderManagement() {
                                             type="text"
                                             placeholder="Search providers"
                                             value={providerSearch}
-                                            onChange={(e) => setProviderSearch(e.target.value)}
+                                            onChange={(e) => {
+                                                return setProviderSearch(e.target.value);
+                                            }}
                                             className="w-full px-3 py-2 border rounded-md bg-background text-sm"
                                         />
                                     </div>
@@ -784,7 +850,9 @@ export function ProviderManagement() {
                                                 <button
                                                     key={providerType.type}
                                                     type="button"
-                                                    onClick={() => changeProviderType(providerType.type)}
+                                                    onClick={() => {
+                                                        return changeProviderType(providerType.type);
+                                                    }}
                                                     className={`w-full flex items-center gap-3 p-3 border rounded-lg transition-colors text-left ${selectedProviderType === providerType.type ? 'bg-secondary text-secondary-foreground' : 'hover:bg-accent'}`}
                                                 >
                                                     <ProviderIcon
@@ -824,7 +892,9 @@ export function ProviderManagement() {
                                         type="text"
                                         placeholder="Display name (e.g., My OpenAI Account)"
                                         value={name}
-                                        onChange={(e) => setName(e.target.value)}
+                                        onChange={(e) => {
+                                            return setName(e.target.value);
+                                        }}
                                         className="w-full px-3 py-2 border rounded-md bg-background text-sm"
                                     />
                                 </div>
@@ -836,7 +906,9 @@ export function ProviderManagement() {
                                             type="password"
                                             placeholder="Enter your API key"
                                             value={apiKey}
-                                            onChange={(e) => setApiKey(e.target.value)}
+                                            onChange={(e) => {
+                                                return setApiKey(e.target.value);
+                                            }}
                                             required
                                             className="w-full px-3 py-2 border rounded-md bg-background text-sm"
                                         />
@@ -850,7 +922,9 @@ export function ProviderManagement() {
                                             type="url"
                                             placeholder="https://api.example.com/v1"
                                             value={apiUrl}
-                                            onChange={(e) => setApiUrl(e.target.value)}
+                                            onChange={(e) => {
+                                                return setApiUrl(e.target.value);
+                                            }}
                                             required={selectedProviderType === ModelProviderTypeEnum.CUSTOM}
                                             className="w-full px-3 py-2 border rounded-md bg-background text-sm"
                                         />
@@ -864,7 +938,9 @@ export function ProviderManagement() {
                                             type="url"
                                             placeholder="Leave blank for default"
                                             value={apiUrl}
-                                            onChange={(e) => setApiUrl(e.target.value)}
+                                            onChange={(e) => {
+                                                return setApiUrl(e.target.value);
+                                            }}
                                             className="w-full px-3 py-2 border rounded-md bg-background text-sm"
                                         />
                                     </div>
@@ -879,62 +955,76 @@ export function ProviderManagement() {
                                     ) : models.length === 0 ? (
                                         <div className="p-3 text-sm text-muted-foreground">No models available.</div>
                                     ) : (
-                                        models.map((model) => (
-                                            <div
-                                                key={model.modelId}
-                                                className="flex items-start justify-between gap-3 p-2"
-                                            >
-                                                <div className="flex items-center space-x-2 min-w-0">
-                                                    <input
-                                                        type="checkbox"
-                                                        id={model.modelId}
-                                                        name={model.modelId}
-                                                        checked={selectedModels.some(
-                                                            (m) => m.modelId === model.modelId,
-                                                        )}
-                                                        onChange={() => toggleModel(model.modelId)}
-                                                    />
-                                                    <label
-                                                        htmlFor={model.modelId}
-                                                        className="text-sm font-medium cursor-pointer truncate"
-                                                    >
-                                                        {model.name}
-                                                    </label>
-                                                </div>
-                                                <div className="flex flex-col items-end gap-1 shrink-0">
-                                                    <div className="flex items-center gap-2">
-                                                        {renderCapabilityIcon({
-                                                            label: 'Tool call',
-                                                            isPresent: Boolean(model.toolCall),
-                                                            icon: <Wrench className="size-4" aria-hidden="true" />,
-                                                        })}
-                                                        {renderCapabilityIcon({
-                                                            label: 'Reasoning',
-                                                            isPresent: Boolean(model.reasoning),
-                                                            icon: <Brain className="size-4" aria-hidden="true" />,
-                                                        })}
-                                                    </div>
-                                                    <div className="flex items-center gap-2 text-xs">
-                                                        <span
-                                                            className={`inline-flex items-center gap-1 ${capabilityClassName(model.inputModalities.length > 0)}`}
+                                        models.map((model) => {
+                                            return (
+                                                <div
+                                                    key={model.modelId}
+                                                    className="flex items-start justify-between gap-3 p-2"
+                                                >
+                                                    <div className="flex items-center space-x-2 min-w-0">
+                                                        <input
+                                                            type="checkbox"
+                                                            id={model.modelId}
+                                                            name={model.modelId}
+                                                            checked={selectedModels.some((m) => {
+                                                                return m.modelId === model.modelId;
+                                                            })}
+                                                            onChange={() => {
+                                                                return toggleModel(model.modelId);
+                                                            }}
+                                                        />
+                                                        <label
+                                                            htmlFor={model.modelId}
+                                                            className="text-sm font-medium cursor-pointer truncate"
                                                         >
-                                                            <ArrowDownToLine className="size-3.5" aria-hidden="true" />
-                                                            {model.inputModalities.length > 0
-                                                                ? model.inputModalities.map(formatModality).join(', ')
-                                                                : 'None'}
-                                                        </span>
-                                                        <span
-                                                            className={`inline-flex items-center gap-1 ${capabilityClassName(model.outputModalities.length > 0)}`}
-                                                        >
-                                                            <ArrowUpFromLine className="size-3.5" aria-hidden="true" />
-                                                            {model.outputModalities.length > 0
-                                                                ? model.outputModalities.map(formatModality).join(', ')
-                                                                : 'None'}
-                                                        </span>
+                                                            {model.name}
+                                                        </label>
+                                                    </div>
+                                                    <div className="flex flex-col items-end gap-1 shrink-0">
+                                                        <div className="flex items-center gap-2">
+                                                            {renderCapabilityIcon({
+                                                                label: 'Tool call',
+                                                                isPresent: Boolean(model.toolCall),
+                                                                icon: <Wrench className="size-4" aria-hidden="true" />,
+                                                            })}
+                                                            {renderCapabilityIcon({
+                                                                label: 'Reasoning',
+                                                                isPresent: Boolean(model.reasoning),
+                                                                icon: <Brain className="size-4" aria-hidden="true" />,
+                                                            })}
+                                                        </div>
+                                                        <div className="flex items-center gap-2 text-xs">
+                                                            <span
+                                                                className={`inline-flex items-center gap-1 ${capabilityClassName(model.inputModalities.length > 0)}`}
+                                                            >
+                                                                <ArrowDownToLine
+                                                                    className="size-3.5"
+                                                                    aria-hidden="true"
+                                                                />
+                                                                {model.inputModalities.length > 0
+                                                                    ? model.inputModalities
+                                                                          .map(formatModality)
+                                                                          .join(', ')
+                                                                    : 'None'}
+                                                            </span>
+                                                            <span
+                                                                className={`inline-flex items-center gap-1 ${capabilityClassName(model.outputModalities.length > 0)}`}
+                                                            >
+                                                                <ArrowUpFromLine
+                                                                    className="size-3.5"
+                                                                    aria-hidden="true"
+                                                                />
+                                                                {model.outputModalities.length > 0
+                                                                    ? model.outputModalities
+                                                                          .map(formatModality)
+                                                                          .join(', ')
+                                                                    : 'None'}
+                                                            </span>
+                                                        </div>
                                                     </div>
                                                 </div>
-                                            </div>
-                                        ))
+                                            );
+                                        })
                                     )}
                                 </ScrollArea>
                             </div>
@@ -948,7 +1038,13 @@ export function ProviderManagement() {
                         )}
                         <DialogFooter>
                             {!stepper.isFirst && (
-                                <Button type="button" variant="outline" onClick={() => stepper.prev()}>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => {
+                                        return stepper.prev();
+                                    }}
+                                >
                                     Prev
                                 </Button>
                             )}
@@ -969,7 +1065,12 @@ export function ProviderManagement() {
                             {(stepper.isLast ||
                                 (stepper.current.id === 'step-2' &&
                                     selectedProviderType === ModelProviderTypeEnum.CUSTOM)) && (
-                                <Button type="button" onClick={(event) => void saveProviderDraft(event)}>
+                                <Button
+                                    type="button"
+                                    onClick={(event) => {
+                                        return void saveProviderDraft(event);
+                                    }}
+                                >
                                     Save
                                 </Button>
                             )}

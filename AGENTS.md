@@ -2,27 +2,29 @@
 
 This file is written for AI agents/LLMs and engineers working in this repo. It explains **how the project is structured**, **where code belongs**, **how to ship safely**, and **what quality bars are non‑negotiable**.
 
-If you change architecture, workflows, scripts, or conventions, **update this file** (and the scoped `AGENTS.override.md` files) in the same PR.
+If you change architecture, workflows, scripts, or conventions, update this file and the relevant workspace `AGENTS.md` or `AGENTS.override.md` in the same PR.
 
-For a quick product-capability index before planning or answering feature questions, read `docs/feature.md`.
+For a quick product-capability overview before planning or answering feature questions, read the [project README](README.md).
 
 ## Project map (read this first)
 
 Cosmo Studio is a dual-runtime app with a static-exported Next.js UI. It builds as an Electron desktop app and as a local NestJS HTTP service.
 
-- **Electron desktop app**: `apps/cosmo-desktop/` (entry: `apps/cosmo-desktop/src/index.ts`, Forge config: `apps/cosmo-desktop/forge.config.ts`)
+- **Electron desktop app** ([agent guide](apps/cosmo-desktop/AGENTS.md))
+    - Entry point `apps/cosmo-desktop/src/index.ts`, Forge config `apps/cosmo-desktop/forge.config.ts`.
     - Self-contained Electron + Forge workspace (`forge.config.ts`, `forge.env.d.ts`, `entitlements.plist`, `vite.main.config.mts`, `vite.preload.config.mts`, `icons/`).
     - Owns windows, app lifecycle, desktop database initialization, IPC registration (`IpcHandlerRegistry`).
-- **HTTP service runtime**: `apps/cosmo-http/src/` (entry: `apps/cosmo-http/src/index.ts`)
+- **HTTP service runtime** ([agent guide](apps/cosmo-http/AGENTS.md))
+    - Entry point `apps/cosmo-http/src/index.ts`.
     - Owns Nest bootstrap, static renderer serving, generated RPC dispatch, HTTP chat streaming, and enterprise module loading (`@ee/enterprise-modules` -> `apps/cosmo-http/src/ee-stub/` or private `apps/cosmo-http/src/ee/`).
 - **Preload (security boundary)**: `apps/cosmo-desktop/preload/` (entry: `apps/cosmo-desktop/preload/index.ts`)
     - Exposes a minimal, typed `window.api` via `contextBridge`.
-    - `apps/cosmo-desktop/preload/rpc-api.ts`, `packages/contracts/api.ts`, and `packages/contracts/{contracts,api,http-api}/*` are generated (see “IPC & API generation”).
-- **Shared contracts package**: `packages/contracts/` (workspace package name: `contracts`)
-    - Browser-safe API barrel (`packages/contracts/api.ts`), generated DTO interfaces (`packages/contracts/contracts/*`), Electron invoke wrappers (`packages/contracts/api/*`), and HTTP fetch clients (`packages/contracts/http-api/*`).
-- **Shared backend runtime package**: `packages/backend-common/` (workspace package name: `backend-common`)
+    - The IPC clients in `apps/cosmo-desktop/preload/api/` and their `rpc-api.ts` barrel are generated (see “IPC & API generation”).
+- **Shared contracts package** ([agent guide](packages/contracts/AGENTS.md))
+    - Browser-safe API barrel (`packages/contracts/api.ts`), generated DTO interfaces (`packages/contracts/contracts/*`), and HTTP fetch clients (`packages/contracts/http-api/*`).
+- **Shared backend runtime package** ([agent guide](packages/backend-common/AGENTS.md))
     - Shared IPC/HTTP controllers (`packages/backend-common/controllers/*`), decorators (`packages/backend-common/ipc/Decorators.ts`), feature flags, and runtime services (`ChatStreamingService`, `AcpAgentRuntimeService`, `WorkspaceExecutionLockService`, `WorkflowExecutionService`, `TaskExecutionService`, etc.) shared between Electron and HTTP runtimes.
-- **Renderer (Next.js UI)**: `apps/cosmo-web/` (Next app: `apps/cosmo-web/src/`)
+- **Renderer (Next.js UI)** ([agent guide](apps/cosmo-web/AGENTS.md))
     - Runs in the BrowserWindow or browser, talks to the active backend through a bounded Zustand store, feature SWR hooks, and chat transport adapters.
     - Next config is `output: "export"` (static build to `apps/cosmo-web/out/`).
     - Uses a single bounded Zustand store created in `apps/cosmo-web/src/lib/store/store.ts` and mounted in `apps/cosmo-web/src/app/store-provider.tsx`; `StoreProvider` also owns the renderer SWR cache.
@@ -32,11 +34,11 @@ Cosmo Studio is a dual-runtime app with a static-exported Next.js UI. It builds 
     - Backend resolution lives in `apps/cosmo-web/src/lib/store/app-data-source.ts`; user-facing toasts are queued in `apps/cosmo-web/src/lib/store/ui-feedback-store.ts` and rendered by `apps/cosmo-web/src/components/ui-feedback-host.tsx`.
     - Enterprise UI extension seams live in `apps/cosmo-web/src/lib/extensions.ts` (wired via `@ee/*` to `apps/cosmo-web/src/ee-stub/` or private `ee/`).
     - `NEXT_PUBLIC_COSMO_BACKEND=electron|http` selects `window.api` versus the browser-safe `httpApi` exported from `contracts/api`.
-- **Core package (domain + DB + AI)**: `packages/core/` (workspace package name: `core`)
+- **Core package (domain + DB + AI)** ([agent guide](packages/core/AGENTS.md))
     - Drizzle schema, repositories/services, DTOs, and Platform SPIs (`packages/core/platform/*`: `ComputeRuntimeDriver`, `LicenseService`, `TelemetryEmitter`, `AuthContext`) shared across processes.
     - Imported as `core/...` from main/HTTP/renderer/preload/backend-common.
     - Platform concerns use injected interfaces such as `SecretStore` and `CoreLogger`.
-- **Guardrails package**: `packages/guardrails/` (workspace package name: `guardrails`)
+- **Guardrails package** ([agent guide](packages/guardrails/AGENTS.md))
     - Prompt injection, prompt leakage, PII redaction, and secret scanning engine.
 - **ACP agents**: `packages/core/services/AcpAgentService.ts`, `packages/core/services/AcpRegistryService.ts`, `packages/backend-common/services/AcpAgentRuntimeService.ts`
     - Agent definitions and registry cache are shared domain data; process spawning and ACP provider sessions stay in main/HTTP runtime.
@@ -46,28 +48,15 @@ Cosmo Studio is a dual-runtime app with a static-exported Next.js UI. It builds 
     - `WorkspaceExecutionLockService` enforces mutual exclusion across interactive chat turns and background tasks using hierarchical path overlap checking (`isPathOverlapping`).
     - Platform folder picking uses the injected `FolderPickerService` interface (`ElectronFolderPickerService` on desktop, `HttpFolderPickerService` in HTTP mode).
 - **Tooling/scripts**: `scripts/`
-    - `scripts/generate-api.ts` generates `packages/contracts/*`, `apps/cosmo-desktop/preload/rpc-api.ts`, and `apps/cosmo-http/src/rpc-manifest.ts` from `packages/backend-common/controllers/*`.
-    - `scripts/patch-electron-forge-plugin-vite.mjs` patches Electron Forge's preload Vite config after install for the current Vite compatibility issue.
+    - `scripts/generate-api.ts` generates the shared contracts and HTTP clients, Electron preload clients and barrel, and HTTP RPC manifest from `packages/backend-common/controllers/*`.
+    - `apps/cosmo-web/scripts/download-provider-logos.ts` maintains the renderer's provider logo assets.
 - **Database**: Drizzle ORM + PGlite
     - Schema: `packages/core/database/schema/` (core tables include nullable `organizationId`/`userId` columns omitted from client input DTOs)
-    - Core migrations output: `migrations/core/`
-    - Drizzle config: `drizzle.config.ts`
+    - Core migrations output: `packages/core/migrations/`
+    - Drizzle config: `packages/core/drizzle.config.ts`
     - Electron and HTTP use separate default data directories.
 
-Internal docs live in `docs/` (keep them updated):
-
-- `docs/feature.md` - quick feature inventory and source map.
-- `docs/designs/multi-workspace.md`
-- `docs/designs/ai-tasks.md`
-- `docs/ARCHITECTURE.md`
-- `docs/IPC.md`
-- `docs/DATABASE.md`
-- `docs/RENDERER_DESIGN.md`
-- `docs/TESTING_STRATEGY.md`
-- `docs/DEPENDENCIES.md`
-- `docs/specs/dual-runtime/runtime-targets.md`
-- `docs/specs/dual-runtime/transport-contract.md`
-- `docs/specs/dual-runtime/build-packaging.md`
+Each workspace has a `README.md` covering its role and architecture. Its `AGENTS.md` covers code placement, boundaries, and verification.
 
 ## 1) Feature planning & code placement (strict)
 
@@ -90,7 +79,7 @@ Before coding, decide **where the feature belongs**. Default to keeping the rend
 
 4. **Database work (schema/repository/service) or cross-process domain logic**
    → `packages/core/...`
-    - Schema changes → also create migrations (`npm run db:generate`) under `migrations/core/` and validate (`npm run db:check`).
+    - Schema changes → also create migrations (`pnpm --filter core run db:generate`) under `packages/core/migrations/` and validate (`pnpm --filter core run db:check`).
 
 5. **AI/model provider logic** (providers, streaming, prompt assembly, tool calls)
    → Prefer `packages/core/...` for provider registry + model selection logic.
@@ -130,14 +119,13 @@ We use a declarative IPC pattern:
     - Add `@IpcHandler("...")` (for invoke) or `@IpcOn("...")` (for send).
 2. Add a `z.tuple([...])` schema to the decorator and keep any deeper domain validation in the controller/service.
 3. Bind every new controller in `apps/cosmo-desktop/src/inversify.config.ts` with the same ServiceIdentifier type `TYPES.Controller`.
-4. Run `npm run generate-api` (root) to regenerate `packages/contracts/api.ts`, `apps/cosmo-desktop/preload/rpc-api.ts`, `packages/contracts/contracts/*`, `packages/contracts/api/*`, `packages/contracts/http-api/*`, and `apps/cosmo-http/src/rpc-manifest.ts`.
+4. Run `pnpm run generate-api` from the root to refresh the shared contracts, preload clients, and HTTP RPC manifest.
 5. Ensure renderer components use the shared Zustand store plus feature backend/page-state hooks for request-response flows, and keep any direct transport calls isolated to `apps/cosmo-web/src/lib/store/app-data-source.ts` and `apps/cosmo-web/src/chat-transport.ts`.
 6. Add tests (unit + integration) for the new behavior.
 
 ### Generated files policy
 
-- `packages/contracts/api.ts`, `apps/cosmo-desktop/preload/rpc-api.ts`, and the generated `packages/contracts/{contracts,api,http-api}/*.ts` modules are generated by `scripts/generate-api.ts`. Prefer **not** editing them manually.
-- `apps/cosmo-http/src/rpc-manifest.ts` is generated by `scripts/generate-api.ts`. Prefer **not** editing it manually.
+- `scripts/generate-api.ts` produces `packages/contracts/api.ts`, `packages/contracts/{contracts,http-api}/*.ts`, `apps/cosmo-desktop/preload/api/*.ts`, `apps/cosmo-desktop/preload/rpc-api.ts`, and `apps/cosmo-http/src/rpc-manifest.ts`. Change the controller or generator and regenerate these files.
 - If the generator can’t express a new shape, update the generator and regenerate.
 
 ## 3) Frontend design guidelines (intuitive, accessible, mobile‑first)
@@ -172,50 +160,54 @@ The current UI (see screenshots in the PR description / repository) establishes:
 - Avoid fixed heights unless paired with `min-h-0`/`overflow-hidden` (see existing layout usage).
 - Prefer container queries and responsive utilities already in use.
 
-For renderer-specific implementation conventions, see `apps/cosmo-web/AGENTS.override.md`.
+For renderer-specific implementation conventions, see the [Cosmo Web agent guide](apps/cosmo-web/AGENTS.md).
 
 ## 4) Development workflow (commands + expectations)
 
 ### Installation
 
-- Root is an npm workspace managed with Turborepo (`turbo.json`): installs root + `apps/*` + `packages/*`.
-- Prefer running `npm install` once at the repo root.
-- Root `postinstall` applies a local compatibility patch to `@electron-forge/plugin-vite` so Electron preload packaging stays clean under the current Vite version.
+- Root is a pnpm workspace managed with Turborepo (`turbo.json`): installs root + `apps/*` + `packages/*`.
+- Enable Corepack and run `pnpm install` at the repo root. The workspace uses a hoisted node linker for the existing shared tooling and Electron packaging; internal packages use `workspace:*`. Declare runtime dependencies in each workspace that imports them, and keep root-only tooling in the root manifest.
 
 ### Day-to-day commands (root)
 
-- `npm run dev` / `npm run dev:electron` (or `npx turbo run dev` / `npx turbo run dev:electron`) — Run Next dev server + Electron in development via Turborepo.
-- `npm run dev:http` (or `npx turbo run dev:http`) — Run Nest HTTP service on `4000` + Next dev on `3000` via Turborepo.
-- `npm run next:dev` / `npm run start:http:dev` — Run only `cosmo-web` or only `cosmo-http` via Turborepo (`--filter`).
-- `npm run start` — Start Electron (development). Note: currently runs `npm i` first.
-- `npm run generate-api` — Regenerate contracts (`packages/contracts`), preload barrel (`apps/cosmo-desktop/preload/rpc-api.ts`), and HTTP RPC manifest (`apps/cosmo-http/src/rpc-manifest.ts`) from controllers.
-- `npm run build:renderer:electron` — Static renderer export configured for Electron packaging using Webpack, avoiding Turbopack's local port requirement in restricted environments.
-- `npm run build:renderer:http` — Static renderer export configured for HTTP serving at `/`.
-- `npm run build:http` — Generate APIs, build HTTP renderer, build Nest entry, copy renderer output and migrations.
-- `npm run start:http` — Start the built HTTP service from `apps/cosmo-http/.vite/http/main.js`.
-- `npm run lint` / `npm run fix` — Run ESLint across all workspaces + root scripts via Turborepo (`gts fix` for root fix).
-- `npm run test` / `npm run test:coverage` / `npm run test:watch` — Run Vitest suites across all workspaces + root scripts via Turborepo (or `vitest --config vitest.config.mts` in watch mode).
-- `npm run db:generate` — Generate new core migrations from schema changes into `migrations/core/`.
-- `npm run db:migrate` — Apply core migrations to the configured DB (see `drizzle.config.ts`).
-- `npm run db:studio` — Launch Drizzle Studio.
-- `npm run package` / `npm run make` / `npm run publish` — Build Electron renderer then package/make/publish via Electron Forge.
+- Copy `apps/cosmo-desktop/.env.example` to `apps/cosmo-desktop/.env` for desktop development. HTTP configuration is optional and documented in `apps/cosmo-http/.env.example`; workspace commands load each runtime’s own `.env`.
+- `pnpm run dev` / `pnpm run dev:electron` (or `pnpm exec turbo run dev` / `pnpm exec turbo run dev:electron`) — Run Next dev server + Electron in development via Turborepo.
+- `pnpm run dev:http` (or `pnpm exec turbo run dev:http`) — Run Nest HTTP service on `4000` + Next dev on `3000` via Turborepo.
+- `pnpm run generate-api` — Regenerate contracts (`packages/contracts`), preload barrel (`apps/cosmo-desktop/preload/rpc-api.ts`), and HTTP RPC manifest (`apps/cosmo-http/src/rpc-manifest.ts`) from controllers.
+- `pnpm run build:http` — Generate APIs, build HTTP renderer, build Nest entry, copy renderer output and migrations.
+- `pnpm run typecheck` — Check each app and package with its own TypeScript configuration; the contracts configuration also checks repository scripts. HTTP development and script execution use workspace-owned Node configurations.
+- `pnpm run lint` — Run Biome lint across all workspaces and root scripts via Turborepo.
+- `pnpm run format` / `pnpm run format:check` / `pnpm run fix` — Format, check formatting, or apply Biome safe fixes repository-wide; PR and main CI run the formatting check. Each app and package has its own `biome.json`; repository scripts use `scripts/biome.json`. Biome covers JavaScript and TypeScript files, excluding downloaded UI primitives; API generation applies Biome to generated code. Biome checks unresolved imports, with documented exceptions for the HTTP enterprise alias and React Fragment; it does not reproduce every former ESLint or Next.js rule and does not sort imports automatically.
+- `pnpm run test` / `pnpm run test:coverage` — Run Vitest suites across all workspaces via Turborepo. Use each workspace’s `test:watch` script for watch mode.
+- `pnpm run package` / `pnpm run make` / `pnpm run publish` — Build Electron renderer then package/make/publish via Electron Forge.
+- `./pre-pr-checks.sh [--skip-install]` — Run local equivalents of the PR and main CI checks on the current platform, including unsigned package and make builds. By default it installs from the frozen pnpm lockfile.
+
+### Workspace commands from the repository root
+
+- `pnpm --filter cosmo-web run dev` starts the Next.js development server.
+- `pnpm --filter cosmo-desktop run start` starts Electron against a running Next.js development server. Set `DATABASE_NAME` for the development database.
+- `pnpm --filter cosmo-http run dev:http` starts the development API. `pnpm --filter cosmo-http run start` starts the built HTTP service.
+- `pnpm --filter cosmo-web run build:electron` and `pnpm --filter cosmo-web run build:http` build the corresponding static renderer exports with Webpack. Run these sequentially because they share the same `out/` directory.
+- `pnpm --filter core run db:generate` generates migrations in `packages/core/migrations/`. Use the same filter with `db:check`, `db:migrate`, `db:studio`, `db:push`, `db:pull`, or `db:up` for other Drizzle commands.
+- `pnpm --filter cosmo-web run download-provider-logos` refreshes the provider logo assets from models.dev.
 
 ### Renderer commands (`apps/cosmo-web`)
 
-- `npm run dev` / `npm run dev:electron` — Next dev (Turbopack) configured for Electron (`NEXT_PUBLIC_COSMO_BACKEND=electron`).
-- `npm run dev:http` — Next dev (Turbopack) configured for local HTTP runtime (`NEXT_PUBLIC_COSMO_BACKEND=http`).
-- `npm run build` — Static export build (`output: "export"`) to `apps/cosmo-web/out/`.
-- `npm run lint` — Next lint for UI code.
-- `npm run test` / `npm run test:watch` — Run renderer component tests (Vitest + React Testing Library) via `apps/cosmo-web/vitest.config.mts`.
+- `pnpm run dev` / `pnpm run dev:electron` — Next dev (Turbopack) configured for Electron (`NEXT_PUBLIC_COSMO_BACKEND=electron`).
+- `pnpm run dev:http` — Next dev (Turbopack) configured for local HTTP runtime (`NEXT_PUBLIC_COSMO_BACKEND=http`).
+- `pnpm run build` — Static export build (`output: "export"`) to `apps/cosmo-web/out/`.
+- `pnpm run lint` — Biome lint for UI code.
+- `pnpm run test` / `pnpm run test:watch` — Run renderer component tests (Vitest + React Testing Library) via `apps/cosmo-web/vitest.config.mts`.
 
 ### CI mindset (even locally)
 
 When you change code, always run:
 
-1. Lints: `npm run lint`
-2. Formatting: run `npm run prettier -- --write <changed files>` after every code change
-3. Tests: add/run targeted tests first, then full suite (`npm run test`) and coverage (`npm run test:coverage`)
-4. Build check: HTTP build (`npm run build:http`) and Electron package (`npm run package`)
+1. Lints and types: `pnpm run lint` and `pnpm run typecheck`
+2. Formatting: run `pnpm exec biome format --write <changed files>` from the owning workspace (or `scripts/`) after every code change
+3. Tests: add/run targeted tests first, then full suite (`pnpm run test`) and coverage (`pnpm run test:coverage`)
+4. Build check: HTTP build (`pnpm run build:http`) and Electron package (`pnpm run package`)
 
 ## 5) Testing policy (strict, 100%+ mindset)
 
@@ -250,14 +242,13 @@ If a test harness is missing for an area, create it as part of the change. If yo
     - `npm audit` at repo root
     - `npm audit` in `apps/cosmo-web`
 
-## 7) Documentation policy (code + docs folder + README)
+## 7) Documentation policy
 
 Documentation is part of the feature, not an afterthought.
 
 - **Code-level docs**: add short comments _before each method_ explaining **why** it exists (not what the code literally does).
-- **Docs folder**: architectural decisions, flows, and boundaries go in `docs/`.
-- **README**: keep “getting started”, scripts, and release steps accurate.
-- **This file**: update `AGENTS.md`/overrides when conventions change.
+- Keep workspace READMEs current when architecture, flows, boundaries, or local run instructions change. Record cross-workspace architectural decisions in `docs/` and keep the project README current for getting started and releases.
+- Update the relevant `AGENTS.md` or scoped override when development conventions change.
 
 ## 8) Maintainability & logging (make bugs easy to find)
 
@@ -281,8 +272,6 @@ Logging:
 ## 9) Dependency reference (official docs)
 
 Prefer official docs when changing behavior:
-
-For an exhaustive per-package link list (from `package.json` files), see `docs/DEPENDENCIES.md`.
 
 ### App/runtime
 

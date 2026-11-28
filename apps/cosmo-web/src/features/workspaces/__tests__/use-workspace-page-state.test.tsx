@@ -36,15 +36,22 @@ describe('useWorkspacePageState', () => {
     it('loads and lists registered workspaces', async () => {
         const appDataSource = createMockAppDataSource({
             workspace: {
-                list: async () => [mockWorkspace1, mockWorkspace2],
+                list: async () => {
+                    return [mockWorkspace1, mockWorkspace2];
+                },
             },
         });
 
-        const wrapper = ({ children }: { children: React.ReactNode }) => (
-            <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>
-        );
+        const wrapper = ({ children }: { children: React.ReactNode }) => {
+            return <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>;
+        };
 
-        const { result } = renderHook(() => useWorkspacePageState(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useWorkspacePageState();
+            },
+            { wrapper: wrapper },
+        );
 
         await waitFor(() => {
             expect(result.current.workspaces).toHaveLength(2);
@@ -57,7 +64,9 @@ describe('useWorkspacePageState', () => {
         let createdInput: { name?: string; path: string } | null = null;
         const appDataSource = createMockAppDataSource({
             workspace: {
-                list: async () => [],
+                list: async () => {
+                    return [];
+                },
                 create: async (input) => {
                     createdInput = input;
                     return {
@@ -74,11 +83,16 @@ describe('useWorkspacePageState', () => {
             },
         });
 
-        const wrapper = ({ children }: { children: React.ReactNode }) => (
-            <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>
-        );
+        const wrapper = ({ children }: { children: React.ReactNode }) => {
+            return <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>;
+        };
 
-        const { result } = renderHook(() => useWorkspacePageState(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useWorkspacePageState();
+            },
+            { wrapper: wrapper },
+        );
 
         act(() => {
             result.current.openCreateDialog();
@@ -109,19 +123,26 @@ describe('useWorkspacePageState', () => {
         let updated: { id: string; input: { name?: string; path?: string } } | null = null;
         const appDataSource = createMockAppDataSource({
             workspace: {
-                list: async () => [mockWorkspace1],
+                list: async () => {
+                    return [mockWorkspace1];
+                },
                 update: async (id, input) => {
-                    updated = { id, input };
+                    updated = { id: id, input: input };
                     return { ...mockWorkspace1, ...input };
                 },
             },
         });
 
-        const wrapper = ({ children }: { children: React.ReactNode }) => (
-            <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>
-        );
+        const wrapper = ({ children }: { children: React.ReactNode }) => {
+            return <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>;
+        };
 
-        const { result } = renderHook(() => useWorkspacePageState(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useWorkspacePageState();
+            },
+            { wrapper: wrapper },
+        );
 
         await waitFor(() => {
             expect(result.current.workspaces).toHaveLength(1);
@@ -158,7 +179,9 @@ describe('useWorkspacePageState', () => {
         let deletedId: string | null = null;
         const appDataSource = createMockAppDataSource({
             workspace: {
-                list: async () => [mockWorkspace1],
+                list: async () => {
+                    return [mockWorkspace1];
+                },
                 delete: async (id) => {
                     deletedId = id;
                     return true;
@@ -166,11 +189,16 @@ describe('useWorkspacePageState', () => {
             },
         });
 
-        const wrapper = ({ children }: { children: React.ReactNode }) => (
-            <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>
-        );
+        const wrapper = ({ children }: { children: React.ReactNode }) => {
+            return <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>;
+        };
 
-        const { result } = renderHook(() => useWorkspacePageState(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useWorkspacePageState();
+            },
+            { wrapper: wrapper },
+        );
 
         await waitFor(() => {
             expect(result.current.workspaces).toHaveLength(1);
@@ -195,16 +223,25 @@ describe('useWorkspacePageState', () => {
     it('handles folder picking and derives workspace name', async () => {
         const appDataSource = createMockAppDataSource({
             workspace: {
-                list: async () => [],
-                pickFolder: async () => '/Users/dev/repos/my-cool-app',
+                list: async () => {
+                    return [];
+                },
+                pickFolder: async () => {
+                    return '/Users/dev/repos/my-cool-app';
+                },
             },
         });
 
-        const wrapper = ({ children }: { children: React.ReactNode }) => (
-            <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>
-        );
+        const wrapper = ({ children }: { children: React.ReactNode }) => {
+            return <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>;
+        };
 
-        const { result } = renderHook(() => useWorkspacePageState(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useWorkspacePageState();
+            },
+            { wrapper: wrapper },
+        );
 
         act(() => {
             result.current.openCreateDialog();
@@ -228,15 +265,22 @@ describe('useWorkspacePageState', () => {
 
         const appDataSource = createMockAppDataSource({
             workspace: {
-                list: async () => [mockWorkspace1],
+                list: async () => {
+                    return [mockWorkspace1];
+                },
             },
         });
 
-        const wrapper = ({ children }: { children: React.ReactNode }) => (
-            <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>
-        );
+        const wrapper = ({ children }: { children: React.ReactNode }) => {
+            return <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>;
+        };
 
-        const { result } = renderHook(() => useWorkspacePageState(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useWorkspacePageState();
+            },
+            { wrapper: wrapper },
+        );
 
         await act(async () => {
             await result.current.handleCopyPath(mockWorkspace1);
@@ -258,17 +302,24 @@ describe('useWorkspacePageState', () => {
 
         const appDataSource = createMockAppDataSource({
             workspace: {
-                list: async () => [mockWorkspace1, mockWorkspace2],
+                list: async () => {
+                    return [mockWorkspace1, mockWorkspace2];
+                },
                 checkAllReachability: checkAllMock,
                 checkReachability: checkSingleMock,
             },
         });
 
-        const wrapper = ({ children }: { children: React.ReactNode }) => (
-            <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>
-        );
+        const wrapper = ({ children }: { children: React.ReactNode }) => {
+            return <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>;
+        };
 
-        const { result } = renderHook(() => useWorkspacePageState(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useWorkspacePageState();
+            },
+            { wrapper: wrapper },
+        );
 
         await waitFor(() => {
             expect(checkAllMock).toHaveBeenCalled();
@@ -289,7 +340,9 @@ describe('useWorkspacePageState', () => {
     it('validates empty path and handles backend errors during save', async () => {
         const appDataSource = createMockAppDataSource({
             workspace: {
-                list: async () => [],
+                list: async () => {
+                    return [];
+                },
                 create: async () => {
                     throw new Error('Directory is invalid');
                 },
@@ -299,11 +352,16 @@ describe('useWorkspacePageState', () => {
             },
         });
 
-        const wrapper = ({ children }: { children: React.ReactNode }) => (
-            <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>
-        );
+        const wrapper = ({ children }: { children: React.ReactNode }) => {
+            return <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>;
+        };
 
-        const { result } = renderHook(() => useWorkspacePageState(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useWorkspacePageState();
+            },
+            { wrapper: wrapper },
+        );
 
         // Empty path validation
         act(() => {
@@ -355,15 +413,22 @@ describe('useWorkspacePageState', () => {
 
         const appDataSource = createMockAppDataSource({
             workspace: {
-                list: async () => [mockWorkspace1],
+                list: async () => {
+                    return [mockWorkspace1];
+                },
             },
         });
 
-        const wrapper = ({ children }: { children: React.ReactNode }) => (
-            <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>
-        );
+        const wrapper = ({ children }: { children: React.ReactNode }) => {
+            return <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>;
+        };
 
-        const { result } = renderHook(() => useWorkspacePageState(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useWorkspacePageState();
+            },
+            { wrapper: wrapper },
+        );
 
         await act(async () => {
             await result.current.handleCopyPath(mockWorkspace1);
@@ -375,15 +440,22 @@ describe('useWorkspacePageState', () => {
     it('closes delete dialog without deleting when cancelled', async () => {
         const appDataSource = createMockAppDataSource({
             workspace: {
-                list: async () => [mockWorkspace1],
+                list: async () => {
+                    return [mockWorkspace1];
+                },
             },
         });
 
-        const wrapper = ({ children }: { children: React.ReactNode }) => (
-            <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>
-        );
+        const wrapper = ({ children }: { children: React.ReactNode }) => {
+            return <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>;
+        };
 
-        const { result } = renderHook(() => useWorkspacePageState(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useWorkspacePageState();
+            },
+            { wrapper: wrapper },
+        );
 
         act(() => {
             result.current.openDeleteDialog(mockWorkspace1);

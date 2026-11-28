@@ -1,4 +1,4 @@
-import type { GuardrailsConfigSaveInput, GuardrailsConfigView, GuardrailsEvaluateResult } from 'core/dto';
+import type { GuardrailsConfigView, GuardrailsConfigSaveInput, GuardrailsEvaluateResult } from 'core/dto';
 import type { GuardrailsApi } from '../contracts/guardrails';
 import { callRpc } from './common';
 

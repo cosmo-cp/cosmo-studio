@@ -2,23 +2,27 @@ import { useBackendMutation, useBackendQuery } from '@/lib/store/backend-hooks';
 import type { Workflow, WorkflowCreateInput, WorkflowGraph } from 'core/dto';
 
 const workflowKeys = {
-    list: (searchQuery: string | null) => ['workflows', 'list', searchQuery ?? null] as const,
+    list: (searchQuery: string | null) => {
+        return ['workflows', 'list', searchQuery ?? null] as const;
+    },
 };
 
 export function useGetWorkflowsQuery(searchQuery: string | null) {
-    return useBackendQuery(workflowKeys.list(searchQuery), (appDataSource) => appDataSource.workflow.list(searchQuery));
+    return useBackendQuery(workflowKeys.list(searchQuery), (appDataSource) => {
+        return appDataSource.workflow.list(searchQuery);
+    });
 }
 
 export function useCreateWorkflowMutation() {
     return useBackendMutation({
         errorMessage: 'Failed to create workflow',
-        run: (appDataSource, { input, graph }: { input: WorkflowCreateInput; graph: WorkflowGraph }) =>
-            appDataSource.workflow.create(input, graph),
+        run: (appDataSource, { input, graph }: { input: WorkflowCreateInput; graph: WorkflowGraph }) => {
+            return appDataSource.workflow.create(input, graph);
+        },
         revalidate: async (_arg, workflow, { setCachedValue }) => {
-            await setCachedValue(workflowKeys.list(null), (currentWorkflows: Workflow[] | undefined) => [
-                workflow,
-                ...(currentWorkflows ?? []),
-            ]);
+            await setCachedValue(workflowKeys.list(null), (currentWorkflows: Workflow[] | undefined) => {
+                return [workflow, ...(currentWorkflows ?? [])];
+            });
         },
     });
 }
@@ -26,11 +30,15 @@ export function useCreateWorkflowMutation() {
 export function useDeleteWorkflowMutation() {
     return useBackendMutation({
         errorMessage: 'Failed to delete workflow',
-        run: (appDataSource, workflowId: string) => appDataSource.workflow.delete(workflowId),
+        run: (appDataSource, workflowId: string) => {
+            return appDataSource.workflow.delete(workflowId);
+        },
         revalidate: async (workflowId, _result, { setCachedValue }) => {
-            await setCachedValue(workflowKeys.list(null), (currentWorkflows: Workflow[] | undefined) =>
-                (currentWorkflows ?? []).filter((workflow) => workflow.id !== workflowId),
-            );
+            await setCachedValue(workflowKeys.list(null), (currentWorkflows: Workflow[] | undefined) => {
+                return (currentWorkflows ?? []).filter((workflow) => {
+                    return workflow.id !== workflowId;
+                });
+            });
         },
     });
 }

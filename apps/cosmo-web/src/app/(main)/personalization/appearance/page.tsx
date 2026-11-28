@@ -14,18 +14,22 @@ export default function AppearancePage() {
             <section className="rounded-md border p-4">
                 <h2 className="text-sm font-medium">Theme</h2>
                 <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Appearance theme">
-                    {(['light', 'dark', 'system'] as const).map((option) => (
-                        <Button
-                            key={option}
-                            type="button"
-                            variant={theme === option ? 'default' : 'outline'}
-                            aria-pressed={theme === option}
-                            onClick={() => setTheme(option)}
-                            className="capitalize"
-                        >
-                            {option}
-                        </Button>
-                    ))}
+                    {(['light', 'dark', 'system'] as const).map((option) => {
+                        return (
+                            <Button
+                                key={option}
+                                type="button"
+                                variant={theme === option ? 'default' : 'outline'}
+                                aria-pressed={theme === option}
+                                onClick={() => {
+                                    return setTheme(option);
+                                }}
+                                className="capitalize"
+                            >
+                                {option}
+                            </Button>
+                        );
+                    })}
                 </div>
             </section>
         </div>

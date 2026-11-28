@@ -62,16 +62,18 @@ export function LinkTaskDialog({ open, onOpenChange, candidates, onLink, isLinki
                                             No eligible candidate tasks found
                                         </SelectItem>
                                     ) : (
-                                        candidates.map((t) => (
-                                            <SelectItem key={t.id} value={t.id} className="text-xs">
-                                                <div className="flex items-center justify-between gap-2 w-full">
-                                                    <span className="truncate max-w-[240px]">{t.title}</span>
-                                                    <span className="text-[10px] text-muted-foreground uppercase">
-                                                        {t.status}
-                                                    </span>
-                                                </div>
-                                            </SelectItem>
-                                        ))
+                                        candidates.map((t) => {
+                                            return (
+                                                <SelectItem key={t.id} value={t.id} className="text-xs">
+                                                    <div className="flex items-center justify-between gap-2 w-full">
+                                                        <span className="truncate max-w-[240px]">{t.title}</span>
+                                                        <span className="text-[10px] text-muted-foreground uppercase">
+                                                            {t.status}
+                                                        </span>
+                                                    </div>
+                                                </SelectItem>
+                                            );
+                                        })
                                     )}
                                 </SelectContent>
                             </Select>
@@ -82,7 +84,9 @@ export function LinkTaskDialog({ open, onOpenChange, candidates, onLink, isLinki
                         <Button
                             type="button"
                             variant="outline"
-                            onClick={() => onOpenChange(false)}
+                            onClick={() => {
+                                return onOpenChange(false);
+                            }}
                             className="text-xs h-8"
                         >
                             Cancel

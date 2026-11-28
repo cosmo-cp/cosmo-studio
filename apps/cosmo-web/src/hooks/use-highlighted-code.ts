@@ -16,9 +16,10 @@ export function useHighlightedCode(value: string, language: string) {
         loadHighlighter(language)
             .then((next) => {
                 if (!cancelled) {
-                    setLoaded({ language, highlighter: next });
+                    setLoaded({ language: language, highlighter: next });
                 }
             })
+            // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
             .catch(() => {});
 
         return () => {
@@ -38,7 +39,7 @@ export function useHighlightedCode(value: string, language: string) {
     let next = done;
 
     if (next.highlighter !== highlighter || !code.startsWith(next.text)) {
-        next = { highlighter, text: '', lines: [] };
+        next = { highlighter: highlighter, text: '', lines: [] };
     }
 
     const end = code.lastIndexOf('\n') + 1;
@@ -47,7 +48,7 @@ export function useHighlightedCode(value: string, language: string) {
         const result = highlighter.highlight(code.slice(next.text.length, end - 1), next.state);
 
         next = {
-            highlighter,
+            highlighter: highlighter,
             text: code.slice(0, end),
             lines: [...next.lines, ...result.lines],
             state: result.state,

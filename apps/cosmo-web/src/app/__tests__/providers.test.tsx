@@ -4,27 +4,37 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { Providers } from '../providers';
 
-const { themeProviderMock, storeProviderMock, uiFeedbackHostMock } = vi.hoisted(() => ({
-    themeProviderMock: vi.fn(({ children }: { children: ReactNode }) => (
-        <div data-testid="theme-provider">{children}</div>
-    )),
-    storeProviderMock: vi.fn(({ children }: { children: ReactNode }) => (
-        <section data-testid="store-provider">{children}</section>
-    )),
-    uiFeedbackHostMock: vi.fn(() => <div data-testid="ui-feedback-host" />),
-}));
+const { themeProviderMock, storeProviderMock, uiFeedbackHostMock } = vi.hoisted(() => {
+    return {
+        themeProviderMock: vi.fn(({ children }: { children: ReactNode }) => {
+            return <div data-testid="theme-provider">{children}</div>;
+        }),
+        storeProviderMock: vi.fn(({ children }: { children: ReactNode }) => {
+            return <section data-testid="store-provider">{children}</section>;
+        }),
+        uiFeedbackHostMock: vi.fn(() => {
+            return <div data-testid="ui-feedback-host" />;
+        }),
+    };
+});
 
-vi.mock('next-themes', () => ({
-    ThemeProvider: themeProviderMock,
-}));
+vi.mock('next-themes', () => {
+    return {
+        ThemeProvider: themeProviderMock,
+    };
+});
 
-vi.mock('@/app/store-provider', () => ({
-    StoreProvider: storeProviderMock,
-}));
+vi.mock('@/app/store-provider', () => {
+    return {
+        StoreProvider: storeProviderMock,
+    };
+});
 
-vi.mock('@/components/ui-feedback-host', () => ({
-    UiFeedbackHost: uiFeedbackHostMock,
-}));
+vi.mock('@/components/ui-feedback-host', () => {
+    return {
+        UiFeedbackHost: uiFeedbackHostMock,
+    };
+});
 
 describe('Providers', () => {
     it('wraps children with the store and theme providers in the expected order', () => {

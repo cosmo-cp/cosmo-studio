@@ -16,27 +16,37 @@ export interface UiFeedbackSlice extends UiFeedbackState {
     dequeueToast: (toastId: string) => void;
 }
 
-export const createInitialUiFeedbackState = (): UiFeedbackState => ({
-    queue: [],
-});
+export const createInitialUiFeedbackState = (): UiFeedbackState => {
+    return {
+        queue: [],
+    };
+};
 
 // Queue toast payloads so the UI can render them in one place.
-export const createUiFeedbackSlice: StateCreator<AppStoreState, [], [], UiFeedbackSlice> = (set) => ({
-    ...createInitialUiFeedbackState(),
-    enqueueToast: (payload) => {
-        set((state) => ({
-            queue: [
-                ...state.queue,
-                {
-                    id: crypto.randomUUID(),
-                    ...payload,
-                },
-            ],
-        }));
-    },
-    dequeueToast: (toastId) => {
-        set((state) => ({
-            queue: state.queue.filter((toast) => toast.id !== toastId),
-        }));
-    },
-});
+export const createUiFeedbackSlice: StateCreator<AppStoreState, [], [], UiFeedbackSlice> = (set) => {
+    return {
+        ...createInitialUiFeedbackState(),
+        enqueueToast: (payload) => {
+            set((state) => {
+                return {
+                    queue: [
+                        ...state.queue,
+                        {
+                            id: crypto.randomUUID(),
+                            ...payload,
+                        },
+                    ],
+                };
+            });
+        },
+        dequeueToast: (toastId) => {
+            set((state) => {
+                return {
+                    queue: state.queue.filter((toast) => {
+                        return toast.id !== toastId;
+                    }),
+                };
+            });
+        },
+    };
+};

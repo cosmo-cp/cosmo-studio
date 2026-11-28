@@ -1,5 +1,5 @@
-import type { WebSearchProviderTypeEnum } from 'core/database/schema/webSearchConfigSchema';
 import type { WebSearchConfigSaveInput, WebSearchConfigView } from 'core/dto';
+import type { WebSearchProviderTypeEnum } from 'core/database/schema/webSearchConfigSchema';
 import type { WebSearchApi } from '../contracts/webSearch';
 import { callRpc } from './common';
 

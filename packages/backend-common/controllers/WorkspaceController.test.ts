@@ -29,6 +29,8 @@ describe('WorkspaceController', () => {
     const sampleWorkspace: Workspace = {
         id: '11111111-1111-1111-1111-111111111111',
         name: 'Project Alpha',
+        organizationId: null,
+        userId: null,
         canonicalPath: '/path/alpha',
         rawPath: '/path/alpha',
         createdAt: new Date(),

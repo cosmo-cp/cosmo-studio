@@ -12,10 +12,12 @@ export type AppStore = ReturnType<typeof createAppStore>;
 
 // Create one bounded renderer store so every page reads from the same state surface.
 export function createAppStore(appDataSource: AppDataSource = resolveAppDataSource()) {
-    return createStore<AppStoreState>()((...storeArgs) => ({
-        appDataSource,
-        ...createChatSlice(...storeArgs),
-        ...createUiFeedbackSlice(...storeArgs),
-        ...createWebSearchSlice(...storeArgs),
-    }));
+    return createStore<AppStoreState>()((...storeArgs) => {
+        return {
+            appDataSource: appDataSource,
+            ...createChatSlice(...storeArgs),
+            ...createUiFeedbackSlice(...storeArgs),
+            ...createWebSearchSlice(...storeArgs),
+        };
+    });
 }

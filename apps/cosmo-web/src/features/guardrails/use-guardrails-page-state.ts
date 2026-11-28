@@ -72,13 +72,12 @@ export function useGuardrailsPageState() {
         };
     }, [config]);
 
-    const formState: GuardrailsConfigSaveInput = useMemo(
-        () => ({
+    const formState: GuardrailsConfigSaveInput = useMemo(() => {
+        return {
             ...baseState,
             ...overrides,
-        }),
-        [baseState, overrides],
-    );
+        };
+    }, [baseState, overrides]);
 
     const isDirty = Object.keys(overrides).length > 0;
 
@@ -162,20 +161,20 @@ export function useGuardrailsPageState() {
     };
 
     return {
-        config,
-        isLoading,
-        error,
-        formState,
-        isDirty,
-        isSaving,
-        isEvaluating,
-        testText,
-        setTestText,
-        testResult,
-        updateField,
-        handleSave,
-        handleReset,
-        handleRunTest,
-        applyPreset,
+        config: config,
+        isLoading: isLoading,
+        error: error,
+        formState: formState,
+        isDirty: isDirty,
+        isSaving: isSaving,
+        isEvaluating: isEvaluating,
+        testText: testText,
+        setTestText: setTestText,
+        testResult: testResult,
+        updateField: updateField,
+        handleSave: handleSave,
+        handleReset: handleReset,
+        handleRunTest: handleRunTest,
+        applyPreset: applyPreset,
     };
 }

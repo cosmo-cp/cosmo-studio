@@ -17,7 +17,9 @@ async function revalidateAcpAgentData(revalidateKeys: BackendCacheHelpers['reval
 }
 
 export function useGetAcpAgentsQuery() {
-    return useBackendQuery(acpAgentKeys.list, (appDataSource) => appDataSource.acpAgent.getAll());
+    return useBackendQuery(acpAgentKeys.list, (appDataSource) => {
+        return appDataSource.acpAgent.getAll();
+    });
 }
 
 export function useGetAcpRegistryQuery(
@@ -26,9 +28,15 @@ export function useGetAcpRegistryQuery(
         skip?: boolean;
     },
 ) {
-    return useBackendQuery(acpAgentKeys.registry, (appDataSource) => appDataSource.acpAgent.getRegistry(), {
-        skip: options?.skip,
-    });
+    return useBackendQuery(
+        acpAgentKeys.registry,
+        (appDataSource) => {
+            return appDataSource.acpAgent.getRegistry();
+        },
+        {
+            skip: options?.skip,
+        },
+    );
 }
 
 export function useRefreshAcpRegistryMutation() {
@@ -51,12 +59,14 @@ export function useRefreshAcpRegistryMutation() {
 export function useSaveAcpAgentMutation() {
     return useBackendMutation({
         errorMessage: 'Failed to save ACP agent',
-        successMessage: (_result, payload: SaveAcpAgentInput) =>
-            payload.agentId ? 'ACP agent updated' : 'ACP agent added',
-        run: (appDataSource, { agentId, input }: SaveAcpAgentInput) =>
-            agentId
+        successMessage: (_result, payload: SaveAcpAgentInput) => {
+            return payload.agentId ? 'ACP agent updated' : 'ACP agent added';
+        },
+        run: (appDataSource, { agentId, input }: SaveAcpAgentInput) => {
+            return agentId
                 ? appDataSource.acpAgent.update(agentId, input)
-                : appDataSource.acpAgent.create(input as AcpAgentCreateInput),
+                : appDataSource.acpAgent.create(input as AcpAgentCreateInput);
+        },
         revalidate: async (_arg, _result, { revalidateKeys }) => {
             await revalidateAcpAgentData(revalidateKeys);
         },
@@ -66,7 +76,9 @@ export function useSaveAcpAgentMutation() {
 export function useDeleteAcpAgentMutation() {
     return useBackendMutation({
         errorMessage: 'Failed to delete ACP agent',
-        run: (appDataSource, agentId: string) => appDataSource.acpAgent.delete(agentId),
+        run: (appDataSource, agentId: string) => {
+            return appDataSource.acpAgent.delete(agentId);
+        },
         revalidate: async (_arg, _result, { revalidateKeys }) => {
             await revalidateAcpAgentData(revalidateKeys);
         },
@@ -76,8 +88,9 @@ export function useDeleteAcpAgentMutation() {
 export function useToggleAcpAgentEnabledMutation() {
     return useBackendMutation({
         errorMessage: 'Failed to toggle ACP agent',
-        run: (appDataSource, { agentId, enabled }: { agentId: string; enabled: boolean }) =>
-            enabled ? appDataSource.acpAgent.enable(agentId) : appDataSource.acpAgent.disable(agentId),
+        run: (appDataSource, { agentId, enabled }: { agentId: string; enabled: boolean }) => {
+            return enabled ? appDataSource.acpAgent.enable(agentId) : appDataSource.acpAgent.disable(agentId);
+        },
         revalidate: async (_arg, _result, { revalidateKeys }) => {
             await revalidateAcpAgentData(revalidateKeys);
         },
@@ -87,8 +100,12 @@ export function useToggleAcpAgentEnabledMutation() {
 export function useInstallAcpAgentFromRegistryMutation() {
     return useBackendMutation({
         errorMessage: 'Failed to install ACP agent',
-        successMessage: (result: AcpAgentView) => `${result.name} installed`,
-        run: (appDataSource, input: AcpRegistryInstallInput) => appDataSource.acpAgent.installFromRegistry(input),
+        successMessage: (result: AcpAgentView) => {
+            return `${result.name} installed`;
+        },
+        run: (appDataSource, input: AcpRegistryInstallInput) => {
+            return appDataSource.acpAgent.installFromRegistry(input);
+        },
         revalidate: async (_arg, _result, { revalidateKeys }) => {
             await revalidateAcpAgentData(revalidateKeys, true);
         },
@@ -98,7 +115,8 @@ export function useInstallAcpAgentFromRegistryMutation() {
 export function useTestAcpAgentMutation() {
     return useBackendMutation({
         errorMessage: 'Failed to test ACP agent',
-        run: (appDataSource, { agentId, cwd }: { agentId: string; cwd?: string | null }) =>
-            appDataSource.acpAgent.test(agentId, cwd ?? null),
+        run: (appDataSource, { agentId, cwd }: { agentId: string; cwd?: string | null }) => {
+            return appDataSource.acpAgent.test(agentId, cwd ?? null);
+        },
     });
 }

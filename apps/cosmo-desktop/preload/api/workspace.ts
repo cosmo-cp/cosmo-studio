@@ -1,6 +1,6 @@
-import type { WorkspaceApi } from 'contracts/contracts/workspace';
-import type { WorkspaceCreateInput, WorkspaceUpdateInput } from 'core/dto';
 import { ipcRenderer } from 'electron';
+import type { WorkspaceCreateInput, WorkspaceUpdateInput } from 'core/dto';
+import type { WorkspaceApi } from 'contracts/contracts/workspace';
 
 export const workspaceApi: WorkspaceApi = {
     list: () => {

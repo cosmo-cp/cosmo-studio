@@ -1,10 +1,10 @@
 import type {
     AcpAgentCreateInput,
-    AcpAgentTestResult,
     AcpAgentUpdateInput,
     AcpAgentView,
     AcpRegistryInstallInput,
     AcpRegistryView,
+    AcpAgentTestResult,
 } from 'core/dto';
 
 export interface AcpAgentApi {

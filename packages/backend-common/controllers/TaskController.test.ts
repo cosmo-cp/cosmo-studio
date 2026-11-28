@@ -20,6 +20,8 @@ describe('TaskController', () => {
     let controller: TaskController;
 
     const mockTask: Task = {
+        organizationId: null,
+        userId: null,
         id: '11111111-1111-4111-8111-111111111111',
         title: 'Implement feature',
         description: 'Test description',
@@ -30,8 +32,8 @@ describe('TaskController', () => {
         agentId: null,
         status: 'not_started',
         nextTaskId: null,
-        executionStartedAt: null,
-        executionEndedAt: null,
+        workspaceId: null,
+        closedAt: null,
         createdAt: new Date('2026-01-01T00:00:00.000Z'),
         updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     };
@@ -235,6 +237,7 @@ describe('TaskController', () => {
                 authorType: 'human',
                 authorLabel: 'User',
                 content: 'Need more tests',
+                metadata: { source: 'test', attempt: 1 },
             };
 
             const result = await controller.createComment(mockTask.id, input);
@@ -244,6 +247,18 @@ describe('TaskController', () => {
                 ...input,
                 taskId: mockTask.id,
             });
+        });
+
+        it('rejects non-object comment metadata', async () => {
+            await expect(
+                controller.createComment(mockTask.id, {
+                    authorType: 'human',
+                    authorLabel: 'User',
+                    content: 'Invalid metadata',
+                    metadata: 'invalid' as unknown as Record<string, unknown>,
+                }),
+            ).rejects.toThrow();
+            expect(taskCommentService.createComment).not.toHaveBeenCalled();
         });
 
         it('throws when comment content is empty', async () => {

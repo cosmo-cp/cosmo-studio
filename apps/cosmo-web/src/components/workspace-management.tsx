@@ -121,129 +121,141 @@ export function WorkspaceManagement() {
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {workspaces.map((ws) => (
-                                        <TableRow key={ws.id}>
-                                            <TableCell className="font-medium">
-                                                <div className="flex items-center gap-2">
-                                                    <Folder className="size-4 text-primary shrink-0" />
-                                                    <span className="truncate">{ws.name}</span>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>
-                                                {reachabilityMap[ws.id] ? (
-                                                    reachabilityMap[ws.id].reachable ? (
-                                                        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                                                            <span className="size-2 rounded-full bg-emerald-500 shrink-0" />
-                                                            <span className="text-[11px]">Ready</span>
-                                                        </span>
+                                    {workspaces.map((ws) => {
+                                        return (
+                                            <TableRow key={ws.id}>
+                                                <TableCell className="font-medium">
+                                                    <div className="flex items-center gap-2">
+                                                        <Folder className="size-4 text-primary shrink-0" />
+                                                        <span className="truncate">{ws.name}</span>
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell>
+                                                    {reachabilityMap[ws.id] ? (
+                                                        reachabilityMap[ws.id].reachable ? (
+                                                            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                                                                <span className="size-2 rounded-full bg-emerald-500 shrink-0" />
+                                                                <span className="text-[11px]">Ready</span>
+                                                            </span>
+                                                        ) : (
+                                                            <Tooltip>
+                                                                <TooltipTrigger asChild>
+                                                                    <span
+                                                                        className="inline-flex items-center gap-1.5 text-xs text-destructive font-medium cursor-help"
+                                                                        data-testid={`workspace-error-${ws.id}`}
+                                                                    >
+                                                                        <AlertCircle className="size-3.5 text-destructive shrink-0" />
+                                                                        <span className="text-[11px]">Unavailable</span>
+                                                                    </span>
+                                                                </TooltipTrigger>
+                                                                <TooltipContent side="top" className="max-w-xs">
+                                                                    <p className="text-xs font-semibold text-destructive">
+                                                                        Folder unavailable
+                                                                    </p>
+                                                                    <p className="text-xs text-muted-foreground mt-0.5">
+                                                                        {reachabilityMap[ws.id].error ??
+                                                                            'This folder does not exist or is inaccessible on disk.'}
+                                                                    </p>
+                                                                </TooltipContent>
+                                                            </Tooltip>
+                                                        )
                                                     ) : (
+                                                        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground/60">
+                                                            <span className="size-2 rounded-full bg-muted-foreground/40 shrink-0" />
+                                                            <span className="text-[11px]">Checking...</span>
+                                                        </span>
+                                                    )}
+                                                </TableCell>
+                                                <TableCell>
+                                                    <div className="flex items-center gap-2 group">
+                                                        <code className="text-xs font-mono text-muted-foreground truncate max-w-[420px]">
+                                                            {ws.canonicalPath}
+                                                        </code>
                                                         <Tooltip>
                                                             <TooltipTrigger asChild>
-                                                                <span
-                                                                    className="inline-flex items-center gap-1.5 text-xs text-destructive font-medium cursor-help"
-                                                                    data-testid={`workspace-error-${ws.id}`}
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="ghost"
+                                                                    size="icon-sm"
+                                                                    className="opacity-0 group-hover:opacity-100 transition-opacity size-6"
+                                                                    onClick={() => {
+                                                                        return handleCopyPath(ws);
+                                                                    }}
+                                                                    aria-label={`Copy path for ${ws.name}`}
                                                                 >
-                                                                    <AlertCircle className="size-3.5 text-destructive shrink-0" />
-                                                                    <span className="text-[11px]">Unavailable</span>
-                                                                </span>
+                                                                    {copiedWorkspaceId === ws.id ? (
+                                                                        <Check className="size-3 text-green-500" />
+                                                                    ) : (
+                                                                        <Copy className="size-3 text-muted-foreground" />
+                                                                    )}
+                                                                </Button>
                                                             </TooltipTrigger>
-                                                            <TooltipContent side="top" className="max-w-xs">
-                                                                <p className="text-xs font-semibold text-destructive">
-                                                                    Folder unavailable
-                                                                </p>
-                                                                <p className="text-xs text-muted-foreground mt-0.5">
-                                                                    {reachabilityMap[ws.id].error ??
-                                                                        'This folder does not exist or is inaccessible on disk.'}
+                                                            <TooltipContent side="top">
+                                                                <p className="text-xs">
+                                                                    {copiedWorkspaceId === ws.id
+                                                                        ? 'Copied!'
+                                                                        : 'Copy path'}
                                                                 </p>
                                                             </TooltipContent>
                                                         </Tooltip>
-                                                    )
-                                                ) : (
-                                                    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground/60">
-                                                        <span className="size-2 rounded-full bg-muted-foreground/40 shrink-0" />
-                                                        <span className="text-[11px]">Checking...</span>
-                                                    </span>
-                                                )}
-                                            </TableCell>
-                                            <TableCell>
-                                                <div className="flex items-center gap-2 group">
-                                                    <code className="text-xs font-mono text-muted-foreground truncate max-w-[420px]">
-                                                        {ws.canonicalPath}
-                                                    </code>
-                                                    <Tooltip>
-                                                        <TooltipTrigger asChild>
-                                                            <Button
-                                                                type="button"
-                                                                variant="ghost"
-                                                                size="icon-sm"
-                                                                className="opacity-0 group-hover:opacity-100 transition-opacity size-6"
-                                                                onClick={() => handleCopyPath(ws)}
-                                                                aria-label={`Copy path for ${ws.name}`}
-                                                            >
-                                                                {copiedWorkspaceId === ws.id ? (
-                                                                    <Check className="size-3 text-green-500" />
-                                                                ) : (
-                                                                    <Copy className="size-3 text-muted-foreground" />
-                                                                )}
-                                                            </Button>
-                                                        </TooltipTrigger>
-                                                        <TooltipContent side="top">
-                                                            <p className="text-xs">
-                                                                {copiedWorkspaceId === ws.id ? 'Copied!' : 'Copy path'}
-                                                            </p>
-                                                        </TooltipContent>
-                                                    </Tooltip>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="text-xs text-muted-foreground">
-                                                {new Date(ws.createdAt).toLocaleDateString()}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                <div className="flex items-center justify-end gap-1">
-                                                    <Tooltip>
-                                                        <TooltipTrigger asChild>
-                                                            <Button
-                                                                type="button"
-                                                                variant="ghost"
-                                                                size="icon-sm"
-                                                                onClick={() => refreshWorkspaceStatus(ws.id)}
-                                                                disabled={isCheckingMap[ws.id]}
-                                                                aria-label={`Refresh status for ${ws.name}`}
-                                                            >
-                                                                <RotateCw
-                                                                    className={`size-4 ${
-                                                                        isCheckingMap[ws.id] ? 'animate-spin' : ''
-                                                                    }`}
-                                                                />
-                                                            </Button>
-                                                        </TooltipTrigger>
-                                                        <TooltipContent side="top">
-                                                            <p className="text-xs">Refresh folder status</p>
-                                                        </TooltipContent>
-                                                    </Tooltip>
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="icon-sm"
-                                                        onClick={() => openEditDialog(ws)}
-                                                        aria-label={`Edit ${ws.name}`}
-                                                    >
-                                                        <Edit className="size-4" />
-                                                    </Button>
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="icon-sm"
-                                                        onClick={() => openDeleteDialog(ws)}
-                                                        className="text-destructive hover:text-destructive"
-                                                        aria-label={`Delete ${ws.name}`}
-                                                    >
-                                                        <Trash2 className="size-4" />
-                                                    </Button>
-                                                </div>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell className="text-xs text-muted-foreground">
+                                                    {new Date(ws.createdAt).toLocaleDateString()}
+                                                </TableCell>
+                                                <TableCell className="text-right">
+                                                    <div className="flex items-center justify-end gap-1">
+                                                        <Tooltip>
+                                                            <TooltipTrigger asChild>
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="ghost"
+                                                                    size="icon-sm"
+                                                                    onClick={() => {
+                                                                        return refreshWorkspaceStatus(ws.id);
+                                                                    }}
+                                                                    disabled={isCheckingMap[ws.id]}
+                                                                    aria-label={`Refresh status for ${ws.name}`}
+                                                                >
+                                                                    <RotateCw
+                                                                        className={`size-4 ${
+                                                                            isCheckingMap[ws.id] ? 'animate-spin' : ''
+                                                                        }`}
+                                                                    />
+                                                                </Button>
+                                                            </TooltipTrigger>
+                                                            <TooltipContent side="top">
+                                                                <p className="text-xs">Refresh folder status</p>
+                                                            </TooltipContent>
+                                                        </Tooltip>
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="icon-sm"
+                                                            onClick={() => {
+                                                                return openEditDialog(ws);
+                                                            }}
+                                                            aria-label={`Edit ${ws.name}`}
+                                                        >
+                                                            <Edit className="size-4" />
+                                                        </Button>
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="icon-sm"
+                                                            onClick={() => {
+                                                                return openDeleteDialog(ws);
+                                                            }}
+                                                            className="text-destructive hover:text-destructive"
+                                                            aria-label={`Delete ${ws.name}`}
+                                                        >
+                                                            <Trash2 className="size-4" />
+                                                        </Button>
+                                                    </div>
+                                                </TableCell>
+                                            </TableRow>
+                                        );
+                                    })}
                                 </TableBody>
                             </Table>
                         </div>
@@ -251,7 +263,12 @@ export function WorkspaceManagement() {
                 </div>
 
                 {/* Create / Edit Workspace Dialog */}
-                <Dialog open={isDialogOpen} onOpenChange={(open) => !open && closeDialog()}>
+                <Dialog
+                    open={isDialogOpen}
+                    onOpenChange={(open) => {
+                        return !open && closeDialog();
+                    }}
+                >
                     <DialogContent className="sm:max-w-[480px]">
                         <form
                             onSubmit={(e) => {
@@ -278,7 +295,9 @@ export function WorkspaceManagement() {
                                             id="workspace-path"
                                             placeholder="/path/to/project or ~/project"
                                             value={path}
-                                            onChange={(e) => setPath(e.target.value)}
+                                            onChange={(e) => {
+                                                return setPath(e.target.value);
+                                            }}
                                             className="text-xs flex-1 font-mono"
                                             required
                                         />
@@ -303,7 +322,9 @@ export function WorkspaceManagement() {
                                         id="workspace-name"
                                         placeholder="Leave empty to use folder name"
                                         value={name}
-                                        onChange={(e) => setName(e.target.value)}
+                                        onChange={(e) => {
+                                            return setName(e.target.value);
+                                        }}
                                         className="text-xs"
                                     />
                                 </div>
@@ -334,7 +355,12 @@ export function WorkspaceManagement() {
                 </Dialog>
 
                 {/* Delete Confirmation Dialog */}
-                <Dialog open={isDeleteDialogOpen} onOpenChange={(open) => !open && closeDeleteDialog()}>
+                <Dialog
+                    open={isDeleteDialogOpen}
+                    onOpenChange={(open) => {
+                        return !open && closeDeleteDialog();
+                    }}
+                >
                     <DialogContent className="sm:max-w-[425px]">
                         <DialogHeader>
                             <DialogTitle>Delete Workspace</DialogTitle>

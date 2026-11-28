@@ -150,7 +150,7 @@ export function useMcpServerPageState() {
     };
 
     const requestDeleteServer = (serverId: string) => {
-        setDeleteConfirmation({ isOpen: true, serverId });
+        setDeleteConfirmation({ isOpen: true, serverId: serverId });
     };
 
     const clearDeleteConfirmation = () => {
@@ -197,9 +197,13 @@ export function useMcpServerPageState() {
             setLoadingToolsFor(serverId);
             const toolsResult = await loadMcpServerTools(serverId);
             if ('data' in toolsResult) {
-                setServerTools((currentTools) => ({ ...currentTools, [serverId]: toolsResult.data ?? [] }));
+                setServerTools((currentTools) => {
+                    return { ...currentTools, [serverId]: toolsResult.data ?? [] };
+                });
             } else {
-                setServerTools((currentTools) => ({ ...currentTools, [serverId]: [] }));
+                setServerTools((currentTools) => {
+                    return { ...currentTools, [serverId]: [] };
+                });
             }
             setLoadingToolsFor(null);
         }
@@ -209,58 +213,62 @@ export function useMcpServerPageState() {
         setLoadingToolsFor(serverId);
         const toolsResult = await loadMcpServerTools(serverId);
         if ('data' in toolsResult) {
-            setServerTools((currentTools) => ({ ...currentTools, [serverId]: toolsResult.data ?? [] }));
+            setServerTools((currentTools) => {
+                return { ...currentTools, [serverId]: toolsResult.data ?? [] };
+            });
         }
         setLoadingToolsFor(null);
     };
 
     const setTransportType = (value: string) => {
         const transportType = value as TransportType;
-        setFormState((currentState) => ({
-            ...currentState,
-            transportType,
-            configJson: Object.values(CONFIG_PLACEHOLDER).includes(currentState.configJson)
-                ? CONFIG_PLACEHOLDER[transportType]
-                : currentState.configJson,
-        }));
+        setFormState((currentState) => {
+            return {
+                ...currentState,
+                transportType: transportType,
+                configJson: Object.values(CONFIG_PLACEHOLDER).includes(currentState.configJson)
+                    ? CONFIG_PLACEHOLDER[transportType]
+                    : currentState.configJson,
+            };
+        });
     };
 
     const updateToolApproval = async (serverId: string, toolName: string, needsApproval: boolean) => {
         await updateMcpToolApproval({
-            serverId,
-            toolName,
-            needsApproval,
+            serverId: serverId,
+            toolName: toolName,
+            needsApproval: needsApproval,
         });
     };
 
     return {
-        servers,
-        isLoading,
-        error,
+        servers: servers,
+        isLoading: isLoading,
+        error: error,
         hasServers: servers.length > 0,
-        isDialogOpen,
-        isSubmitting,
-        editingServer,
-        deleteConfirmation,
-        formState,
-        jsonError,
-        expandedServerId,
-        serverTools,
-        loadingToolsFor,
-        setFormState,
-        setTransportType,
-        setJsonError,
-        openCreateDialog,
-        closeDialog,
-        handleDialogOpenChange,
-        editServer,
-        saveServer,
-        requestDeleteServer,
-        clearDeleteConfirmation,
-        confirmDeleteServer,
-        toggleServerEnabled,
-        toggleServerTools,
-        refreshServerTools,
-        updateToolApproval,
+        isDialogOpen: isDialogOpen,
+        isSubmitting: isSubmitting,
+        editingServer: editingServer,
+        deleteConfirmation: deleteConfirmation,
+        formState: formState,
+        jsonError: jsonError,
+        expandedServerId: expandedServerId,
+        serverTools: serverTools,
+        loadingToolsFor: loadingToolsFor,
+        setFormState: setFormState,
+        setTransportType: setTransportType,
+        setJsonError: setJsonError,
+        openCreateDialog: openCreateDialog,
+        closeDialog: closeDialog,
+        handleDialogOpenChange: handleDialogOpenChange,
+        editServer: editServer,
+        saveServer: saveServer,
+        requestDeleteServer: requestDeleteServer,
+        clearDeleteConfirmation: clearDeleteConfirmation,
+        confirmDeleteServer: confirmDeleteServer,
+        toggleServerEnabled: toggleServerEnabled,
+        toggleServerTools: toggleServerTools,
+        refreshServerTools: refreshServerTools,
+        updateToolApproval: updateToolApproval,
     };
 }

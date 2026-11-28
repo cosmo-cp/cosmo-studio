@@ -43,7 +43,15 @@ type WorkflowNodeTemplateId = 'agent' | 'classify' | 'end' | 'http' | 'if-else' 
 type WorkflowCanvasNodeTemplateId = WorkflowNodeTemplateId | 'start';
 type WorkflowNodeGroupName = 'Core' | 'Logic' | 'Tools';
 type WorkflowCanvasNodeIcon =
-    'agent' | 'classify' | 'end' | 'http' | 'if-else' | 'loop' | 'mcp' | 'user-approval' | 'workflow';
+    | 'agent'
+    | 'classify'
+    | 'end'
+    | 'http'
+    | 'if-else'
+    | 'loop'
+    | 'mcp'
+    | 'user-approval'
+    | 'workflow';
 
 type WorkflowCanvasNodeData = {
     description: string;
@@ -169,7 +177,11 @@ const WORKFLOW_NODE_GROUPS: { name: WorkflowNodeGroupName; nodes: WorkflowNodeTe
 ];
 const INITIAL_WORKFLOW_NODE_TEMPLATE_IDS: WorkflowNodeTemplateId[] = ['agent', 'end'];
 const WORKFLOW_NODE_TEMPLATES_BY_ID = new Map<WorkflowNodeTemplate['id'], WorkflowNodeTemplate>(
-    WORKFLOW_NODE_GROUPS.flatMap((group) => group.nodes).map((template) => [template.id, template]),
+    WORKFLOW_NODE_GROUPS.flatMap((group) => {
+        return group.nodes;
+    }).map((template) => {
+        return [template.id, template];
+    }),
 );
 
 const CANVAS_NODE_TYPES = {
@@ -220,12 +232,14 @@ function buildInitialNodes(workflow: WorkflowListItem): Node<WorkflowCanvasNodeD
             deletable: false,
             data: buildWorkflowRootNodeData(workflow),
         },
-        ...INITIAL_WORKFLOW_NODE_TEMPLATE_IDS.map((templateId, index) => ({
-            id: `${workflow.id}-${templateId}`,
-            type: WORKFLOW_CANVAS_NODE_TYPE,
-            position: { x: 236 + index * 172, y: 176 },
-            data: buildNodeData(templateId),
-        })),
+        ...INITIAL_WORKFLOW_NODE_TEMPLATE_IDS.map((templateId, index) => {
+            return {
+                id: `${workflow.id}-${templateId}`,
+                type: WORKFLOW_CANVAS_NODE_TYPE,
+                position: { x: 236 + index * 172, y: 176 },
+                data: buildNodeData(templateId),
+            };
+        }),
     ];
 }
 
@@ -497,58 +511,68 @@ function WorkflowNodePicker({
                     role="dialog"
                     style={{ width: 'min(236px, calc(100vw - 120px))' }}
                 >
-                    {WORKFLOW_NODE_GROUPS.map((group, groupIndex) => (
-                        <div className={cn(groupIndex > 0 ? 'pt-3' : '')} key={group.name}>
-                            <div className="px-3 pb-1 pt-1">
-                                <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-                                    {group.name}
-                                </p>
-                            </div>
-                            <div className="space-y-1 px-2 pb-1">
-                                {group.nodes.map((template) => (
-                                    <Tooltip key={template.id}>
-                                        <TooltipTrigger asChild>
-                                            <Button
-                                                className={cn(
-                                                    'h-[42px] w-full justify-start rounded-[1rem] border px-2 py-1.5 shadow-none hover:opacity-100 hover:bg-transparent',
-                                                    getNodePalette({ icon: template.icon, templateId: template.id })
-                                                        .surfaceClassName,
-                                                )}
-                                                onClick={() => onSelect(template.id)}
-                                                variant="ghost"
-                                            >
-                                                <span
-                                                    className={cn(
-                                                        'flex size-[30px] shrink-0 items-center justify-center rounded-[0.75rem] border shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]',
-                                                        getNodePalette({ icon: template.icon, templateId: template.id })
-                                                            .iconTileClassName,
-                                                    )}
-                                                >
-                                                    {getNodeIcon({
-                                                        icon: template.icon,
-                                                        templateId: template.id,
-                                                        className: cn(
-                                                            'size-[13px]',
+                    {WORKFLOW_NODE_GROUPS.map((group, groupIndex) => {
+                        return (
+                            <div className={cn(groupIndex > 0 ? 'pt-3' : '')} key={group.name}>
+                                <div className="px-3 pb-1 pt-1">
+                                    <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                                        {group.name}
+                                    </p>
+                                </div>
+                                <div className="space-y-1 px-2 pb-1">
+                                    {group.nodes.map((template) => {
+                                        return (
+                                            <Tooltip key={template.id}>
+                                                <TooltipTrigger asChild>
+                                                    <Button
+                                                        className={cn(
+                                                            'h-[42px] w-full justify-start rounded-[1rem] border px-2 py-1.5 shadow-none hover:opacity-100 hover:bg-transparent',
                                                             getNodePalette({
                                                                 icon: template.icon,
                                                                 templateId: template.id,
-                                                            }).iconClassName,
-                                                        ),
-                                                    })}
-                                                </span>
-                                                <span className="truncate text-[0.74rem] font-medium tracking-[-0.04em] text-foreground">
-                                                    {template.title}
-                                                </span>
-                                            </Button>
-                                        </TooltipTrigger>
-                                        <TooltipContent side="right">
-                                            <p>{template.description}</p>
-                                        </TooltipContent>
-                                    </Tooltip>
-                                ))}
+                                                            }).surfaceClassName,
+                                                        )}
+                                                        onClick={() => {
+                                                            return onSelect(template.id);
+                                                        }}
+                                                        variant="ghost"
+                                                    >
+                                                        <span
+                                                            className={cn(
+                                                                'flex size-[30px] shrink-0 items-center justify-center rounded-[0.75rem] border shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]',
+                                                                getNodePalette({
+                                                                    icon: template.icon,
+                                                                    templateId: template.id,
+                                                                }).iconTileClassName,
+                                                            )}
+                                                        >
+                                                            {getNodeIcon({
+                                                                icon: template.icon,
+                                                                templateId: template.id,
+                                                                className: cn(
+                                                                    'size-[13px]',
+                                                                    getNodePalette({
+                                                                        icon: template.icon,
+                                                                        templateId: template.id,
+                                                                    }).iconClassName,
+                                                                ),
+                                                            })}
+                                                        </span>
+                                                        <span className="truncate text-[0.74rem] font-medium tracking-[-0.04em] text-foreground">
+                                                            {template.title}
+                                                        </span>
+                                                    </Button>
+                                                </TooltipTrigger>
+                                                <TooltipContent side="right">
+                                                    <p>{template.description}</p>
+                                                </TooltipContent>
+                                            </Tooltip>
+                                        );
+                                    })}
+                                </div>
                             </div>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </Card>
             </TooltipProvider>
         </Panel>
@@ -653,7 +677,9 @@ function WorkflowCanvasToolbar({
                                 aria-controls="workflow-node-picker"
                                 data-node-picker-trigger="true"
                                 onClick={onAddNode}
-                                onPointerDown={(event) => event.stopPropagation()}
+                                onPointerDown={(event) => {
+                                    return event.stopPropagation();
+                                }}
                                 size="icon"
                                 variant={isNodePickerOpen ? 'secondary' : 'ghost'}
                             >
@@ -669,8 +695,12 @@ function WorkflowCanvasToolbar({
                             <Button
                                 aria-label="Pointer mode"
                                 aria-pressed={interactionMode === 'pointer'}
-                                onClick={() => onInteractionModeChange('pointer')}
-                                onPointerDown={(event) => event.stopPropagation()}
+                                onClick={() => {
+                                    return onInteractionModeChange('pointer');
+                                }}
+                                onPointerDown={(event) => {
+                                    return event.stopPropagation();
+                                }}
                                 size="icon"
                                 variant={interactionMode === 'pointer' ? 'secondary' : 'ghost'}
                             >
@@ -686,8 +716,12 @@ function WorkflowCanvasToolbar({
                             <Button
                                 aria-label="Hand mode"
                                 aria-pressed={interactionMode === 'hand'}
-                                onClick={() => onInteractionModeChange('hand')}
-                                onPointerDown={(event) => event.stopPropagation()}
+                                onClick={() => {
+                                    return onInteractionModeChange('hand');
+                                }}
+                                onPointerDown={(event) => {
+                                    return event.stopPropagation();
+                                }}
                                 size="icon"
                                 variant={interactionMode === 'hand' ? 'secondary' : 'ghost'}
                             >
@@ -779,7 +813,9 @@ function WorkflowCanvasContent({
             return;
         }
 
-        setNodePickerState((currentValue) => (currentValue ? null : { kind: 'toolbar' }));
+        setNodePickerState((currentValue) => {
+            return currentValue ? null : { kind: 'toolbar' };
+        });
     }, [editable]);
 
     const handleNodeTemplateSelect = useCallback(
@@ -794,9 +830,9 @@ function WorkflowCanvasContent({
                     pickerState?.kind === 'connection-drop'
                         ? getNodePositionFromDrop(pickerState.pendingConnection.flowPosition)
                         : (() => {
-                              const additionalNodeCount = currentNodes.filter((node) =>
-                                  node.id.includes('-custom-'),
-                              ).length;
+                              const additionalNodeCount = currentNodes.filter((node) => {
+                                  return node.id.includes('-custom-');
+                              }).length;
                               const column = additionalNodeCount % 3;
                               const row = Math.floor(additionalNodeCount / 3);
 
@@ -818,8 +854,8 @@ function WorkflowCanvasContent({
             });
 
             if (pickerState?.kind === 'connection-drop') {
-                setEdges((currentEdges) =>
-                    addEdge(
+                setEdges((currentEdges) => {
+                    return addEdge(
                         {
                             source: pickerState.pendingConnection.sourceNodeId,
                             sourceHandle: pickerState.pendingConnection.sourceHandle,
@@ -829,8 +865,8 @@ function WorkflowCanvasContent({
                             style: WORKFLOW_EDGE_STYLE,
                         },
                         currentEdges,
-                    ),
-                );
+                    );
+                });
             }
 
             setNodePickerState(null);
@@ -840,16 +876,16 @@ function WorkflowCanvasContent({
 
     const handleConnect = useCallback(
         (connection: Connection) => {
-            setEdges((currentEdges) =>
-                addEdge(
+            setEdges((currentEdges) => {
+                return addEdge(
                     {
                         ...connection,
                         markerEnd: { type: MarkerType.ArrowClosed },
                         style: WORKFLOW_EDGE_STYLE,
                     },
                     currentEdges,
-                ),
-            );
+                );
+            });
         },
         [setEdges],
     );
@@ -900,7 +936,7 @@ function WorkflowCanvasContent({
 
             setNodePickerState({
                 kind: 'connection-drop',
-                anchor,
+                anchor: anchor,
                 pendingConnection: {
                     sourceNodeId: connectionState.fromNode.id,
                     sourceHandle: connectionState.fromHandle?.id ?? null,

@@ -1,6 +1,6 @@
-import type { TaskApi } from 'contracts/contracts/task';
-import type { Task, TaskCommentInput, TaskCreateInput, TaskListFilter, TaskUpdateInput } from 'core/dto';
 import { ipcRenderer } from 'electron';
+import type { Task, TaskListFilter, TaskCreateInput, TaskUpdateInput, TaskCommentInput } from 'core/dto';
+import type { TaskApi } from 'contracts/contracts/task';
 
 export const taskApi: TaskApi = {
     list: (filter?: TaskListFilter) => {

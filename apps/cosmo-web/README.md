@@ -1,44 +1,29 @@
-# Renderer (Next.js)
+# Cosmo Web
 
-This folder contains the **renderer/UI** for the Cosmo Studio Electron app.
+Cosmo Web is the shared interface for Cosmo Studio. It brings chat, provider and workspace settings, and experimental tasks and workflows to the desktop app and the browser.
 
-## Important constraints
+## Architecture
 
-- `next.config.ts` uses `output: "export"` so production builds are static and written to `src/renderer/out/`.
-- In development, Electron loads the Next dev server at `http://localhost:3000`.
-- Request/response data flows should use the bounded Zustand store plus feature SWR hooks; do not call `window.api` directly from components.
+Next.js builds the interface into static assets. Electron loads the assets in its app window, and the HTTP service serves them to a browser. The interface uses the selected runtime for stored data, privileged actions, and streamed chat responses. Each runtime owns its local data and credentials.
 
-## Local development
-
-Prefer running from the repo root:
-
-```bash
-cd ../..
-npm run dev
+```mermaid
+flowchart LR
+    UI[Shared Next.js interface]
+    UI -->|Desktop preload bridge| Desktop[Electron desktop runtime]
+    UI -->|HTTP requests and chat streams| HTTP[NestJS HTTP runtime]
+    Desktop --> Backend[Shared backend and domain packages]
+    HTTP --> Backend
 ```
 
-If you want to run the renderer alone:
+Reusable components give both editions the same layout and controls. A shared cache handles backend data, while chat sessions let users move between views as a response streams.
 
-```bash
-npm run dev
-```
+## Run locally
 
-## Scripts
+From the repository root, use `pnpm run dev` to open the Electron app or `pnpm run dev:http` to start the web interface and local HTTP service. For the HTTP flow, open `http://localhost:3000`. Packaged builds use the static export in `out/`.
 
-```bash
-npm run dev     # Next dev (Turbopack)
-npm run build   # Static export build to out/
-npm run lint    # Next lint
-npm run test    # Renderer Vitest suite via vitest.config.mts
-```
+- Desktop hosting and native capabilities are documented in [Cosmo Desktop](../cosmo-desktop/README.md).
+- Browser hosting and the local API are documented in [Cosmo HTTP](../cosmo-http/README.md).
 
-## Data flow
+## Refresh provider logos
 
-- `src/app/providers.tsx` composes `StoreProvider`, `ThemeProvider`, and `UiFeedbackHost`.
-- `src/lib/store/app-data-source.ts` resolves Electron preload versus browser-safe HTTP RPC once per renderer tree.
-- Backend-backed request/response flows live in `src/features/*/*-api.ts` and `src/features/*/use-*-page-state.ts`.
-- Renderer-only state lives in focused Zustand slices such as `src/features/chat/chat-store.ts`, `src/features/web-search/web-search-store.ts`, and `src/lib/store/ui-feedback-store.ts`.
-
-## Process boundary
-
-The renderer must talk to the main process via `window.api` (exposed by preload). Do not import Node/Electron APIs directly.
+Run `pnpm --filter cosmo-web run download-provider-logos` from the repository root to download SVGs from models.dev into `public/providers/`. An optional output directory argument is resolved relative to the Cosmo Web workspace unless given as an absolute path.

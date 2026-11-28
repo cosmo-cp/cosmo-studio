@@ -21,14 +21,20 @@ export class ChatSessionRegistry {
     // Subscribe history indicators without coupling them to the active conversation.
     public subscribe = (listener: () => void) => {
         this.listeners.add(listener);
-        return () => this.listeners.delete(listener);
+        return () => {
+            return this.listeners.delete(listener);
+        };
     };
 
-    public snapshot = () => this.version;
+    public snapshot = () => {
+        return this.version;
+    };
 
     private notify() {
         this.version++;
-        this.listeners.forEach((listener) => listener());
+        this.listeners.forEach((listener) => {
+            return listener();
+        });
     }
 
     public isRunning(id: string) {
@@ -51,8 +57,8 @@ export class ChatSessionRegistry {
                 if (this.disposed) throw new Error('Chat session registry is closed');
                 if (this.chats.get(id) !== pending) throw new Error('Chat session is no longer available');
                 const chat = new Chat<UIMessage>({
-                    id,
-                    messages,
+                    id: id,
+                    messages: messages,
                     transport: createChatTransport(),
                     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
                     onFinish: ({ message, messages: all, isAbort, isError, isDisconnect }) => {
@@ -64,9 +70,15 @@ export class ChatSessionRegistry {
                             this.sessions.get(id) !== chat
                         )
                             return;
-                        const text = message.parts.find((part) => part.type === 'text')?.text;
-                        const users = all.filter((item) => item.role === 'user');
-                        const firstText = users[0]?.parts.find((part) => part.type === 'text')?.text;
+                        const text = message.parts.find((part) => {
+                            return part.type === 'text';
+                        })?.text;
+                        const users = all.filter((item) => {
+                            return item.role === 'user';
+                        });
+                        const firstText = users[0]?.parts.find((part) => {
+                            return part.type === 'text';
+                        })?.text;
                         const updates = {
                             ...(text ? { lastMessage: text.slice(0, 200) } : {}),
                             ...(users.length === 1 && firstText ? { title: firstText.slice(0, 50) } : {}),
@@ -77,9 +89,13 @@ export class ChatSessionRegistry {
                         }
                         void this.backend.chat.updateChat(id, updates).then(this.changed).catch(console.error);
                     },
-                    onError: (error) => toast.error('Failed to stream data', { description: error.message }),
+                    onError: (error) => {
+                        return toast.error('Failed to stream data', { description: error.message });
+                    },
                 });
-                chat['~registerStatusCallback'](() => this.notify());
+                chat['~registerStatusCallback'](() => {
+                    return this.notify();
+                });
                 this.sessions.set(id, chat);
                 this.notify();
                 return chat;

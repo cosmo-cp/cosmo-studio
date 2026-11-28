@@ -1,10 +1,10 @@
-import type { UIMessageChunk } from 'ai';
 import type {
     ChatAbortArgs,
     ChatSendMessageArgs,
-    WorkflowRunStreamAbortArgs,
     WorkflowRunStreamStartArgs,
+    WorkflowRunStreamAbortArgs,
 } from 'core/dto';
+import type { UIMessageChunk } from 'ai';
 
 export interface StreamingApi {
     sendMessage(args: ChatSendMessageArgs): void;

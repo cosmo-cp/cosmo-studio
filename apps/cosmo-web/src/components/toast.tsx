@@ -11,7 +11,9 @@ const iconsByType: Record<'success' | 'error', ReactNode> = {
 };
 
 export function toast(props: Omit<ToastProps, 'id'>) {
-    return sonnerToast.custom((id) => <Toast id={id} type={props.type} description={props.description} />);
+    return sonnerToast.custom((id) => {
+        return <Toast id={id} type={props.type} description={props.description} />;
+    });
 }
 
 function Toast(props: ToastProps) {
@@ -20,6 +22,7 @@ function Toast(props: ToastProps) {
     const descriptionRef = useRef<HTMLDivElement>(null);
     const [multiLine, setMultiLine] = useState(false);
 
+    // biome-ignore lint/correctness/useExhaustiveDependencies: Remeasure when the rendered description changes.
     useEffect(() => {
         const el = descriptionRef.current;
         if (!el) return;
@@ -34,7 +37,9 @@ function Toast(props: ToastProps) {
         const ro = new ResizeObserver(update); // re-check on width changes
         ro.observe(el);
 
-        return () => ro.disconnect();
+        return () => {
+            return ro.disconnect();
+        };
     }, [description]);
 
     return (

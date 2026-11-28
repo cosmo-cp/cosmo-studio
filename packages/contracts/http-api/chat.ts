@@ -1,4 +1,4 @@
-import type { AgentIdentifier, Chat, ChatWithMessages, ModelIdentifier, NewChat, PersonaIdentifier } from 'core/dto';
+import type { NewChat, Chat, ChatWithMessages, ModelIdentifier, AgentIdentifier, PersonaIdentifier } from 'core/dto';
 import type { ChatApi } from '../contracts/chat';
 import { callRpc } from './common';
 

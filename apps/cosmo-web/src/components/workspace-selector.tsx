@@ -61,7 +61,9 @@ export function WorkspaceSelector({
     const [newName, setNewName] = useState('');
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-    const activeWorkspace = workspaces.find((w) => w.id === value);
+    const activeWorkspace = workspaces.find((w) => {
+        return w.id === value;
+    });
 
     const handlePickFolder = async () => {
         setErrorMsg(null);
@@ -178,22 +180,26 @@ export function WorkspaceSelector({
                         </DropdownMenuItem>
                     )}
 
-                    {workspaces.map((ws) => (
-                        <DropdownMenuItem
-                            key={ws.id}
-                            onClick={() => {
-                                onChange?.(ws.id);
-                                setMenuOpen(false);
-                            }}
-                            className="flex items-center justify-between text-xs py-2 cursor-pointer"
-                        >
-                            <div className="flex flex-col min-w-0 pr-2">
-                                <span className="font-medium truncate">{ws.name}</span>
-                                <span className="text-[10px] text-muted-foreground truncate">{ws.canonicalPath}</span>
-                            </div>
-                            {ws.id === value && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
-                        </DropdownMenuItem>
-                    ))}
+                    {workspaces.map((ws) => {
+                        return (
+                            <DropdownMenuItem
+                                key={ws.id}
+                                onClick={() => {
+                                    onChange?.(ws.id);
+                                    setMenuOpen(false);
+                                }}
+                                className="flex items-center justify-between text-xs py-2 cursor-pointer"
+                            >
+                                <div className="flex flex-col min-w-0 pr-2">
+                                    <span className="font-medium truncate">{ws.name}</span>
+                                    <span className="text-[10px] text-muted-foreground truncate">
+                                        {ws.canonicalPath}
+                                    </span>
+                                </div>
+                                {ws.id === value && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
+                            </DropdownMenuItem>
+                        );
+                    })}
 
                     {workspaces.length === 0 && !allowNone && (
                         <div className="p-3 text-center text-xs text-muted-foreground">No workspaces added yet.</div>
@@ -236,7 +242,9 @@ export function WorkspaceSelector({
                                         id="ws-path"
                                         placeholder="/path/to/project or ~/project"
                                         value={newPath}
-                                        onChange={(e) => setNewPath(e.target.value)}
+                                        onChange={(e) => {
+                                            return setNewPath(e.target.value);
+                                        }}
                                         className="text-xs flex-1"
                                         required
                                     />
@@ -261,7 +269,9 @@ export function WorkspaceSelector({
                                     id="ws-name"
                                     placeholder="Leave empty to use folder name"
                                     value={newName}
-                                    onChange={(e) => setNewName(e.target.value)}
+                                    onChange={(e) => {
+                                        return setNewName(e.target.value);
+                                    }}
                                     className="text-xs"
                                 />
                             </div>
@@ -270,7 +280,14 @@ export function WorkspaceSelector({
                         </div>
 
                         <DialogFooter>
-                            <Button type="button" variant="ghost" size="sm" onClick={() => setIsAddDialogOpen(false)}>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                    return setIsAddDialogOpen(false);
+                                }}
+                            >
                                 Cancel
                             </Button>
                             <Button type="submit" size="sm" disabled={isCreating || !newPath.trim()}>

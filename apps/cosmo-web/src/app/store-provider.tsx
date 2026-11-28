@@ -18,13 +18,17 @@ export function StoreProvider({
     appDataSource?: AppDataSource;
 }): JSX.Element {
     const resolvedAppDataSource = appDataSource ?? resolveAppDataSource();
-    const [store] = useState(() => createAppStore(resolvedAppDataSource));
+    const [store] = useState(() => {
+        return createAppStore(resolvedAppDataSource);
+    });
 
     return (
         <StoreContext.Provider value={store}>
             <SWRConfig
                 value={{
-                    provider: () => new Map(),
+                    provider: () => {
+                        return new Map();
+                    },
                     revalidateOnFocus: false,
                 }}
             >

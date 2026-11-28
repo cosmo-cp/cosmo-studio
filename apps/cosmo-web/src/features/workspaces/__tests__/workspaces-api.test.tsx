@@ -38,7 +38,12 @@ describe('workspaces-api hooks', () => {
             workspace: { list: listMock },
         });
 
-        const { result } = renderHook(() => useGetWorkspacesQuery(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useGetWorkspacesQuery();
+            },
+            { wrapper: wrapper },
+        );
 
         await waitFor(() => {
             expect(result.current.data).toEqual([mockWorkspace]);
@@ -52,7 +57,12 @@ describe('workspaces-api hooks', () => {
             workspace: { get: getMock },
         });
 
-        const { result } = renderHook(() => useGetWorkspaceQuery(mockWorkspace.id), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useGetWorkspaceQuery(mockWorkspace.id);
+            },
+            { wrapper: wrapper },
+        );
 
         await waitFor(() => {
             expect(result.current.data).toEqual(mockWorkspace);
@@ -66,7 +76,12 @@ describe('workspaces-api hooks', () => {
             workspace: { create: createMock },
         });
 
-        const { result } = renderHook(() => useCreateWorkspaceMutation(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useCreateWorkspaceMutation();
+            },
+            { wrapper: wrapper },
+        );
 
         let res: { data?: Workspace; error?: string } | undefined;
         await act(async () => {
@@ -83,7 +98,12 @@ describe('workspaces-api hooks', () => {
             workspace: { update: updateMock },
         });
 
-        const { result } = renderHook(() => useUpdateWorkspaceMutation(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useUpdateWorkspaceMutation();
+            },
+            { wrapper: wrapper },
+        );
 
         let res: { data?: Workspace; error?: string } | undefined;
         await act(async () => {
@@ -103,7 +123,12 @@ describe('workspaces-api hooks', () => {
             workspace: { delete: deleteMock },
         });
 
-        const { result } = renderHook(() => useDeleteWorkspaceMutation(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useDeleteWorkspaceMutation();
+            },
+            { wrapper: wrapper },
+        );
 
         let res: { data?: boolean; error?: string } | undefined;
         await act(async () => {
@@ -120,7 +145,12 @@ describe('workspaces-api hooks', () => {
             workspace: { pickFolder: pickFolderMock },
         });
 
-        const { result } = renderHook(() => usePickFolderMutation(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return usePickFolderMutation();
+            },
+            { wrapper: wrapper },
+        );
 
         let res: { data?: string | null; error?: string } | undefined;
         await act(async () => {

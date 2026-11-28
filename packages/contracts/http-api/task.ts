@@ -1,11 +1,11 @@
 import type {
     Task,
+    TaskWithLinks,
+    TaskListFilter,
+    TaskCreateInput,
+    TaskUpdateInput,
     TaskComment,
     TaskCommentInput,
-    TaskCreateInput,
-    TaskListFilter,
-    TaskUpdateInput,
-    TaskWithLinks,
 } from 'core/dto';
 import type { TaskApi } from '../contracts/task';
 import { callRpc } from './common';

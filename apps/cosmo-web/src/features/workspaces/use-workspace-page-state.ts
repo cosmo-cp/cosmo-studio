@@ -98,7 +98,9 @@ export function useWorkspacePageState() {
             await navigator.clipboard.writeText(ws.canonicalPath);
             setCopiedWorkspaceId(ws.id);
             setTimeout(() => {
-                setCopiedWorkspaceId((prev) => (prev === ws.id ? null : prev));
+                setCopiedWorkspaceId((prev) => {
+                    return prev === ws.id ? null : prev;
+                });
             }, 2000);
         } catch {
             // ignore clipboard error
@@ -167,14 +169,20 @@ export function useWorkspacePageState() {
     }, []);
 
     const refreshWorkspaceStatus = useCallback(async (id: string) => {
-        setIsCheckingMap((prev) => ({ ...prev, [id]: true }));
+        setIsCheckingMap((prev) => {
+            return { ...prev, [id]: true };
+        });
         try {
             const res = await checkSingleRef.current(id);
             if ('data' in res && res.data) {
-                setReachabilityMap((prev) => ({ ...prev, [id]: res.data }));
+                setReachabilityMap((prev) => {
+                    return { ...prev, [id]: res.data };
+                });
             }
         } finally {
-            setIsCheckingMap((prev) => ({ ...prev, [id]: false }));
+            setIsCheckingMap((prev) => {
+                return { ...prev, [id]: false };
+            });
         }
     }, []);
 
@@ -182,7 +190,9 @@ export function useWorkspacePageState() {
 
     useEffect(() => {
         const key = workspaces
-            .map((w) => w.id)
+            .map((w) => {
+                return w.id;
+            })
             .sort()
             .join(',');
         if (key && key !== checkedWorkspacesKeyRef.current) {
@@ -196,36 +206,36 @@ export function useWorkspacePageState() {
     }, [workspaces]);
 
     return {
-        workspaces,
-        isLoading,
-        error,
-        isDialogOpen,
-        editingWorkspace,
-        deletingWorkspace,
+        workspaces: workspaces,
+        isLoading: isLoading,
+        error: error,
+        isDialogOpen: isDialogOpen,
+        editingWorkspace: editingWorkspace,
+        deletingWorkspace: deletingWorkspace,
         isDeleteDialogOpen: Boolean(deletingWorkspace),
-        name,
-        setName,
-        path,
-        setPath,
-        errorMessage,
-        isSaving,
-        isDeleting,
-        isPickingFolder,
-        copiedWorkspaceId,
-        canSave,
-        reachabilityMap,
-        isCheckingAll,
-        isCheckingMap,
-        openCreateDialog,
-        openEditDialog,
-        closeDialog,
-        openDeleteDialog,
-        closeDeleteDialog,
-        handlePickFolder,
-        handleCopyPath,
-        saveWorkspace,
-        confirmDelete,
-        refreshAllStatuses,
-        refreshWorkspaceStatus,
+        name: name,
+        setName: setName,
+        path: path,
+        setPath: setPath,
+        errorMessage: errorMessage,
+        isSaving: isSaving,
+        isDeleting: isDeleting,
+        isPickingFolder: isPickingFolder,
+        copiedWorkspaceId: copiedWorkspaceId,
+        canSave: canSave,
+        reachabilityMap: reachabilityMap,
+        isCheckingAll: isCheckingAll,
+        isCheckingMap: isCheckingMap,
+        openCreateDialog: openCreateDialog,
+        openEditDialog: openEditDialog,
+        closeDialog: closeDialog,
+        openDeleteDialog: openDeleteDialog,
+        closeDeleteDialog: closeDeleteDialog,
+        handlePickFolder: handlePickFolder,
+        handleCopyPath: handleCopyPath,
+        saveWorkspace: saveWorkspace,
+        confirmDelete: confirmDelete,
+        refreshAllStatuses: refreshAllStatuses,
+        refreshWorkspaceStatus: refreshWorkspaceStatus,
     };
 }

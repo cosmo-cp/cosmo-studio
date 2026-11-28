@@ -26,7 +26,9 @@ describe('SkillsSettingsPage', () => {
     it('renders discovered skills and distinguishes built-in vs custom skills', async () => {
         const appDataSource = createMockAppDataSource({
             skill: {
-                getAll: async () => [mockSkill1, mockSkill2],
+                getAll: async () => {
+                    return [mockSkill1, mockSkill2];
+                },
             },
         });
 
@@ -49,7 +51,9 @@ describe('SkillsSettingsPage', () => {
     it('opens inspect manifest dialog showing injected instructions', async () => {
         const appDataSource = createMockAppDataSource({
             skill: {
-                getAll: async () => [mockSkill1],
+                getAll: async () => {
+                    return [mockSkill1];
+                },
             },
         });
 
@@ -71,7 +75,9 @@ describe('SkillsSettingsPage', () => {
         let uploadedInput: unknown = null;
         const appDataSource = createMockAppDataSource({
             skill: {
-                getAll: async () => [mockSkill1],
+                getAll: async () => {
+                    return [mockSkill1];
+                },
                 upload: async (input) => {
                     uploadedInput = input;
                     return mockSkill1;
@@ -114,7 +120,9 @@ describe('SkillsSettingsPage', () => {
 
         const appDataSource = createMockAppDataSource({
             skill: {
-                getAll: async () => [mockSkill1],
+                getAll: async () => {
+                    return [mockSkill1];
+                },
                 delete: async (name) => {
                     deletedName = name;
                     return true;

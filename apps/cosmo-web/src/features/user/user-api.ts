@@ -5,7 +5,9 @@ import useSWR, { useSWRConfig } from 'swr';
 
 export const userKeys = {
     all: ['user'] as const,
-    profile: () => ['user', 'profile'] as const,
+    profile: () => {
+        return ['user', 'profile'] as const;
+    },
 };
 
 export const DEFAULT_USER_PROFILE: UserProfile = {
@@ -39,7 +41,7 @@ export function useUserProfileQuery() {
     const user = query.data ?? (store && query.isLoading ? undefined : DEFAULT_USER_PROFILE);
 
     return {
-        user,
+        user: user,
         ...query,
         refetch: query.mutate,
     };
@@ -92,7 +94,7 @@ export function useSaveUserProfileMutation() {
     );
 
     return {
-        saveProfile,
-        isPending,
+        saveProfile: saveProfile,
+        isPending: isPending,
     };
 }

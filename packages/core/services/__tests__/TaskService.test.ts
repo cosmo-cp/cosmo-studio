@@ -12,6 +12,8 @@ describe('TaskService', () => {
     };
 
     const sampleTask: Task = {
+        organizationId: null,
+        userId: null,
         id: '11111111-1111-1111-1111-111111111111',
         title: 'Sample Task',
         description: 'Sample Description',
@@ -101,6 +103,7 @@ describe('TaskService', () => {
             const created = await service.create({
                 title: 'Task With WS',
                 description: 'desc',
+                workspacePath: '',
                 workspaceId: 'ws-123',
             });
 
@@ -120,6 +123,7 @@ describe('TaskService', () => {
                 service.create({
                     title: 'Task With Invalid WS',
                     description: 'desc',
+                    workspacePath: '',
                     workspaceId: 'ws-invalid',
                 }),
             ).rejects.toThrow('Workspace ws-invalid does not exist.');

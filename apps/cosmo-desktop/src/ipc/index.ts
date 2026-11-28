@@ -47,7 +47,7 @@ export class IpcHandlerRegistry {
     ): void {
         const argSchemas = Reflect.getMetadata(IPC_ARGS_SCHEMA_METADATA_KEY, controller.constructor) || {};
         for (const methodName in handlers) {
-            if (Object.prototype.hasOwnProperty.call(handlers, methodName)) {
+            if (Object.hasOwn(handlers, methodName)) {
                 const handlerName = handlers[methodName];
                 const channel = `${prefix}:${handlerName}`;
                 const argSchema = argSchemas[methodName];

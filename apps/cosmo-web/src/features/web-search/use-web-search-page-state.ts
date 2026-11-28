@@ -123,9 +123,15 @@ function getBackendErrorMessage(error: unknown, fallbackMessage: string): string
 }
 
 export function useWebSearchPageState() {
-    const parallelConfig = useAppStore((state) => state.parallelConfig);
-    const saveParallelWebSearchConfig = useAppStore((state) => state.saveParallelWebSearchConfig);
-    const deleteParallelWebSearchConfig = useAppStore((state) => state.deleteParallelWebSearchConfig);
+    const parallelConfig = useAppStore((state) => {
+        return state.parallelConfig;
+    });
+    const saveParallelWebSearchConfig = useAppStore((state) => {
+        return state.saveParallelWebSearchConfig;
+    });
+    const deleteParallelWebSearchConfig = useAppStore((state) => {
+        return state.deleteParallelWebSearchConfig;
+    });
     const { data: exaConfig = null, isLoading, error } = useGetWebSearchConfigQuery();
     const [saveWebSearchConfig] = useSaveWebSearchConfigMutation();
     const [deleteWebSearchConfig] = useDeleteWebSearchConfigMutation();
@@ -136,22 +142,27 @@ export function useWebSearchPageState() {
     const [enabled, setEnabled] = useState(true);
     const [formError, setFormError] = useState<string | null>(null);
 
-    const providerConfigs = useMemo<Record<WebSearchProviderId, FrontendWebSearchProviderConfig | null>>(
-        () => ({
+    const providerConfigs = useMemo<Record<WebSearchProviderId, FrontendWebSearchProviderConfig | null>>(() => {
+        return {
             [WebSearchProviderTypeEnum.EXA]: toFrontendConfig(exaConfig),
             [PARALLEL_WEB_SEARCH_PROVIDER_ID]: parallelConfig,
-        }),
-        [exaConfig, parallelConfig],
-    );
+        };
+    }, [exaConfig, parallelConfig]);
 
-    const activeProvider = useMemo(
-        () => webSearchProviderDefinitions.find((provider) => provider.id === activeDialogProviderId) ?? null,
-        [activeDialogProviderId],
-    );
-    const activeDeleteProvider = useMemo(
-        () => webSearchProviderDefinitions.find((provider) => provider.id === activeDeleteProviderId) ?? null,
-        [activeDeleteProviderId],
-    );
+    const activeProvider = useMemo(() => {
+        return (
+            webSearchProviderDefinitions.find((provider) => {
+                return provider.id === activeDialogProviderId;
+            }) ?? null
+        );
+    }, [activeDialogProviderId]);
+    const activeDeleteProvider = useMemo(() => {
+        return (
+            webSearchProviderDefinitions.find((provider) => {
+                return provider.id === activeDeleteProviderId;
+            }) ?? null
+        );
+    }, [activeDeleteProviderId]);
     const activeProviderConfig = activeProvider ? providerConfigs[activeProvider.id] : null;
 
     const openDialog = (providerId: WebSearchProviderId) => {
@@ -179,8 +190,8 @@ export function useWebSearchPageState() {
         if (activeProvider.id === WebSearchProviderTypeEnum.EXA) {
             const result = await saveWebSearchConfig({
                 type: WebSearchProviderTypeEnum.EXA,
-                enabled,
-                apiKey,
+                enabled: enabled,
+                apiKey: apiKey,
             });
             if ('error' in result) {
                 setFormError(getBackendErrorMessage(result.error, `Failed to save ${activeProvider.name} settings.`));
@@ -188,7 +199,7 @@ export function useWebSearchPageState() {
                 return;
             }
         } else {
-            saveParallelWebSearchConfig({ enabled, apiKey });
+            saveParallelWebSearchConfig({ enabled: enabled, apiKey: apiKey });
         }
 
         closeDialog();
@@ -250,24 +261,24 @@ export function useWebSearchPageState() {
     };
 
     return {
-        providerConfigs,
-        activeProvider,
-        activeDeleteProvider,
-        activeProviderConfig,
-        isLoading,
-        error,
-        isSubmitting,
-        apiKey,
-        enabled,
-        formError,
-        setApiKey,
-        setEnabled,
-        openDialog,
-        closeDialog,
-        saveProviderConfig,
-        toggleEnabled,
-        requestDeleteProvider,
-        clearDeleteProvider,
-        deleteProviderConfig,
+        providerConfigs: providerConfigs,
+        activeProvider: activeProvider,
+        activeDeleteProvider: activeDeleteProvider,
+        activeProviderConfig: activeProviderConfig,
+        isLoading: isLoading,
+        error: error,
+        isSubmitting: isSubmitting,
+        apiKey: apiKey,
+        enabled: enabled,
+        formError: formError,
+        setApiKey: setApiKey,
+        setEnabled: setEnabled,
+        openDialog: openDialog,
+        closeDialog: closeDialog,
+        saveProviderConfig: saveProviderConfig,
+        toggleEnabled: toggleEnabled,
+        requestDeleteProvider: requestDeleteProvider,
+        clearDeleteProvider: clearDeleteProvider,
+        deleteProviderConfig: deleteProviderConfig,
     };
 }

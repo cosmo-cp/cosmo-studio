@@ -122,7 +122,11 @@ export function useProviderPageState() {
         }
 
         setSelectedProviderType(type);
-        setName(ProviderCatalog.find((provider) => provider.type === type)?.name ?? '');
+        setName(
+            ProviderCatalog.find((provider) => {
+                return provider.type === type;
+            })?.name ?? '',
+        );
         stepper.next();
     };
 
@@ -138,9 +142,9 @@ export function useProviderPageState() {
 
         const result = await loadAvailableModelsForProvider({
             type: selectedProviderType,
-            apiKey,
-            apiUrl,
-            name,
+            apiKey: apiKey,
+            apiUrl: apiUrl,
+            name: name,
         });
 
         if (currentType === selectedProviderType) {
@@ -185,11 +189,11 @@ export function useProviderPageState() {
             editingProvider
                 ? {
                       providerId: editingProvider.id,
-                      providerData,
+                      providerData: providerData,
                       models: selectedModels,
                   }
                 : {
-                      providerData,
+                      providerData: providerData,
                       models: selectedModels,
                   },
         );
@@ -217,7 +221,7 @@ export function useProviderPageState() {
     };
 
     const requestDeleteProvider = (providerId: string) => {
-        setDeleteConfirmation({ isOpen: true, providerId });
+        setDeleteConfirmation({ isOpen: true, providerId: providerId });
     };
 
     const clearDeleteConfirmation = () => {
@@ -243,12 +247,20 @@ export function useProviderPageState() {
 
     const toggleModel = (modelId: string) => {
         setSelectedModels((currentModels) => {
-            const selectedModelIds = new Set(currentModels.map((model) => model.modelId));
+            const selectedModelIds = new Set(
+                currentModels.map((model) => {
+                    return model.modelId;
+                }),
+            );
             if (selectedModelIds.has(modelId)) {
-                return currentModels.filter((model) => model.modelId !== modelId);
+                return currentModels.filter((model) => {
+                    return model.modelId !== modelId;
+                });
             }
 
-            const modelToAdd = models.find((model) => model.modelId === modelId);
+            const modelToAdd = models.find((model) => {
+                return model.modelId === modelId;
+            });
             if (!modelToAdd) {
                 return currentModels;
             }
@@ -271,40 +283,40 @@ export function useProviderPageState() {
     });
 
     return {
-        providers,
-        isLoadingProviders,
+        providers: providers,
+        isLoadingProviders: isLoadingProviders,
         providersError: providersError ? getBackendErrorMessage(providersError) : null,
-        models,
-        isOpen,
-        isSubmitting,
-        error,
-        isLoadingModels,
-        isDeleting,
-        deleteConfirmation,
-        selectedProviderType,
-        name,
-        apiKey,
-        apiUrl,
-        editingProvider,
-        selectedModels,
-        providerSearch,
-        filteredProviders,
-        isLocalProvider,
-        stepper,
-        setName,
-        setApiKey,
-        setApiUrl,
-        setProviderSearch,
-        handleDialogOpenChange,
-        openCreateDialog,
-        closeDialog,
-        changeProviderType,
-        loadModels,
-        saveProviderDraft,
-        editProvider,
-        requestDeleteProvider,
-        clearDeleteConfirmation,
-        confirmDeleteProvider,
-        toggleModel,
+        models: models,
+        isOpen: isOpen,
+        isSubmitting: isSubmitting,
+        error: error,
+        isLoadingModels: isLoadingModels,
+        isDeleting: isDeleting,
+        deleteConfirmation: deleteConfirmation,
+        selectedProviderType: selectedProviderType,
+        name: name,
+        apiKey: apiKey,
+        apiUrl: apiUrl,
+        editingProvider: editingProvider,
+        selectedModels: selectedModels,
+        providerSearch: providerSearch,
+        filteredProviders: filteredProviders,
+        isLocalProvider: isLocalProvider,
+        stepper: stepper,
+        setName: setName,
+        setApiKey: setApiKey,
+        setApiUrl: setApiUrl,
+        setProviderSearch: setProviderSearch,
+        handleDialogOpenChange: handleDialogOpenChange,
+        openCreateDialog: openCreateDialog,
+        closeDialog: closeDialog,
+        changeProviderType: changeProviderType,
+        loadModels: loadModels,
+        saveProviderDraft: saveProviderDraft,
+        editProvider: editProvider,
+        requestDeleteProvider: requestDeleteProvider,
+        clearDeleteConfirmation: clearDeleteConfirmation,
+        confirmDeleteProvider: confirmDeleteProvider,
+        toggleModel: toggleModel,
     };
 }

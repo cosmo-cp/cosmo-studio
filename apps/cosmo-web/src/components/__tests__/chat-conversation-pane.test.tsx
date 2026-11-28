@@ -8,32 +8,40 @@ type ChatHeaderProps = Record<string, unknown>;
 type MessagesProps = Record<string, unknown>;
 type MultimodalInputProps = Record<string, unknown>;
 
-const capturedProps = vi.hoisted(() => ({
-    chatHeader: null as ChatHeaderProps | null,
-    messages: null as MessagesProps | null,
-    multimodalInput: null as MultimodalInputProps | null,
-}));
+const capturedProps = vi.hoisted(() => {
+    return {
+        chatHeader: null as ChatHeaderProps | null,
+        messages: null as MessagesProps | null,
+        multimodalInput: null as MultimodalInputProps | null,
+    };
+});
 
-vi.mock('@/components/chat-header', () => ({
-    ChatHeader: (props: ChatHeaderProps) => {
-        capturedProps.chatHeader = props;
-        return <div data-testid="chat-header" />;
-    },
-}));
+vi.mock('@/components/chat-header', () => {
+    return {
+        ChatHeader: (props: ChatHeaderProps) => {
+            capturedProps.chatHeader = props;
+            return <div data-testid="chat-header" />;
+        },
+    };
+});
 
-vi.mock('@/components/messages', () => ({
-    Messages: (props: MessagesProps) => {
-        capturedProps.messages = props;
-        return <div data-testid="messages" />;
-    },
-}));
+vi.mock('@/components/messages', () => {
+    return {
+        Messages: (props: MessagesProps) => {
+            capturedProps.messages = props;
+            return <div data-testid="messages" />;
+        },
+    };
+});
 
-vi.mock('@/components/multimodal-input', () => ({
-    MultimodalInput: (props: MultimodalInputProps) => {
-        capturedProps.multimodalInput = props;
-        return <div data-testid="multimodal-input" />;
-    },
-}));
+vi.mock('@/components/multimodal-input', () => {
+    return {
+        MultimodalInput: (props: MultimodalInputProps) => {
+            capturedProps.multimodalInput = props;
+            return <div data-testid="multimodal-input" />;
+        },
+    };
+});
 
 function buildChat(overrides: Partial<Chat> = {}): Chat {
     return {
@@ -118,38 +126,38 @@ describe('ChatConversationPane', () => {
         expect(screen.getByTestId('multimodal-input')).toBeInTheDocument();
 
         expect(capturedProps.chatHeader).toMatchObject({
-            chat,
+            chat: chat,
             currentMatch: 2,
             totalMatches: 4,
-            onDeleteChat,
-            onPinChat,
-            onSearch,
-            onNextMatch,
-            onPrevMatch,
-            onClearSearch,
+            onDeleteChat: onDeleteChat,
+            onPinChat: onPinChat,
+            onSearch: onSearch,
+            onNextMatch: onNextMatch,
+            onPrevMatch: onPrevMatch,
+            onClearSearch: onClearSearch,
         });
         expect(capturedProps.messages).toMatchObject({
             chatId: 'chat-1',
             status: 'ready',
-            messages,
+            messages: messages,
             searchQuery: 'agent',
             currentMatchIndex: 2,
-            onMatchesFound,
-            addToolApprovalResponse,
+            onMatchesFound: onMatchesFound,
+            addToolApprovalResponse: addToolApprovalResponse,
         });
         expect(capturedProps.multimodalInput).toMatchObject({
-            chat,
+            chat: chat,
             status: 'ready',
-            messages,
-            sendMessage,
-            onModelChange,
-            onAgentChange,
-            onPersonaChange,
-            onWebSearchChange,
-            hideAgentControls,
-            hideWebSearchControls,
+            messages: messages,
+            sendMessage: sendMessage,
+            onModelChange: onModelChange,
+            onAgentChange: onAgentChange,
+            onPersonaChange: onPersonaChange,
+            onWebSearchChange: onWebSearchChange,
+            hideAgentControls: hideAgentControls,
+            hideWebSearchControls: hideWebSearchControls,
             selectedWebSearchOptionId: 'search-option-1',
-            stop,
+            stop: stop,
         });
     });
 });

@@ -67,7 +67,9 @@ export function TaskList({
                         type="text"
                         placeholder="Search tasks or workspace..."
                         value={searchQuery}
-                        onChange={(e) => onSearchChange(e.target.value)}
+                        onChange={(e) => {
+                            return onSearchChange(e.target.value);
+                        }}
                         className="pl-8 text-xs h-9 bg-background"
                         data-testid="task-search-input"
                     />
@@ -81,7 +83,9 @@ export function TaskList({
                             <button
                                 key={opt.value}
                                 type="button"
-                                onClick={() => onStatusFilterChange(opt.value)}
+                                onClick={() => {
+                                    return onStatusFilterChange(opt.value);
+                                }}
                                 className={`text-xs px-2.5 py-1 rounded-full border transition-colors whitespace-nowrap cursor-pointer ${
                                     isActive
                                         ? 'bg-primary text-primary-foreground border-primary font-medium'
@@ -109,7 +113,9 @@ export function TaskList({
                             return (
                                 <Card
                                     key={task.id}
-                                    onClick={() => onSelectTask(task.id)}
+                                    onClick={() => {
+                                        return onSelectTask(task.id);
+                                    }}
                                     data-testid={`task-item-${task.id}`}
                                     className={`p-3.5 cursor-pointer transition-all border text-left rounded-lg ${
                                         isSelected

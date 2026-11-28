@@ -64,7 +64,12 @@ describe('tasks-api hooks', () => {
             task: { list: listMock },
         });
 
-        const { result } = renderHook(() => useGetTasksQuery(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useGetTasksQuery();
+            },
+            { wrapper: wrapper },
+        );
 
         await waitFor(() => {
             expect(result.current.data).toEqual([mockTask]);
@@ -83,7 +88,12 @@ describe('tasks-api hooks', () => {
             task: { get: getMock },
         });
 
-        const { result } = renderHook(() => useGetTaskQuery(mockTask.id), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useGetTaskQuery(mockTask.id);
+            },
+            { wrapper: wrapper },
+        );
 
         await waitFor(() => {
             expect(result.current.data).toEqual(taskWithLinks);
@@ -97,7 +107,12 @@ describe('tasks-api hooks', () => {
             task: { listComments: listCommentsMock },
         });
 
-        const { result } = renderHook(() => useGetTaskCommentsQuery(mockTask.id), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useGetTaskCommentsQuery(mockTask.id);
+            },
+            { wrapper: wrapper },
+        );
 
         await waitFor(() => {
             expect(result.current.data).toEqual([mockComment]);
@@ -111,7 +126,12 @@ describe('tasks-api hooks', () => {
             task: { create: createMock },
         });
 
-        const { result } = renderHook(() => useCreateTaskMutation(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useCreateTaskMutation();
+            },
+            { wrapper: wrapper },
+        );
         const [create] = result.current;
 
         let res: unknown;
@@ -133,7 +153,12 @@ describe('tasks-api hooks', () => {
             task: { update: updateMock },
         });
 
-        const { result } = renderHook(() => useUpdateTaskMutation(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useUpdateTaskMutation();
+            },
+            { wrapper: wrapper },
+        );
         const [update] = result.current;
 
         let res: unknown;
@@ -154,7 +179,12 @@ describe('tasks-api hooks', () => {
             task: { close: closeMock },
         });
 
-        const { result } = renderHook(() => useCloseTaskMutation(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useCloseTaskMutation();
+            },
+            { wrapper: wrapper },
+        );
         const [close] = result.current;
 
         let res: unknown;
@@ -171,7 +201,12 @@ describe('tasks-api hooks', () => {
             task: { overrideStatus: overrideMock },
         });
 
-        const { result } = renderHook(() => useOverrideTaskStatusMutation(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useOverrideTaskStatusMutation();
+            },
+            { wrapper: wrapper },
+        );
         const [override] = result.current;
 
         let res: unknown;
@@ -189,14 +224,24 @@ describe('tasks-api hooks', () => {
             task: { link: linkMock, unlink: unlinkMock },
         });
 
-        const { result: linkResult } = renderHook(() => useLinkTasksMutation(), { wrapper });
+        const { result: linkResult } = renderHook(
+            () => {
+                return useLinkTasksMutation();
+            },
+            { wrapper: wrapper },
+        );
         const [link] = linkResult.current;
         await act(async () => {
             await link({ sourceTaskId: mockTask.id, targetTaskId: 'target-id' });
         });
         expect(linkMock).toHaveBeenCalledWith(mockTask.id, 'target-id');
 
-        const { result: unlinkResult } = renderHook(() => useUnlinkTaskMutation(), { wrapper });
+        const { result: unlinkResult } = renderHook(
+            () => {
+                return useUnlinkTaskMutation();
+            },
+            { wrapper: wrapper },
+        );
         const [unlink] = unlinkResult.current;
         await act(async () => {
             await unlink(mockTask.id);
@@ -211,7 +256,12 @@ describe('tasks-api hooks', () => {
             task: { execute: executeMock, cancel: cancelMock },
         });
 
-        const { result: execResult } = renderHook(() => useExecuteTaskMutation(), { wrapper });
+        const { result: execResult } = renderHook(
+            () => {
+                return useExecuteTaskMutation();
+            },
+            { wrapper: wrapper },
+        );
         const [execute] = execResult.current;
         let res: unknown;
         await act(async () => {
@@ -220,7 +270,12 @@ describe('tasks-api hooks', () => {
         expect(res).toEqual({ data: { ...mockTask, status: 'in_progress' } });
         expect(executeMock).toHaveBeenCalledWith(mockTask.id);
 
-        const { result: cancelResult } = renderHook(() => useCancelTaskMutation(), { wrapper });
+        const { result: cancelResult } = renderHook(
+            () => {
+                return useCancelTaskMutation();
+            },
+            { wrapper: wrapper },
+        );
         const [cancel] = cancelResult.current;
         await act(async () => {
             await cancel(mockTask.id);
@@ -234,7 +289,12 @@ describe('tasks-api hooks', () => {
             task: { createComment: createCommentMock },
         });
 
-        const { result } = renderHook(() => useCreateTaskCommentMutation(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useCreateTaskCommentMutation();
+            },
+            { wrapper: wrapper },
+        );
         const [createComment] = result.current;
         let res: unknown;
         await act(async () => {

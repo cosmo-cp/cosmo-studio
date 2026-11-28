@@ -2,6 +2,7 @@ import path from 'path';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle, type PgliteDatabase } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
+import { CORE_MIGRATIONS_TABLE } from '../database/migrator';
 import * as schema from '../database/schema/schema';
 
 export type TestDb = {
@@ -17,8 +18,8 @@ export async function createTestDb(): Promise<TestDb> {
     const db = drizzle(connection, { schema: schema });
 
     await migrate(db, {
-        migrationsFolder: path.resolve(__dirname, '../../../migrations/core'),
-        migrationsTable: '__drizzle_migrations_core',
+        migrationsFolder: path.resolve(__dirname, '../migrations'),
+        migrationsTable: CORE_MIGRATIONS_TABLE,
     });
 
     return {

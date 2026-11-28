@@ -4,9 +4,15 @@ import type { Task, TaskCommentInput, TaskCreateInput, TaskListFilter, TaskUpdat
 
 export const taskKeys = {
     all: ['tasks'] as const,
-    list: (filter?: TaskListFilter) => ['tasks', 'list', filter ?? null] as const,
-    detail: (id: string | null) => ['tasks', 'detail', id] as const,
-    comments: (taskId: string | null) => ['tasks', 'comments', taskId] as const,
+    list: (filter?: TaskListFilter) => {
+        return ['tasks', 'list', filter ?? null] as const;
+    },
+    detail: (id: string | null) => {
+        return ['tasks', 'detail', id] as const;
+    },
+    comments: (taskId: string | null) => {
+        return ['tasks', 'comments', taskId] as const;
+    },
 };
 
 async function revalidateTaskData(revalidateMatching: BackendCacheHelpers['revalidateMatching']) {

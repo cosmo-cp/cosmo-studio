@@ -9,7 +9,9 @@ afterEach(() => {
 it('tracks viewport breakpoint changes and unsubscribes on unmount', () => {
     const removeEventListener = vi.spyOn(window, 'removeEventListener');
     vi.stubGlobal('innerWidth', 1024);
-    const { result, unmount } = renderHook(() => useIsMobile());
+    const { result, unmount } = renderHook(() => {
+        return useIsMobile();
+    });
     expect(result.current).toBe(false);
     act(() => {
         vi.stubGlobal('innerWidth', 767);

@@ -84,7 +84,7 @@ describe('task preload and http api', () => {
         const { stringify } = await import('superjson');
         const { taskHttpApi } = await import('contracts/http-api/task');
 
-        const envelope = { ok: true, result: [] };
+        const envelope = { ok: true, result: [] as unknown[] };
         const fetchMock = vi.fn().mockResolvedValue({
             ok: true,
             status: 200,

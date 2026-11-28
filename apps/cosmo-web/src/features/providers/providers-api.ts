@@ -6,14 +6,17 @@ const providerKeys = {
 };
 
 export function useGetProvidersQuery() {
-    return useBackendQuery(providerKeys.list, (appDataSource) => appDataSource.modelProvider.getProvidersWithModels());
+    return useBackendQuery(providerKeys.list, (appDataSource) => {
+        return appDataSource.modelProvider.getProvidersWithModels();
+    });
 }
 
 export function useGetAvailableModelsForProviderMutation() {
     return useBackendMutation({
         errorMessage: 'Failed to load models for this provider',
-        run: (appDataSource, provider: ModelProviderCreateInput) =>
-            appDataSource.modelProvider.getAvailableModelsFromProviders(provider),
+        run: (appDataSource, provider: ModelProviderCreateInput) => {
+            return appDataSource.modelProvider.getAvailableModelsFromProviders(provider);
+        },
     });
 }
 
@@ -23,10 +26,11 @@ export function useSaveProviderMutation() {
         run: (
             appDataSource,
             payload: { providerId?: string; providerData: ModelProviderCreateInput; models: NewModel[] },
-        ) =>
-            payload.providerId
+        ) => {
+            return payload.providerId
                 ? appDataSource.modelProvider.updateProvider(payload.providerId, payload.providerData, payload.models)
-                : appDataSource.modelProvider.addProvider(payload.providerData, payload.models),
+                : appDataSource.modelProvider.addProvider(payload.providerData, payload.models);
+        },
         revalidate: async (_arg, _result, { revalidateKeys }) => {
             await revalidateKeys([providerKeys.list]);
         },
@@ -36,7 +40,9 @@ export function useSaveProviderMutation() {
 export function useDeleteProviderMutation() {
     return useBackendMutation({
         errorMessage: 'Failed to delete provider',
-        run: (appDataSource, providerId: string) => appDataSource.modelProvider.deleteProvider(providerId),
+        run: (appDataSource, providerId: string) => {
+            return appDataSource.modelProvider.deleteProvider(providerId);
+        },
         revalidate: async (_arg, _result, { revalidateKeys }) => {
             await revalidateKeys([providerKeys.list]);
         },

@@ -52,11 +52,17 @@ export function useBackendQuery<Result>(
 ) {
     const appDataSource = useAppDataSource();
     const { skip = false, ...swrOptions } = options;
-    const query = useSWR<Result, string>(skip ? null : key, () => run(appDataSource), {
-        revalidateOnFocus: false,
-        shouldRetryOnError: false,
-        ...swrOptions,
-    });
+    const query = useSWR<Result, string>(
+        skip ? null : key,
+        () => {
+            return run(appDataSource);
+        },
+        {
+            revalidateOnFocus: false,
+            shouldRetryOnError: false,
+            ...swrOptions,
+        },
+    );
 
     const refetch = useCallback(async () => {
         const result = await query.mutate();
@@ -66,7 +72,7 @@ export function useBackendQuery<Result>(
     return {
         ...query,
         isFetching: query.isValidating,
-        refetch,
+        refetch: refetch,
     };
 }
 
@@ -78,14 +84,20 @@ export function useBackendMutation<Arg, Result>({
     revalidate,
 }: BackendMutationOptions<Arg, Result>) {
     const appDataSource = useAppDataSource();
-    const enqueueToast = useAppStore((state) => state.enqueueToast);
+    const enqueueToast = useAppStore((state) => {
+        return state.enqueueToast;
+    });
     const { mutate } = useSWRConfig();
     const [isLoading, setIsLoading] = useState(false);
 
-    const cacheHelpers = useMemo<BackendCacheHelpers>(
-        () => ({
+    const cacheHelpers = useMemo<BackendCacheHelpers>(() => {
+        return {
             revalidateKeys: async (keys) => {
-                await Promise.all(keys.map((key) => mutate(key)));
+                await Promise.all(
+                    keys.map((key) => {
+                        return mutate(key);
+                    }),
+                );
             },
             revalidateMatching: async (predicate) => {
                 await mutate(predicate);
@@ -95,9 +107,8 @@ export function useBackendMutation<Arg, Result>({
                     revalidate: false,
                 });
             },
-        }),
-        [mutate],
-    );
+        };
+    }, [mutate]);
 
     const trigger = useCallback(
         async (arg?: Arg): Promise<MutationResult<Result>> => {
@@ -114,7 +125,7 @@ export function useBackendMutation<Arg, Result>({
                     if (description) {
                         enqueueToast({
                             type: 'success',
-                            description,
+                            description: description,
                         });
                     }
                 }
@@ -127,7 +138,7 @@ export function useBackendMutation<Arg, Result>({
                 logBackendError(errorMessage, error);
                 enqueueToast({
                     type: 'error',
-                    description,
+                    description: description,
                 });
                 return {
                     error: description,
@@ -139,5 +150,7 @@ export function useBackendMutation<Arg, Result>({
         [appDataSource, cacheHelpers, enqueueToast, errorMessage, revalidate, run, successMessage],
     );
 
-    return useMemo(() => [trigger as MutationTrigger<Arg, Result>, { isLoading }] as const, [isLoading, trigger]);
+    return useMemo(() => {
+        return [trigger as MutationTrigger<Arg, Result>, { isLoading: isLoading }] as const;
+    }, [isLoading, trigger]);
 }

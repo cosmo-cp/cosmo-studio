@@ -10,11 +10,14 @@ describe('TaskCommentService', () => {
     let mockTaskRepo: Record<keyof TaskRepository, ReturnType<typeof vi.fn>>;
 
     const sampleTask: Task = {
+        organizationId: null,
+        userId: null,
         id: '22222222-2222-2222-2222-222222222222',
         title: 'Sample Task',
         description: 'Sample Description',
         status: 'not_started',
         workspacePath: '/path/to/workspace',
+        workspaceId: null,
         runtime: 'model',
         provider: 'anthropic',
         modelId: 'claude-3-7-sonnet',
@@ -26,6 +29,8 @@ describe('TaskCommentService', () => {
     };
 
     const sampleComment: TaskComment = {
+        organizationId: null,
+        userId: null,
         id: '33333333-3333-3333-3333-333333333333',
         taskId: sampleTask.id,
         authorType: 'agent',
@@ -45,6 +50,7 @@ describe('TaskCommentService', () => {
             list: vi.fn(),
             getById: vi.fn(),
             getWithLinks: vi.fn(),
+            getPredecessor: vi.fn(),
             create: vi.fn(),
             update: vi.fn(),
             close: vi.fn(),

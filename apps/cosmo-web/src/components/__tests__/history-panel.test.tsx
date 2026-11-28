@@ -18,22 +18,28 @@ function buildHistoryPanel() {
                 label: 'Create item',
                 onClick: onCreate,
             }}
-            getItemKey={(item) => item.id}
+            getItemKey={(item) => {
+                return item.id;
+            }}
             items={[{ id: 'item-1', label: 'First item' }]}
             onSearch={onSearch}
-            renderPreview={(item) => ({
-                onSelect: () => onSelect(item.id),
-                selected: false,
-                summary: <p>Summary</p>,
-                title: <span>{item.label}</span>,
-            })}
+            renderPreview={(item) => {
+                return {
+                    onSelect: () => {
+                        return onSelect(item.id);
+                    },
+                    selected: false,
+                    summary: <p>Summary</p>,
+                    title: <span>{item.label}</span>,
+                };
+            }}
             searchAriaLabel="Search items"
             searchPlaceholder="Search items..."
             title="Items"
         />,
     );
 
-    return { onCreate, onSearch, onSelect };
+    return { onCreate: onCreate, onSearch: onSearch, onSelect: onSelect };
 }
 
 describe('HistoryPanel', () => {
@@ -96,19 +102,25 @@ describe('HistoryPanel', () => {
                     label: 'Create item',
                     onClick: vi.fn(),
                 }}
-                getItemGroup={() => 'Today'}
-                getItemKey={(item) => item.id}
+                getItemGroup={() => {
+                    return 'Today';
+                }}
+                getItemKey={(item) => {
+                    return item.id;
+                }}
                 items={[
                     { id: 'dup-1', label: 'Item A' },
                     { id: 'dup-1', label: 'Item A duplicate' },
                 ]}
                 onSearch={vi.fn()}
-                renderPreview={(item) => ({
-                    onSelect: vi.fn(),
-                    selected: false,
-                    summary: <p>Summary</p>,
-                    title: <span>{item.label}</span>,
-                })}
+                renderPreview={(item) => {
+                    return {
+                        onSelect: vi.fn(),
+                        selected: false,
+                        summary: <p>Summary</p>,
+                        title: <span>{item.label}</span>,
+                    };
+                }}
                 searchAriaLabel="Search items"
                 searchPlaceholder="Search items..."
                 title="Items"

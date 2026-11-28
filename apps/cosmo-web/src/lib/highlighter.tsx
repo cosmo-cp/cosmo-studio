@@ -4,19 +4,45 @@ import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
 
 // Add the languages you need. Each one loads the first time it is used.
 const languages = {
-    bash: () => import('shiki/langs/shellscript.mjs'),
-    css: () => import('shiki/langs/css.mjs'),
-    diff: () => import('shiki/langs/diff.mjs'),
-    html: () => import('shiki/langs/html.mjs'),
-    javascript: () => import('shiki/langs/javascript.mjs'),
-    json: () => import('shiki/langs/json.mjs'),
-    jsx: () => import('shiki/langs/jsx.mjs'),
-    markdown: () => import('shiki/langs/markdown.mjs'),
-    python: () => import('shiki/langs/python.mjs'),
-    sql: () => import('shiki/langs/sql.mjs'),
-    tsx: () => import('shiki/langs/tsx.mjs'),
-    typescript: () => import('shiki/langs/typescript.mjs'),
-    yaml: () => import('shiki/langs/yaml.mjs'),
+    bash: () => {
+        return import('shiki/langs/shellscript.mjs');
+    },
+    css: () => {
+        return import('shiki/langs/css.mjs');
+    },
+    diff: () => {
+        return import('shiki/langs/diff.mjs');
+    },
+    html: () => {
+        return import('shiki/langs/html.mjs');
+    },
+    javascript: () => {
+        return import('shiki/langs/javascript.mjs');
+    },
+    json: () => {
+        return import('shiki/langs/json.mjs');
+    },
+    jsx: () => {
+        return import('shiki/langs/jsx.mjs');
+    },
+    markdown: () => {
+        return import('shiki/langs/markdown.mjs');
+    },
+    python: () => {
+        return import('shiki/langs/python.mjs');
+    },
+    sql: () => {
+        return import('shiki/langs/sql.mjs');
+    },
+    tsx: () => {
+        return import('shiki/langs/tsx.mjs');
+    },
+    typescript: () => {
+        return import('shiki/langs/typescript.mjs');
+    },
+    yaml: () => {
+        return import('shiki/langs/yaml.mjs');
+    },
 };
 
 const aliases: Record<string, keyof typeof languages> = {
@@ -75,31 +101,39 @@ export async function loadHighlighter(language: string) {
     return {
         // Returns one React node per line, and the grammar state after the last
         // line. Pass that state back to continue where the code left off.
-        highlight(code: string, state?: GrammarState) {
-            const tokenize = (text: string) =>
-                shiki.codeToTokens(text, {
-                    lang,
+        highlight: function (code: string, state?: GrammarState) {
+            const tokenize = (text: string) => {
+                return shiki.codeToTokens(text, {
+                    lang: lang,
                     themes: { light: 'github-light', dark: 'github-dark' },
                     defaultColor: false,
                     grammarState: state,
                 }).tokens;
+            };
 
             // ANSI has no grammar state, so each line is tokenized on its own and
             // gets the same colors whether it arrives in one piece or streams.
-            const tokens = lang === 'ansi' ? code.split('\n').flatMap((line) => tokenize(line)) : tokenize(code);
+            const tokens =
+                lang === 'ansi'
+                    ? code.split('\n').flatMap((line) => {
+                          return tokenize(line);
+                      })
+                    : tokenize(code);
 
             return {
-                lines: tokens.map((line) =>
-                    line.map((token, index) => (
-                        <span
-                            key={index}
-                            style={token.htmlStyle as React.CSSProperties}
-                            className="text-(--shiki-light) dark:text-(--shiki-dark)"
-                        >
-                            {token.content}
-                        </span>
-                    )),
-                ),
+                lines: tokens.map((line) => {
+                    return line.map((token, index) => {
+                        return (
+                            <span
+                                key={index}
+                                style={token.htmlStyle as React.CSSProperties}
+                                className="text-(--shiki-light) dark:text-(--shiki-dark)"
+                            >
+                                {token.content}
+                            </span>
+                        );
+                    });
+                }),
                 state: shiki.getLastGrammarState(tokens),
             };
         },

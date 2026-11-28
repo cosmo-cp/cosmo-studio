@@ -11,8 +11,7 @@ const copyMigrationsPlugin = () => {
         name: 'copy-migrations',
         // Hook into the build process after all modules are bundled but before the final output
         closeBundle: function () {
-            // Define source and destination paths relative to the desktop workspace and repo root
-            const sourceDir = path.resolve(dirname, '../../migrations/core');
+            const sourceDir = path.resolve(dirname, '../../packages/core/migrations');
             const targetDir = path.resolve(dirname, '.vite/build', 'migrations/core');
 
             console.log(`[Vite Plugin] Copying migrations from ${sourceDir} to ${targetDir}`);

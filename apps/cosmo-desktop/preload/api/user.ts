@@ -1,6 +1,6 @@
-import type { UserApi } from 'contracts/contracts/user';
-import type { UserProfileSaveInput } from 'core/dto';
 import { ipcRenderer } from 'electron';
+import type { UserProfileSaveInput } from 'core/dto';
+import type { UserApi } from 'contracts/contracts/user';
 
 export const userApi: UserApi = {
     getProfile: () => {

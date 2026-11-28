@@ -71,11 +71,13 @@ export function HistoryPanel<TItem>({
         const groups: { group: string; items: TItem[] }[] = [];
         for (const item of uniqueItems) {
             const group = getItemGroup(item);
-            const existing = groups.find((g) => g.group === group);
+            const existing = groups.find((g) => {
+                return g.group === group;
+            });
             if (existing) {
                 existing.items.push(item);
             } else {
-                groups.push({ group, items: [item] });
+                groups.push({ group: group, items: [item] });
             }
         }
         return groups;
@@ -108,7 +110,9 @@ export function HistoryPanel<TItem>({
                         <Input
                             aria-label={searchAriaLabel}
                             className="cursor-text pl-9"
-                            onChange={(event) => onSearch(event.target.value)}
+                            onChange={(event) => {
+                                return onSearch(event.target.value);
+                            }}
                             placeholder={searchPlaceholder}
                             type="text"
                         />
@@ -119,31 +123,33 @@ export function HistoryPanel<TItem>({
                         {uniqueItems.length === 0
                             ? emptyState
                             : groupedItems
-                              ? groupedItems.map(({ group, items: groupItems }) => (
-                                    <div key={group} className="mb-3 last:mb-0">
-                                        <div className="px-2 py-1 text-xs font-semibold text-muted-foreground">
-                                            {group}
+                              ? groupedItems.map(({ group, items: groupItems }) => {
+                                    return (
+                                        <div key={group} className="mb-3 last:mb-0">
+                                            <div className="px-2 py-1 text-xs font-semibold text-muted-foreground">
+                                                {group}
+                                            </div>
+                                            <div className="space-y-1">
+                                                {groupItems.map((item) => {
+                                                    const preview = renderPreview(item);
+                                                    return (
+                                                        <div key={getItemKey(item)}>
+                                                            <HistoryPreviewItem
+                                                                className={preview.className}
+                                                                footerTrailing={preview.footerTrailing}
+                                                                headerTrailing={preview.headerTrailing}
+                                                                onSelect={preview.onSelect}
+                                                                selected={preview.selected}
+                                                                summary={preview.summary}
+                                                                title={preview.title}
+                                                            />
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
                                         </div>
-                                        <div className="space-y-1">
-                                            {groupItems.map((item) => {
-                                                const preview = renderPreview(item);
-                                                return (
-                                                    <div key={getItemKey(item)}>
-                                                        <HistoryPreviewItem
-                                                            className={preview.className}
-                                                            footerTrailing={preview.footerTrailing}
-                                                            headerTrailing={preview.headerTrailing}
-                                                            onSelect={preview.onSelect}
-                                                            selected={preview.selected}
-                                                            summary={preview.summary}
-                                                            title={preview.title}
-                                                        />
-                                                    </div>
-                                                );
-                                            })}
-                                        </div>
-                                    </div>
-                                ))
+                                    );
+                                })
                               : uniqueItems.map((item) => {
                                     const preview = renderPreview(item);
 

@@ -10,7 +10,7 @@ const copyRuntimeAssetsPlugin = () => {
         name: 'copy-http-runtime-assets',
         closeBundle: function () {
             const outDir = path.resolve(dirname, '.vite/http');
-            const migrationsSource = path.resolve(dirname, '../../migrations/core');
+            const migrationsSource = path.resolve(dirname, '../../packages/core/migrations');
             const migrationsTarget = path.resolve(outDir, 'migrations/core');
             const rendererSource = path.resolve(dirname, '../cosmo-web/out');
             const rendererTarget = path.resolve(outDir, 'public');

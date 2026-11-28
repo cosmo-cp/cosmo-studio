@@ -1,6 +1,6 @@
-import type { GuardrailsApi } from 'contracts/contracts/guardrails';
-import type { GuardrailsConfigSaveInput } from 'core/dto';
 import { ipcRenderer } from 'electron';
+import type { GuardrailsConfigSaveInput } from 'core/dto';
+import type { GuardrailsApi } from 'contracts/contracts/guardrails';
 
 export const guardrailsApi: GuardrailsApi = {
     getConfig: () => {

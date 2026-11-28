@@ -78,20 +78,20 @@ export class StreamingChatController implements Controller {
     }
 
     @IpcRendererOn('data')
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     public onData(channel: string, listener: (data: unknown) => void): () => void {
+        // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
         return () => {};
     }
 
     @IpcRendererOn('end')
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     public onEnd(channel: string, listener: () => void): () => void {
+        // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
         return () => {};
     }
 
     @IpcRendererOn('error')
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     public onError(channel: string, listener: (error: unknown) => void): () => void {
+        // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
         return () => {};
     }
 }

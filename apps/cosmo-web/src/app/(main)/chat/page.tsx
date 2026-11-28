@@ -69,28 +69,34 @@ function MainChatPage(): JSX.Element {
                     onClick: createNewChat,
                 }}
                 getItemGroup={getItemGroup}
-                getItemKey={(chat) => chat.id}
+                getItemKey={(chat) => {
+                    return chat.id;
+                }}
                 items={chatHistory}
                 onSearch={searchChatHistory}
-                renderPreview={(chat) => ({
-                    className: 'items-center',
-                    footerTrailing: isChatRunning(chat.id) ? (
-                        <span className="text-xs text-muted-foreground" role="status">
-                            Running
-                        </span>
-                    ) : chat.pinned ? (
-                        <Pin className="h-3 w-3 shrink-0 text-muted-foreground" fill="black" />
-                    ) : null,
-                    headerTrailing: formatHistoryTimestamp(chat.lastMessageAt),
-                    onSelect: () => selectChatById(chat),
-                    selected: selectedChat?.id === chat.id,
-                    summary: (
-                        <p className="max-w-[140px] truncate pr-2 text-sm text-muted-foreground lg:max-w-[170px]">
-                            {chat.lastMessage}
-                        </p>
-                    ),
-                    title: <h3 className="max-w-[160px] truncate font-medium lg:max-w-[180px]">{chat.title}</h3>,
-                })}
+                renderPreview={(chat) => {
+                    return {
+                        className: 'items-center',
+                        footerTrailing: isChatRunning(chat.id) ? (
+                            <span className="text-xs text-muted-foreground" role="status">
+                                Running
+                            </span>
+                        ) : chat.pinned ? (
+                            <Pin className="h-3 w-3 shrink-0 text-muted-foreground" fill="black" />
+                        ) : null,
+                        headerTrailing: formatHistoryTimestamp(chat.lastMessageAt),
+                        onSelect: () => {
+                            return selectChatById(chat);
+                        },
+                        selected: selectedChat?.id === chat.id,
+                        summary: (
+                            <p className="max-w-[140px] truncate pr-2 text-sm text-muted-foreground lg:max-w-[170px]">
+                                {chat.lastMessage}
+                            </p>
+                        ),
+                        title: <h3 className="max-w-[160px] truncate font-medium lg:max-w-[180px]">{chat.title}</h3>,
+                    };
+                }}
                 searchAriaLabel="Search chats"
                 searchPlaceholder="Search conversations..."
                 title="Chat"
@@ -115,9 +121,15 @@ function MainChatPage(): JSX.Element {
                         onPrevMatch={goToPreviousMatch}
                         onClearSearch={clearConversationQuery}
                         onMatchesFound={updateMatchCount}
-                        onModelChange={(providerName, modelId) => changeSelectedModel({ providerName, modelId })}
-                        onAgentChange={(agentId, runtime) => changeSelectedAgent({ agentId, runtime })}
-                        onPersonaChange={(personaId) => changeSelectedPersona({ personaId })}
+                        onModelChange={(providerName, modelId) => {
+                            return changeSelectedModel({ providerName: providerName, modelId: modelId });
+                        }}
+                        onAgentChange={(agentId, runtime) => {
+                            return changeSelectedAgent({ agentId: agentId, runtime: runtime });
+                        }}
+                        onPersonaChange={(personaId) => {
+                            return changeSelectedPersona({ personaId: personaId });
+                        }}
                         onWebSearchChange={changeWebSearchOption}
                         selectedWorkspaceId={selectedWorkspaceId}
                         isWorkspaceLocked={isWorkspaceLocked}

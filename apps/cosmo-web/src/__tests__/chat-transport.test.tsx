@@ -15,22 +15,26 @@ type ChatApiMock = {
     getChatById: ReturnType<typeof vi.fn>;
 };
 
-const createStreamingApiMock = (): StreamingApiMock => ({
-    onData: vi.fn(),
-    onEnd: vi.fn(),
-    onError: vi.fn(),
-    removeListeners: vi.fn(),
-    sendMessage: vi.fn(),
-    abortMessage: vi.fn(),
-});
+const createStreamingApiMock = (): StreamingApiMock => {
+    return {
+        onData: vi.fn(),
+        onEnd: vi.fn(),
+        onError: vi.fn(),
+        removeListeners: vi.fn(),
+        sendMessage: vi.fn(),
+        abortMessage: vi.fn(),
+    };
+};
 
-const createChatApiMock = (): ChatApiMock => ({
-    getChatById: vi.fn().mockResolvedValue(undefined),
-});
+const createChatApiMock = (): ChatApiMock => {
+    return {
+        getChatById: vi.fn().mockResolvedValue(undefined),
+    };
+};
 
 const setWindowApi = (streaming: StreamingApiMock, chat: ChatApiMock = createChatApiMock()) => {
     Object.defineProperty(window, 'api', {
-        value: { streaming, chat },
+        value: { streaming: streaming, chat: chat },
         writable: true,
         configurable: true,
     });

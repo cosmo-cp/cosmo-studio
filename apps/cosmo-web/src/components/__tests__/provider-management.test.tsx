@@ -6,28 +6,43 @@ vi.mock('core/providerCatalog', async (importOriginal) => {
     const catalog = await importOriginal<typeof import('core/providerCatalog')>();
     return {
         ...catalog,
-        ProviderCatalog: catalog.ProviderCatalog.map((provider) =>
-            provider.name === 'OpenAI' ? { ...provider, hidden: true } : provider,
-        ),
+        ProviderCatalog: catalog.ProviderCatalog.map((provider) => {
+            return provider.name === 'OpenAI' ? { ...provider, hidden: true } : provider;
+        }),
     };
 });
 
-vi.mock('@/features/providers/providers-api', () => ({
-    useGetProvidersQuery: () => ({ data: [], isLoading: false, error: new Error('Provider service unavailable') }),
-    useGetAvailableModelsForProviderMutation: () => [vi.fn()],
-    useSaveProviderMutation: () => [vi.fn()],
-    useDeleteProviderMutation: () => [vi.fn()],
-}));
+vi.mock('@/features/providers/providers-api', () => {
+    return {
+        useGetProvidersQuery: () => {
+            return { data: [], isLoading: false, error: new Error('Provider service unavailable') };
+        },
+        useGetAvailableModelsForProviderMutation: () => {
+            return [vi.fn()];
+        },
+        useSaveProviderMutation: () => {
+            return [vi.fn()];
+        },
+        useDeleteProviderMutation: () => {
+            return [vi.fn()];
+        },
+    };
+});
 
 describe('ProviderManagement', () => {
-    afterEach(() => vi.unstubAllGlobals());
+    afterEach(() => {
+        return vi.unstubAllGlobals();
+    });
 
     it('hides marked providers from the picker, including search results', () => {
         vi.stubGlobal(
             'ResizeObserver',
             class {
+                // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
                 observe() {}
+                // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
                 unobserve() {}
+                // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
                 disconnect() {}
             },
         );

@@ -38,7 +38,9 @@ export function TaskLinkCard({
                     <span>Upstream predecessor:</span>
                     <button
                         type="button"
-                        onClick={() => onSelectTask(task.previousTask!.id)}
+                        onClick={() => {
+                            return onSelectTask(task.previousTask!.id);
+                        }}
                         className="font-medium text-foreground hover:underline truncate cursor-pointer text-left"
                     >
                         {task.previousTask.title}
@@ -60,7 +62,17 @@ export function TaskLinkCard({
                                 <TaskStatusBadge status={task.nextTask.status} />
                             </div>
                             <h5
-                                onClick={() => onSelectTask(task.nextTask!.id)}
+                                role="button"
+                                tabIndex={0}
+                                onKeyDown={(event) => {
+                                    if (event.key === 'Enter' || event.key === ' ') {
+                                        event.preventDefault();
+                                        onSelectTask(task.nextTask!.id);
+                                    }
+                                }}
+                                onClick={() => {
+                                    return onSelectTask(task.nextTask!.id);
+                                }}
                                 className="text-sm font-semibold truncate hover:underline cursor-pointer text-foreground"
                             >
                                 {task.nextTask.title}
@@ -72,7 +84,9 @@ export function TaskLinkCard({
                             <Button
                                 size="sm"
                                 variant="outline"
-                                onClick={() => onSelectTask(task.nextTask!.id)}
+                                onClick={() => {
+                                    return onSelectTask(task.nextTask!.id);
+                                }}
                                 className="text-xs h-8"
                             >
                                 View Task

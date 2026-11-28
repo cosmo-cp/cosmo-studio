@@ -5,8 +5,12 @@ import { useEffect } from 'react';
 import { toast } from 'sonner';
 
 export function UiFeedbackHost() {
-    const nextToast = useAppStore((state) => state.queue[0] ?? null);
-    const dequeueToast = useAppStore((state) => state.dequeueToast);
+    const nextToast = useAppStore((state) => {
+        return state.queue[0] ?? null;
+    });
+    const dequeueToast = useAppStore((state) => {
+        return state.dequeueToast;
+    });
 
     useEffect(() => {
         if (!nextToast) {

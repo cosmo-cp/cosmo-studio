@@ -50,13 +50,17 @@ export function CreateTaskDialog({
     const [agentId, setAgentId] = useState<string>(defaultAgentId);
 
     const activeProvider = provider || defaultProvider;
-    const selectedProviderObj = providers.find((p) => p.name === activeProvider);
+    const selectedProviderObj = providers.find((p) => {
+        return p.name === activeProvider;
+    });
     const activeModelId = modelId || selectedProviderObj?.models?.[0]?.modelId || '';
     const activeAgentId = agentId || defaultAgentId;
 
     const handleProviderChange = (newProvider: string) => {
         setProvider(newProvider);
-        const provObj = providers.find((p) => p.name === newProvider);
+        const provObj = providers.find((p) => {
+            return p.name === newProvider;
+        });
         if (provObj?.models && provObj.models.length > 0) {
             setModelId(provObj.models[0].modelId);
         } else {
@@ -67,7 +71,9 @@ export function CreateTaskDialog({
     const handleWorkspaceSelect = (selectedId: string | null) => {
         setWorkspaceId(selectedId);
         if (selectedId) {
-            const ws = workspaces.find((w) => w.id === selectedId);
+            const ws = workspaces.find((w) => {
+                return w.id === selectedId;
+            });
             if (ws) {
                 setWorkspacePath(ws.canonicalPath);
             }
@@ -77,7 +83,9 @@ export function CreateTaskDialog({
     const handleWorkspacePathChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const val = e.target.value;
         setWorkspacePath(val);
-        const matched = workspaces.find((w) => w.canonicalPath === val || w.rawPath === val);
+        const matched = workspaces.find((w) => {
+            return w.canonicalPath === val || w.rawPath === val;
+        });
         setWorkspaceId(matched ? matched.id : null);
     };
 
@@ -110,7 +118,7 @@ export function CreateTaskDialog({
             description: description.trim(),
             workspacePath: workspacePath.trim(),
             workspaceId: workspaceId || undefined,
-            runtime,
+            runtime: runtime,
             provider: runtime === 'model' ? activeProvider || null : null,
             modelId: runtime === 'model' ? activeModelId || null : null,
             agentId: runtime === 'agent' ? activeAgentId || null : null,
@@ -141,7 +149,9 @@ export function CreateTaskDialog({
                                 id="task-title"
                                 placeholder="e.g., Implement auth middleware"
                                 value={title}
-                                onChange={(e) => setTitle(e.target.value)}
+                                onChange={(e) => {
+                                    return setTitle(e.target.value);
+                                }}
                                 required
                                 className="text-xs h-9 bg-background"
                                 data-testid="task-title-input"
@@ -182,7 +192,9 @@ export function CreateTaskDialog({
                             <div className="grid grid-cols-2 gap-2">
                                 <button
                                     type="button"
-                                    onClick={() => setRuntime('model')}
+                                    onClick={() => {
+                                        return setRuntime('model');
+                                    }}
                                     className={`p-2.5 rounded-lg border text-left flex items-start gap-2.5 cursor-pointer transition-colors ${
                                         runtime === 'model'
                                             ? 'border-primary bg-primary/10 text-primary font-medium'
@@ -200,7 +212,9 @@ export function CreateTaskDialog({
 
                                 <button
                                     type="button"
-                                    onClick={() => setRuntime('agent')}
+                                    onClick={() => {
+                                        return setRuntime('agent');
+                                    }}
                                     className={`p-2.5 rounded-lg border text-left flex items-start gap-2.5 cursor-pointer transition-colors ${
                                         runtime === 'agent'
                                             ? 'border-primary bg-primary/10 text-primary font-medium'
@@ -228,11 +242,13 @@ export function CreateTaskDialog({
                                             <SelectValue placeholder="Select Provider" />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            {providers.map((p) => (
-                                                <SelectItem key={p.id} value={p.name} className="text-xs">
-                                                    {p.name}
-                                                </SelectItem>
-                                            ))}
+                                            {providers.map((p) => {
+                                                return (
+                                                    <SelectItem key={p.id} value={p.name} className="text-xs">
+                                                        {p.name}
+                                                    </SelectItem>
+                                                );
+                                            })}
                                         </SelectContent>
                                     </Select>
                                 </div>
@@ -245,15 +261,17 @@ export function CreateTaskDialog({
                                         </SelectTrigger>
                                         <SelectContent>
                                             {selectedProviderObj?.models?.map(
-                                                (m: { id: string; name: string; modelId: string }) => (
-                                                    <SelectItem
-                                                        key={m.id}
-                                                        value={m.modelId}
-                                                        className="text-xs font-mono"
-                                                    >
-                                                        {m.name || m.modelId}
-                                                    </SelectItem>
-                                                ),
+                                                (m: { id: string; name: string; modelId: string }) => {
+                                                    return (
+                                                        <SelectItem
+                                                            key={m.id}
+                                                            value={m.modelId}
+                                                            className="text-xs font-mono"
+                                                        >
+                                                            {m.name || m.modelId}
+                                                        </SelectItem>
+                                                    );
+                                                },
                                             ) || (
                                                 <SelectItem value="default" className="text-xs">
                                                     Default
@@ -276,11 +294,13 @@ export function CreateTaskDialog({
                                                 No ACP agents registered
                                             </SelectItem>
                                         ) : (
-                                            agents.map((a) => (
-                                                <SelectItem key={a.id} value={a.id} className="text-xs">
-                                                    {a.name} ({a.command})
-                                                </SelectItem>
-                                            ))
+                                            agents.map((a) => {
+                                                return (
+                                                    <SelectItem key={a.id} value={a.id} className="text-xs">
+                                                        {a.name} ({a.command})
+                                                    </SelectItem>
+                                                );
+                                            })
                                         )}
                                     </SelectContent>
                                 </Select>
@@ -296,7 +316,9 @@ export function CreateTaskDialog({
                                 id="task-description"
                                 placeholder="Explain what the AI agent should achieve, acceptance tests to run, files to inspect..."
                                 value={description}
-                                onChange={(e) => setDescription(e.target.value)}
+                                onChange={(e) => {
+                                    return setDescription(e.target.value);
+                                }}
                                 required
                                 className="min-h-24 text-xs resize-y bg-background"
                                 data-testid="task-description-input"
@@ -308,7 +330,9 @@ export function CreateTaskDialog({
                         <Button
                             type="button"
                             variant="outline"
-                            onClick={() => onOpenChange(false)}
+                            onClick={() => {
+                                return onOpenChange(false);
+                            }}
                             className="text-xs h-8"
                         >
                             Cancel

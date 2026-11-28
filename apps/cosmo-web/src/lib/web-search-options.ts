@@ -51,7 +51,9 @@ export function getFrontendWebSearchProviderConfig(
     options: WebSearchOption[],
     providerId: string,
 ): FrontendWebSearchProviderConfig | null {
-    const provider = options.find((option) => option.id === providerId);
+    const provider = options.find((option) => {
+        return option.id === providerId;
+    });
     if (!provider?.configured) {
         return null;
     }

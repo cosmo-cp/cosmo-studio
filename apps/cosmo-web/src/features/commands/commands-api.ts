@@ -11,16 +11,20 @@ type SaveCommandInput = {
 };
 
 export function useGetCommandsQuery() {
-    return useBackendQuery(commandKeys.list, (appDataSource) => appDataSource.command.listAll());
+    return useBackendQuery(commandKeys.list, (appDataSource) => {
+        return appDataSource.command.listAll();
+    });
 }
 
 export function useSaveCommandMutation() {
     return useBackendMutation({
         errorMessage: 'Failed to save command',
-        successMessage: (_result, payload: SaveCommandInput) =>
-            payload.commandId ? 'Command updated' : 'Command created',
-        run: (appDataSource, { commandId, input }: SaveCommandInput) =>
-            commandId ? appDataSource.command.update(commandId, input) : appDataSource.command.create(input),
+        successMessage: (_result, payload: SaveCommandInput) => {
+            return payload.commandId ? 'Command updated' : 'Command created';
+        },
+        run: (appDataSource, { commandId, input }: SaveCommandInput) => {
+            return commandId ? appDataSource.command.update(commandId, input) : appDataSource.command.create(input);
+        },
         revalidate: async (_arg, _result, { revalidateKeys }) => {
             await revalidateKeys([commandKeys.list]);
         },
@@ -31,7 +35,9 @@ export function useDeleteCommandMutation() {
     return useBackendMutation({
         errorMessage: 'Failed to delete command',
         successMessage: 'Command deleted',
-        run: (appDataSource, commandId: string) => appDataSource.command.delete(commandId),
+        run: (appDataSource, commandId: string) => {
+            return appDataSource.command.delete(commandId);
+        },
         revalidate: async (_arg, _result, { revalidateKeys }) => {
             await revalidateKeys([commandKeys.list]);
         },
@@ -41,6 +47,8 @@ export function useDeleteCommandMutation() {
 export function useExecuteCommandMutation() {
     return useBackendMutation({
         errorMessage: 'Failed to execute command',
-        run: (appDataSource, input: { input: string }) => appDataSource.command.execute(input),
+        run: (appDataSource, input: { input: string }) => {
+            return appDataSource.command.execute(input);
+        },
     });
 }

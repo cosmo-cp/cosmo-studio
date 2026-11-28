@@ -1,60 +1,14 @@
-# `packages/` (workspace packages) — AGENTS override
+# `packages/` — shared workspace guide
 
-This file applies to changes under `packages/`.
+This file applies under `packages/`. Follow the repository guide and the relevant workspace guide for implementation and verification details.
 
-## Packages in this repo
+## Package boundaries
 
-- `packages/core` (package name: `core`) is the shared domain + data layer:
-    - DTOs: `packages/core/dto.ts`
-    - DB manager + migrations runner: `packages/core/database/*`
-    - Drizzle schema: `packages/core/database/schema/*`
-    - Repositories: `packages/core/repositories/*`
-    - Services: `packages/core/services/*`
-    - Platform SPI interfaces & default implementations: `packages/core/platform/*`
-    - DI container: `packages/core/inversify.config.ts`
-- `packages/contracts` (package name: `contracts`) holds generated shared IPC/HTTP contracts, browser-safe HTTP clients (`packages/contracts/http-api/*`), Electron IPC client wrappers (`packages/contracts/api/*`), and the browser API barrel (`packages/contracts/api.ts`). Do not add Electron/Node imports here.
-- `packages/backend-common` (package name: `backend-common`) holds shared runtime controllers (`packages/backend-common/controllers/*`), IPC decorators (`packages/backend-common/ipc/Decorators.ts`), feature flags (`packages/backend-common/flags/*`), and runtime-shared services (`packages/backend-common/services/*`) used by both `apps/cosmo-desktop` and `apps/cosmo-http`. Do not import `electron-log/main` or Electron runtime modules directly into HTTP-shared services.
-- `packages/guardrails` (package name: `guardrails`) is the security and safety guardrails engine (prompt injection, prompt leakage, PII redaction, secret scanning).
+- [core](core/AGENTS.md) owns domain logic, DTOs, persistence, provider configuration, and platform interfaces. Keep it independent of app workspaces and `backend-common`; use injected interfaces for runtime-specific capabilities and `getCoreLogger()` for logging.
+- [backend-common](backend-common/AGENTS.md) owns shared renderer-facing controllers, IPC metadata, feature flags, and runtime orchestration used by Electron and HTTP. Keep runtime-specific implementations in the corresponding app; shared desktop streaming controllers may use type-only Electron imports.
+- [contracts](contracts/AGENTS.md) owns the browser-safe API surface and HTTP clients. Most contracts and feature clients are generated; `http-api/common.ts` is handwritten. Keep Node and Electron runtime imports out of this package.
+- [guardrails](guardrails/AGENTS.md) owns the independent guardrails engine, rules, and matching primitives. Core integrates it with persisted settings and model calls.
 
-## What belongs in `core`
+Keep transport DTOs serializable and use type-only imports where the renderer needs types. Do not expose secrets in renderer-facing views or logs. Electron and HTTP supply their own platform bindings; do not assume encrypted database rows can move between their data directories.
 
-- Business/domain logic that is shared across Electron, HTTP, and renderer packages.
-- Database schema and data access logic (repositories).
-- Provider/model registry and AI provider configuration (as long as secrets stay out of the renderer).
-- DTOs and types shared across process boundaries.
-
-## Dependency and boundary rules
-
-- Keep `core` as environment-agnostic as practical:
-    - Never import from `apps/cosmo-desktop`, `apps/cosmo-http`, `apps/cosmo-web`, or `packages/backend-common`.
-    - Prefer interfaces + DI over hard dependencies on Electron or cloud services.
-- `core` must not import Electron, `safeStorage`, or `apps/cosmo-desktop/src/logger`.
-- Platform concerns belong behind injectable adapters/SPIs:
-    - `SecretStore` for provider/web-search key encryption.
-    - `CoreLogger` for runtime-independent logging.
-    - `ComputeRuntimeDriver`, `LicenseService`, `TelemetryEmitter`, and `AuthContext` under `packages/core/platform/`.
-- Electron and HTTP provide their own bindings, so do not assume encrypted DB rows can move between runtime data directories.
-
-## Database rules
-
-- Schema changes must be accompanied by:
-    - `npm run db:generate` (new migration files under `migrations/core/`)
-    - `npm run db:check` and/or `npm run db:migrate` validation
-- All upstream core tables carry nullable `organizationId` and `userId` columns (`TenantAuditFields`), omitted from client input DTOs.
-- Keep schema naming consistent:
-    - Tables are PascalCase (`Chat`, `Message`, `ModelProvider`, `Model`, `Persona`)
-    - Prefer explicit relations (Drizzle `relations(...)`) for query ergonomics.
-    - Avoid global `.unique()` on user/org-scoped entities; use composite `unique('...').on(table.organizationId, table.<col>).nullsNotDistinct()`.
-
-## DTO/type export rules
-
-- DTOs should remain serializable across IPC boundaries.
-- When renderer only needs types, encourage `import type` to avoid bundling runtime code.
-
-## Testing expectations (core)
-
-- Repositories/services must have unit tests that cover:
-    - Happy path results.
-    - Edge cases (empty results, invalid ids).
-    - Error paths (DB failures, encryption failures, fetch failures).
-- For DB tests, prefer isolated test databases (ephemeral folder or in-memory if supported) and deterministic migrations (`migrations/core/`).
+For schema changes, API generation, and package-specific tests, follow the owning workspace guide. Shared changes may require coordinated bindings and tests in both runtime apps.

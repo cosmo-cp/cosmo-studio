@@ -103,70 +103,80 @@ export function PersonaList() {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {personas.map((persona) => (
-                                    <TableRow key={persona.id ?? persona.name}>
-                                        <TableCell className="font-medium">
-                                            <span className="block truncate">{persona.name}</span>
-                                        </TableCell>
-                                        <TableCell className="text-muted-foreground text-xs">
-                                            {persona.role ? persona.role : 'No role'}
-                                        </TableCell>
-                                        <TableCell className="font-mono text-xs text-muted-foreground">
-                                            {persona.modelIdentifier ? persona.modelIdentifier : 'Chat default'}
-                                        </TableCell>
-                                        <TableCell>
-                                            {persona.skills && persona.skills.length > 0 ? (
-                                                <div className="flex flex-wrap gap-1">
-                                                    {persona.skills.map((skillName) => (
-                                                        <Badge
-                                                            key={skillName}
-                                                            variant="secondary"
-                                                            className="text-xs font-mono py-0"
-                                                        >
-                                                            {skillName}
-                                                        </Badge>
-                                                    ))}
-                                                </div>
-                                            ) : (
-                                                <span className="text-xs text-muted-foreground">None</span>
-                                            )}
-                                        </TableCell>
-                                        <TableCell>
-                                            <Badge
-                                                variant={persona.toolAccessMode === 'none' ? 'outline' : 'secondary'}
-                                                className="text-xs"
-                                            >
-                                                {persona.toolAccessMode === 'all'
-                                                    ? 'All tools'
-                                                    : persona.toolAccessMode === 'none'
-                                                      ? 'No tools'
-                                                      : 'Custom tools'}
-                                            </Badge>
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                onClick={() => editPersona(persona)}
-                                                disabled={!persona.id}
-                                                aria-label={`Edit ${persona.name}`}
-                                            >
-                                                <Edit className="h-4 w-4" />
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                onClick={() => deletePersonaById(persona)}
-                                                disabled={!persona.id || isDeletingId === persona.id}
-                                                aria-label={`Delete ${persona.name}`}
-                                            >
-                                                <Trash2 className="h-4 w-4" />
-                                            </Button>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
+                                {personas.map((persona) => {
+                                    return (
+                                        <TableRow key={persona.id ?? persona.name}>
+                                            <TableCell className="font-medium">
+                                                <span className="block truncate">{persona.name}</span>
+                                            </TableCell>
+                                            <TableCell className="text-muted-foreground text-xs">
+                                                {persona.role ? persona.role : 'No role'}
+                                            </TableCell>
+                                            <TableCell className="font-mono text-xs text-muted-foreground">
+                                                {persona.modelIdentifier ? persona.modelIdentifier : 'Chat default'}
+                                            </TableCell>
+                                            <TableCell>
+                                                {persona.skills && persona.skills.length > 0 ? (
+                                                    <div className="flex flex-wrap gap-1">
+                                                        {persona.skills.map((skillName) => {
+                                                            return (
+                                                                <Badge
+                                                                    key={skillName}
+                                                                    variant="secondary"
+                                                                    className="text-xs font-mono py-0"
+                                                                >
+                                                                    {skillName}
+                                                                </Badge>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-xs text-muted-foreground">None</span>
+                                                )}
+                                            </TableCell>
+                                            <TableCell>
+                                                <Badge
+                                                    variant={
+                                                        persona.toolAccessMode === 'none' ? 'outline' : 'secondary'
+                                                    }
+                                                    className="text-xs"
+                                                >
+                                                    {persona.toolAccessMode === 'all'
+                                                        ? 'All tools'
+                                                        : persona.toolAccessMode === 'none'
+                                                          ? 'No tools'
+                                                          : 'Custom tools'}
+                                                </Badge>
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="icon-sm"
+                                                    onClick={() => {
+                                                        return editPersona(persona);
+                                                    }}
+                                                    disabled={!persona.id}
+                                                    aria-label={`Edit ${persona.name}`}
+                                                >
+                                                    <Edit className="h-4 w-4" />
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="icon-sm"
+                                                    onClick={() => {
+                                                        return deletePersonaById(persona);
+                                                    }}
+                                                    disabled={!persona.id || isDeletingId === persona.id}
+                                                    aria-label={`Delete ${persona.name}`}
+                                                >
+                                                    <Trash2 className="h-4 w-4" />
+                                                </Button>
+                                            </TableCell>
+                                        </TableRow>
+                                    );
+                                })}
                             </TableBody>
                         </Table>
                     </div>
@@ -205,7 +215,9 @@ export function PersonaList() {
                                 <Input
                                     id="persona-name"
                                     value={name}
-                                    onChange={(event) => setName(event.target.value)}
+                                    onChange={(event) => {
+                                        return setName(event.target.value);
+                                    }}
                                     placeholder="e.g. Lead Architect, Security Auditor"
                                     aria-invalid={Boolean(errorMessage)}
                                 />
@@ -217,7 +229,9 @@ export function PersonaList() {
                                 <Input
                                     id="persona-role"
                                     value={role}
-                                    onChange={(event) => setRole(event.target.value)}
+                                    onChange={(event) => {
+                                        return setRole(event.target.value);
+                                    }}
                                     placeholder="e.g. Staff Architect, AppSec Lead"
                                 />
                             </div>
@@ -228,7 +242,9 @@ export function PersonaList() {
                                 <Input
                                     id="persona-description"
                                     value={description}
-                                    onChange={(event) => setDescription(event.target.value)}
+                                    onChange={(event) => {
+                                        return setDescription(event.target.value);
+                                    }}
                                     placeholder="Brief summary of duties and responsibilities"
                                 />
                             </div>
@@ -259,7 +275,9 @@ export function PersonaList() {
                                 <Input
                                     id="persona-model"
                                     value={modelIdentifier ?? ''}
-                                    onChange={(event) => setModelIdentifier(event.target.value || null)}
+                                    onChange={(event) => {
+                                        return setModelIdentifier(event.target.value || null);
+                                    }}
                                     placeholder="e.g. anthropic:claude-3-7-sonnet"
                                 />
                                 <p className="text-xs text-muted-foreground">
@@ -277,7 +295,9 @@ export function PersonaList() {
                                     max="2"
                                     step="0.1"
                                     value={temperature ?? 0.7}
-                                    onChange={(event) => setTemperature(parseFloat(event.target.value) || 0)}
+                                    onChange={(event) => {
+                                        return setTemperature(parseFloat(event.target.value) || 0);
+                                    }}
                                 />
                                 <p className="text-xs text-muted-foreground">
                                     Controls randomness: 0.0 is deterministic and analytical, 1.0 is creative.
@@ -286,19 +306,23 @@ export function PersonaList() {
                             <div className="grid gap-2">
                                 <label className="text-sm font-medium">Reasoning Effort</label>
                                 <div className="flex gap-2">
-                                    {(['low', 'medium', 'high'] as const).map((effort) => (
-                                        <Button
-                                            key={effort}
-                                            type="button"
-                                            variant={reasoningEffort === effort ? 'default' : 'outline'}
-                                            size="sm"
-                                            onClick={() =>
-                                                setReasoningEffort(reasoningEffort === effort ? null : effort)
-                                            }
-                                        >
-                                            {effort.charAt(0).toUpperCase() + effort.slice(1)}
-                                        </Button>
-                                    ))}
+                                    {(['low', 'medium', 'high'] as const).map((effort) => {
+                                        return (
+                                            <Button
+                                                key={effort}
+                                                type="button"
+                                                variant={reasoningEffort === effort ? 'default' : 'outline'}
+                                                size="sm"
+                                                onClick={() => {
+                                                    return setReasoningEffort(
+                                                        reasoningEffort === effort ? null : effort,
+                                                    );
+                                                }}
+                                            >
+                                                {effort.charAt(0).toUpperCase() + effort.slice(1)}
+                                            </Button>
+                                        );
+                                    })}
                                 </div>
                             </div>
                         </TabsContent>
@@ -322,7 +346,18 @@ export function PersonaList() {
                                         return (
                                             <div
                                                 key={s.name}
-                                                onClick={() => toggleSkill(s.name)}
+                                                role="checkbox"
+                                                aria-checked={isSelected}
+                                                tabIndex={0}
+                                                onKeyDown={(event) => {
+                                                    if (event.key === 'Enter' || event.key === ' ') {
+                                                        event.preventDefault();
+                                                        toggleSkill(s.name);
+                                                    }
+                                                }}
+                                                onClick={() => {
+                                                    return toggleSkill(s.name);
+                                                }}
                                                 className={cn(
                                                     'flex items-center justify-between p-3 rounded-lg border cursor-pointer transition-colors',
                                                     isSelected
@@ -357,17 +392,21 @@ export function PersonaList() {
                                             { mode: 'custom', label: 'Custom tools' },
                                             { mode: 'none', label: 'No tools' },
                                         ] as const
-                                    ).map((item) => (
-                                        <Button
-                                            key={item.mode}
-                                            type="button"
-                                            variant={toolAccessMode === item.mode ? 'default' : 'outline'}
-                                            size="sm"
-                                            onClick={() => setToolAccessMode(item.mode)}
-                                        >
-                                            {item.label}
-                                        </Button>
-                                    ))}
+                                    ).map((item) => {
+                                        return (
+                                            <Button
+                                                key={item.mode}
+                                                type="button"
+                                                variant={toolAccessMode === item.mode ? 'default' : 'outline'}
+                                                size="sm"
+                                                onClick={() => {
+                                                    return setToolAccessMode(item.mode);
+                                                }}
+                                            >
+                                                {item.label}
+                                            </Button>
+                                        );
+                                    })}
                                 </div>
                             </div>
 
@@ -396,7 +435,14 @@ export function PersonaList() {
                     ) : null}
 
                     <DialogFooter className="gap-2 mt-4">
-                        <Button type="button" variant="ghost" onClick={() => setIsOpen(false)} disabled={isSaving}>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => {
+                                return setIsOpen(false);
+                            }}
+                            disabled={isSaving}
+                        >
                             Cancel
                         </Button>
                         <Button type="button" onClick={savePersonaDraft} disabled={!canSave}>

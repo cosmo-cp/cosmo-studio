@@ -9,33 +9,42 @@ export function useChatAttachments() {
     const [files, setFiles] = useState<ChatAttachment[]>([]);
     const filesRef = useRef<ChatAttachment[]>([]);
     const add = useCallback((incoming: File[] | FileList) => {
-        const added: ChatAttachment[] = Array.from(incoming, (file) => ({
-            id: nanoid(),
-            type: 'file',
-            filename: file.name,
-            mediaType: file.type,
-            url: URL.createObjectURL(file),
-        }));
+        const added: ChatAttachment[] = Array.from(incoming, (file) => {
+            return {
+                id: nanoid(),
+                type: 'file',
+                filename: file.name,
+                mediaType: file.type,
+                url: URL.createObjectURL(file),
+            };
+        });
         filesRef.current = [...filesRef.current, ...added];
         setFiles(filesRef.current);
     }, []);
     const remove = useCallback((id: string) => {
-        const file = filesRef.current.find((item) => item.id === id);
+        const file = filesRef.current.find((item) => {
+            return item.id === id;
+        });
         if (file) URL.revokeObjectURL(file.url);
-        filesRef.current = filesRef.current.filter((item) => item.id !== id);
+        filesRef.current = filesRef.current.filter((item) => {
+            return item.id !== id;
+        });
         setFiles(filesRef.current);
     }, []);
     const clear = useCallback(() => {
-        filesRef.current.forEach((file) => URL.revokeObjectURL(file.url));
+        filesRef.current.forEach((file) => {
+            return URL.revokeObjectURL(file.url);
+        });
         filesRef.current = [];
         setFiles([]);
     }, []);
-    useEffect(
-        () => () => {
-            filesRef.current.forEach((file) => URL.revokeObjectURL(file.url));
-        },
-        [],
-    );
+    useEffect(() => {
+        return () => {
+            filesRef.current.forEach((file) => {
+                return URL.revokeObjectURL(file.url);
+            });
+        };
+    }, []);
     useEffect(() => {
         const dragOver = (event: DragEvent) => {
             if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
@@ -53,7 +62,7 @@ export function useChatAttachments() {
             document.removeEventListener('drop', drop);
         };
     }, [add]);
-    return { files, add, remove, clear };
+    return { files: files, add: add, remove: remove, clear: clear };
 }
 
 // Persist file contents before their temporary object URLs are revoked.
@@ -61,14 +70,20 @@ export async function serializeChatAttachments(files: ChatAttachment[]): Promise
     return Promise.all(
         files.map(async ({ id, ...file }) => {
             void id;
-            const blob = await fetch(file.url).then((response) => response.blob());
+            const blob = await fetch(file.url).then((response) => {
+                return response.blob();
+            });
             const url = await new Promise<string>((resolve, reject) => {
                 const reader = new FileReader();
-                reader.onload = () => resolve(String(reader.result));
-                reader.onerror = () => reject(reader.error);
+                reader.onload = () => {
+                    return resolve(String(reader.result));
+                };
+                reader.onerror = () => {
+                    return reject(reader.error);
+                };
                 reader.readAsDataURL(blob);
             });
-            return { ...file, url };
+            return { ...file, url: url };
         }),
     );
 }

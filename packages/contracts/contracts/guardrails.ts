@@ -1,4 +1,4 @@
-import type { GuardrailsConfigSaveInput, GuardrailsConfigView, GuardrailsEvaluateResult } from 'core/dto';
+import type { GuardrailsConfigView, GuardrailsConfigSaveInput, GuardrailsEvaluateResult } from 'core/dto';
 
 export interface GuardrailsApi {
     getConfig(): Promise<GuardrailsConfigView>;

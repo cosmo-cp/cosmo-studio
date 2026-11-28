@@ -4,16 +4,20 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { CommandManagement } from '../command-management';
 
-vi.mock('electron-log/renderer', () => ({
-    default: {
-        scope: () => ({
-            error: vi.fn(),
-            warn: vi.fn(),
-            info: vi.fn(),
-            debug: vi.fn(),
-        }),
-    },
-}));
+vi.mock('electron-log/renderer', () => {
+    return {
+        default: {
+            scope: () => {
+                return {
+                    error: vi.fn(),
+                    warn: vi.fn(),
+                    info: vi.fn(),
+                    debug: vi.fn(),
+                };
+            },
+        },
+    };
+});
 
 describe('CommandManagement', () => {
     it('renders built-in commands from the API', async () => {
@@ -30,7 +34,7 @@ describe('CommandManagement', () => {
             <StoreProvider
                 appDataSource={createMockAppDataSource({
                     command: {
-                        listAll,
+                        listAll: listAll,
                     },
                 })}
             >

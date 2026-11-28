@@ -41,7 +41,9 @@ export function TokenUsageIndicator({ messages, modelId, personaId }: TokenUsage
         }
 
         for (const provider of providers) {
-            const found = provider.models.find((model) => model.modelId === modelId);
+            const found = provider.models.find((model) => {
+                return model.modelId === modelId;
+            });
             if (found) {
                 return {
                     maxTokens: found.contextWindow && found.contextWindow > 0 ? found.contextWindow : 128000,
@@ -68,10 +70,9 @@ export function TokenUsageIndicator({ messages, modelId, personaId }: TokenUsage
     const { maxTokens, maxOutputTokens } = getModelTokenLimits();
 
     const toolsLength = useMemo(() => {
-        return Object.values(toolCatalog?.toolsByServerId ?? {}).reduce(
-            (length, tools) => length + JSON.stringify(tools).length,
-            0,
-        );
+        return Object.values(toolCatalog?.toolsByServerId ?? {}).reduce((length, tools) => {
+            return length + JSON.stringify(tools).length;
+        }, 0);
     }, [toolCatalog?.toolsByServerId]);
 
     const personaLength = persona?.details?.length ?? 0;
@@ -126,7 +127,7 @@ export function TokenUsageIndicator({ messages, modelId, personaId }: TokenUsage
             toolDefinitions: toolDefinitionsTokens,
             messages: messagesTokens,
             toolResults: toolResultsTokens,
-            totalTokens,
+            totalTokens: totalTokens,
         };
     }, [messages, toolsLength, personaLength]);
 

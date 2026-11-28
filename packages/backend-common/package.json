@@ -3,11 +3,22 @@
     "version": "1.0.0",
     "private": true,
     "scripts": {
-        "lint": "cd ../.. && eslint \"packages/backend-common/**/*.{ts,tsx,js,jsx,mts,mjs}\" --no-error-on-unmatched-pattern",
-        "test": "cd ../.. && vitest run --config vitest.config.mts packages/backend-common",
-        "test:coverage": "cd ../.. && vitest run --config vitest.config.mts --coverage --coverage.include=\"packages/backend-common/**\" --coverage.reportsDirectory=packages/backend-common/coverage packages/backend-common"
+        "lint": "biome lint .",
+        "test": "vitest run",
+        "test:coverage": "vitest run --coverage",
+        "test:watch": "vitest",
+        "format": "biome format --write .",
+        "format:check": "biome format .",
+        "fix": "biome check --write ."
     },
     "dependencies": {
-        "core": "*"
+        "@ai-sdk/provider": "^4.0.34",
+        "@mcpc-tech/acp-ai-provider": "^0.3.9",
+        "ai": "^7.0.157",
+        "core": "workspace:*",
+        "flags": "^4.4.0",
+        "inversify": "8.2.3",
+        "reflect-metadata": "0.2.2",
+        "zod": "^4.6.7"
     }
 }

@@ -1,6 +1,6 @@
-import type { CommandApi } from 'contracts/contracts/command';
-import type { CommandCreateInput, CommandUpdateInput } from 'core/dto';
 import { ipcRenderer } from 'electron';
+import type { CommandCreateInput, CommandUpdateInput } from 'core/dto';
+import type { CommandApi } from 'contracts/contracts/command';
 
 export const commandApi: CommandApi = {
     listAll: () => {

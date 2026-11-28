@@ -19,9 +19,9 @@ type WorkflowRunStatus = UseChatHelpers<UIMessage>['status'];
 // Keep local workflow-runner messages in the same shape as the chat page so the shared Messages UI can render them.
 function buildTextMessage({ id, role, text }: { id: string; role: UIMessage['role']; text: string }): UIMessage {
     return {
-        id,
-        role,
-        parts: [{ type: 'text', text }],
+        id: id,
+        role: role,
+        parts: [{ type: 'text', text: text }],
     };
 }
 
@@ -107,7 +107,9 @@ function WorkflowRunDrawer({
                         className="min-h-24 resize-none border-0 bg-transparent px-0 py-0 text-sm shadow-none focus-visible:ring-0"
                         data-testid="workflow-run-input"
                         disabled={isSubmitting}
-                        onChange={(event) => onQueryChange(event.target.value)}
+                        onChange={(event) => {
+                            return onQueryChange(event.target.value);
+                        }}
                         onKeyDown={(event) => {
                             if (event.key === 'Enter' && !event.shiftKey) {
                                 event.preventDefault();
@@ -148,7 +150,9 @@ function WorkflowModeToggle({
                         <Button
                             aria-label="Edit"
                             aria-pressed={mode === 'edit'}
-                            onClick={() => onModeChange('edit')}
+                            onClick={() => {
+                                return onModeChange('edit');
+                            }}
                             size="icon"
                             variant={mode === 'edit' ? 'secondary' : 'ghost'}
                         >
@@ -164,7 +168,9 @@ function WorkflowModeToggle({
                         <Button
                             aria-label="Run"
                             aria-pressed={mode === 'run'}
-                            onClick={() => onModeChange('run')}
+                            onClick={() => {
+                                return onModeChange('run');
+                            }}
                             size="icon"
                             variant={mode === 'run' ? 'secondary' : 'ghost'}
                         >
@@ -214,14 +220,16 @@ export function WorkflowWorkspace({ workflow }: { workflow: WorkflowListItem }) 
         const nextUserMessageId = `${messageIdPrefix}-${nextMessageIdRef.current}`;
         nextMessageIdRef.current += 1;
 
-        setMessages((currentMessages) => [
-            ...currentMessages,
-            buildTextMessage({
-                id: nextUserMessageId,
-                role: 'user',
-                text: trimmedQuery,
-            }),
-        ]);
+        setMessages((currentMessages) => {
+            return [
+                ...currentMessages,
+                buildTextMessage({
+                    id: nextUserMessageId,
+                    role: 'user',
+                    text: trimmedQuery,
+                }),
+            ];
+        });
         setQuery('');
         setStatus('submitted');
         handleModeChange('run');
@@ -233,14 +241,16 @@ export function WorkflowWorkspace({ workflow }: { workflow: WorkflowListItem }) 
         executionTimerRef.current = window.setTimeout(() => {
             const nextAssistantMessageId = `${messageIdPrefix}-${nextMessageIdRef.current}`;
             nextMessageIdRef.current += 1;
-            setMessages((currentMessages) => [
-                ...currentMessages,
-                buildTextMessage({
-                    id: nextAssistantMessageId,
-                    role: 'assistant',
-                    text: buildWorkflowExecutionResponse(workflow.title, trimmedQuery),
-                }),
-            ]);
+            setMessages((currentMessages) => {
+                return [
+                    ...currentMessages,
+                    buildTextMessage({
+                        id: nextAssistantMessageId,
+                        role: 'assistant',
+                        text: buildWorkflowExecutionResponse(workflow.title, trimmedQuery),
+                    }),
+                ];
+            });
             setStatus('ready');
             executionTimerRef.current = null;
         }, 450);
@@ -253,7 +263,9 @@ export function WorkflowWorkspace({ workflow }: { workflow: WorkflowListItem }) 
             <WorkflowRunDrawer
                 isOpen={mode === 'run'}
                 messages={messages}
-                onClose={() => handleModeChange('edit')}
+                onClose={() => {
+                    return handleModeChange('edit');
+                }}
                 onQueryChange={setQuery}
                 onSubmit={handleSubmitQuery}
                 query={query}

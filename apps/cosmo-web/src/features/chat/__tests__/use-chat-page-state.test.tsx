@@ -6,16 +6,24 @@ import type { Chat, NewChat } from 'core/dto';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/chat-transport', () => ({
-    createChatTransport: () => ({
-        sendMessages: () => Promise.resolve(new ReadableStream()),
-        reconnectToStream: () => Promise.resolve(null),
-    }),
-}));
+vi.mock('@/chat-transport', () => {
+    return {
+        createChatTransport: () => {
+            return {
+                sendMessages: () => {
+                    return Promise.resolve(new ReadableStream());
+                },
+                reconnectToStream: () => {
+                    return Promise.resolve(null);
+                },
+            };
+        },
+    };
+});
 
 function buildChat(id: string, overrides: Partial<Chat> = {}): Chat {
     return {
-        id,
+        id: id,
         organizationId: null,
         userId: null,
         createdAt: new Date('2026-03-18T00:00:00.000Z'),
@@ -52,38 +60,56 @@ describe('useChatPageState', () => {
 
         const mockBackend = createMockAppDataSource({
             chat: {
-                getAllChats: vi.fn(async () => storeChats),
+                getAllChats: vi.fn(async () => {
+                    return storeChats;
+                }),
                 createChat: vi.fn(async (input: NewChat) => {
                     const newChat = buildChat('new-chat-id', {
                         title: input.title ?? 'New Chat',
                         selected: true,
                     });
-                    storeChats = [newChat, ...storeChats.map((c) => ({ ...c, selected: false }))];
+                    storeChats = [
+                        newChat,
+                        ...storeChats.map((c) => {
+                            return { ...c, selected: false };
+                        }),
+                    ];
                     return newChat;
                 }),
                 deleteChat: vi.fn(async (chatId: string) => {
-                    const chatToDelete = storeChats.find((c) => c.id === chatId);
-                    storeChats = storeChats.filter((c) => c.id !== chatId);
+                    const chatToDelete = storeChats.find((c) => {
+                        return c.id === chatId;
+                    });
+                    storeChats = storeChats.filter((c) => {
+                        return c.id !== chatId;
+                    });
                     if (chatToDelete?.selected && storeChats.length > 0) {
                         storeChats[0] = { ...storeChats[0], selected: true };
                     }
                 }),
                 updateSelectedChat: vi.fn(async (chatId: string) => {
-                    storeChats = storeChats.map((c) => ({
-                        ...c,
-                        selected: c.id === chatId,
-                    }));
+                    storeChats = storeChats.map((c) => {
+                        return {
+                            ...c,
+                            selected: c.id === chatId,
+                        };
+                    });
                 }),
             },
         });
 
-        const wrapper = ({ children }: { children: ReactNode }) => (
-            <StoreProvider appDataSource={mockBackend}>{children}</StoreProvider>
-        );
+        const wrapper = ({ children }: { children: ReactNode }) => {
+            return <StoreProvider appDataSource={mockBackend}>{children}</StoreProvider>;
+        };
 
         return {
-            mockBackend,
-            hook: renderHook(() => useChatPageState(), { wrapper }),
+            mockBackend: mockBackend,
+            hook: renderHook(
+                () => {
+                    return useChatPageState();
+                },
+                { wrapper: wrapper },
+            ),
         };
     }
 
@@ -195,6 +221,10 @@ describe('useChatPageState', () => {
         await waitFor(() => {
             expect(hook.result.current.selectedChat?.id).toBe('chat-1');
         });
-        expect(hook.result.current.chatHistory.map((c) => c.id)).toEqual(['chat-1', 'chat-3']);
+        expect(
+            hook.result.current.chatHistory.map((c) => {
+                return c.id;
+            }),
+        ).toEqual(['chat-1', 'chat-3']);
     });
 });

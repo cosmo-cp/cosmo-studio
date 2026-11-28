@@ -2,13 +2,19 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import RootLayout from '../layout';
 
-const { providersMock } = vi.hoisted(() => ({
-    providersMock: vi.fn(({ children }: { children: ReactNode }) => <div data-testid="providers">{children}</div>),
-}));
+const { providersMock } = vi.hoisted(() => {
+    return {
+        providersMock: vi.fn(({ children }: { children: ReactNode }) => {
+            return <div data-testid="providers">{children}</div>;
+        }),
+    };
+});
 
-vi.mock('../providers', () => ({
-    Providers: providersMock,
-}));
+vi.mock('../providers', () => {
+    return {
+        Providers: providersMock,
+    };
+});
 
 describe('RootLayout', () => {
     it('keeps the root html server-rendered and suppresses hydration warnings for theme attributes', () => {

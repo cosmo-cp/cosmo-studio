@@ -36,15 +36,22 @@ describe('usePersonaPageState', () => {
     it('loads and lists personas', async () => {
         const appDataSource = createMockAppDataSource({
             persona: {
-                getAll: async () => [mockPersona1],
+                getAll: async () => {
+                    return [mockPersona1];
+                },
             },
         });
 
-        const wrapper = ({ children }: { children: React.ReactNode }) => (
-            <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>
-        );
+        const wrapper = ({ children }: { children: React.ReactNode }) => {
+            return <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>;
+        };
 
-        const { result } = renderHook(() => usePersonaPageState(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return usePersonaPageState();
+            },
+            { wrapper: wrapper },
+        );
 
         await waitFor(() => {
             expect(result.current.personas).toHaveLength(1);
@@ -58,7 +65,9 @@ describe('usePersonaPageState', () => {
         let createdInput: NewPersona | null = null;
         const appDataSource = createMockAppDataSource({
             persona: {
-                getAll: async () => [],
+                getAll: async () => {
+                    return [];
+                },
                 create: async (input) => {
                     createdInput = input as NewPersona;
                     return {
@@ -71,11 +80,16 @@ describe('usePersonaPageState', () => {
             },
         });
 
-        const wrapper = ({ children }: { children: React.ReactNode }) => (
-            <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>
-        );
+        const wrapper = ({ children }: { children: React.ReactNode }) => {
+            return <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>;
+        };
 
-        const { result } = renderHook(() => usePersonaPageState(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return usePersonaPageState();
+            },
+            { wrapper: wrapper },
+        );
 
         act(() => {
             result.current.openCreateDialog();
@@ -130,7 +144,9 @@ describe('usePersonaPageState', () => {
 
         const appDataSource = createMockAppDataSource({
             persona: {
-                getAll: async () => [mockPersona1],
+                getAll: async () => {
+                    return [mockPersona1];
+                },
                 update: async (id, input) => {
                     updatedId = id;
                     updatedInput = input;
@@ -142,11 +158,16 @@ describe('usePersonaPageState', () => {
             },
         });
 
-        const wrapper = ({ children }: { children: React.ReactNode }) => (
-            <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>
-        );
+        const wrapper = ({ children }: { children: React.ReactNode }) => {
+            return <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>;
+        };
 
-        const { result } = renderHook(() => usePersonaPageState(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return usePersonaPageState();
+            },
+            { wrapper: wrapper },
+        );
 
         act(() => {
             result.current.editPersona(mockPersona1);
@@ -185,18 +206,25 @@ describe('usePersonaPageState', () => {
 
         const appDataSource = createMockAppDataSource({
             persona: {
-                getAll: async () => [mockPersona1],
+                getAll: async () => {
+                    return [mockPersona1];
+                },
                 delete: async (id) => {
                     deletedId = id;
                 },
             },
         });
 
-        const wrapper = ({ children }: { children: React.ReactNode }) => (
-            <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>
-        );
+        const wrapper = ({ children }: { children: React.ReactNode }) => {
+            return <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>;
+        };
 
-        const { result } = renderHook(() => usePersonaPageState(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return usePersonaPageState();
+            },
+            { wrapper: wrapper },
+        );
 
         await act(async () => {
             await result.current.deletePersonaById(mockPersona1);

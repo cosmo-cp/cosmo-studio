@@ -80,7 +80,12 @@ describe('useTaskPageState', () => {
             },
         });
 
-        const { result } = renderHook(() => useTaskPageState(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useTaskPageState();
+            },
+            { wrapper: wrapper },
+        );
 
         await waitFor(() => {
             expect(result.current.allTasks).toHaveLength(3);
@@ -141,7 +146,12 @@ describe('useTaskPageState', () => {
             },
         });
 
-        const { result } = renderHook(() => useTaskPageState(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useTaskPageState();
+            },
+            { wrapper: wrapper },
+        );
 
         await waitFor(() => {
             expect(result.current.allTasks).toHaveLength(2);
@@ -230,7 +240,12 @@ describe('useTaskPageState', () => {
             },
         });
 
-        const { result } = renderHook(() => useTaskPageState(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useTaskPageState();
+            },
+            { wrapper: wrapper },
+        );
 
         await waitFor(() => {
             expect(result.current.allTasks).toHaveLength(5);
@@ -246,7 +261,9 @@ describe('useTaskPageState', () => {
 
         // Should include taskA (it doesn't have an upstream predecessor) and taskD.
         // Should exclude taskB (self), taskC (already pointed to by taskA.nextTaskId), and taskClosed (closed).
-        const candidateIds = result.current.linkCandidates.map((t) => t.id);
+        const candidateIds = result.current.linkCandidates.map((t) => {
+            return t.id;
+        });
         expect(candidateIds).toContain('task-A');
         expect(candidateIds).toContain('task-D');
         expect(candidateIds).not.toContain('task-B');

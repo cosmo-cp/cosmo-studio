@@ -27,7 +27,9 @@ function renderComponent(overrides = {}) {
     const dataSource = createMockAppDataSource({
         guardrails: {
             getConfig: vi.fn().mockResolvedValue(mockConfig),
-            saveConfig: vi.fn().mockImplementation(async (input) => ({ ...mockConfig, ...input })),
+            saveConfig: vi.fn().mockImplementation(async (input) => {
+                return { ...mockConfig, ...input };
+            }),
             evaluate: vi.fn().mockResolvedValue({
                 passed: true,
                 blocked: false,
@@ -83,7 +85,9 @@ describe('GuardrailsManagement Component', () => {
     });
 
     it('automatically saves changes when settings are modified', async () => {
-        const saveMock = vi.fn().mockImplementation(async (input) => ({ ...mockConfig, ...input }));
+        const saveMock = vi.fn().mockImplementation(async (input) => {
+            return { ...mockConfig, ...input };
+        });
         renderComponent({ saveConfig: saveMock });
 
         // Click Pattern button for Prompt Injection
@@ -101,7 +105,9 @@ describe('GuardrailsManagement Component', () => {
     });
 
     it('automatically saves when a switch is toggled', async () => {
-        const saveMock = vi.fn().mockImplementation(async (input) => ({ ...mockConfig, ...input }));
+        const saveMock = vi.fn().mockImplementation(async (input) => {
+            return { ...mockConfig, ...input };
+        });
         renderComponent({ saveConfig: saveMock });
 
         const injectionSwitch = screen.getByRole('switch', { name: /Toggle Prompt Injection Defense/i });

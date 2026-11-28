@@ -37,7 +37,7 @@ interface ACPProviderSettings {
 }
 
 // The package ships types under conditional exports that this CommonJS ts-node setup does not resolve.
-// eslint-disable-next-line @typescript-eslint/no-require-imports
+// biome-ignore lint/style/noCommonJs: This dependency requires runtime loading.
 const { createACPProvider } = require('@mcpc-tech/acp-ai-provider') as {
     createACPProvider: (config: ACPProviderSettings) => ACPProvider;
 };

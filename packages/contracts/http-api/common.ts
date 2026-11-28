@@ -19,7 +19,7 @@ export async function callRpc<T>(group: string, handler: string, args: unknown[]
         body: stringify({ args: args }),
     });
     const envelope = parse<RpcEnvelope<T>>(await response.text());
-    if (!envelope.ok) {
+    if (envelope.ok === false) {
         throw new Error(envelope.error.message || 'HTTP RPC request failed.');
     }
     if (!response.ok) {

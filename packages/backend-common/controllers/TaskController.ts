@@ -60,7 +60,7 @@ const commentCreateSchema = z.object({
     authorType: z.enum(['human', 'agent', 'system']).default('human'),
     authorLabel: z.string().min(1).default('User'),
     content: z.string().min(1),
-    metadata: z.record(z.unknown()).optional(),
+    metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 @injectable()

@@ -103,7 +103,14 @@ export default function SkillsSettingsPage() {
                         Modular agent capabilities, architectural guidelines, and workflows that personas can possess.
                     </p>
                 </div>
-                <Button type="button" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => setIsUploadOpen(true)}>
+                <Button
+                    type="button"
+                    size="sm"
+                    className="h-8 gap-1.5 text-xs"
+                    onClick={() => {
+                        return setIsUploadOpen(true);
+                    }}
+                >
                     <Upload className="h-3.5 w-3.5" />
                     Upload Skill
                 </Button>
@@ -126,7 +133,9 @@ export default function SkillsSettingsPage() {
                         variant="outline"
                         size="sm"
                         className="mt-2 text-xs"
-                        onClick={() => setIsUploadOpen(true)}
+                        onClick={() => {
+                            return setIsUploadOpen(true);
+                        }}
                     >
                         <Upload className="h-3.5 w-3.5 mr-1" />
                         Upload Skill
@@ -144,65 +153,76 @@ export default function SkillsSettingsPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {skills.map((skill) => (
-                                <TableRow key={skill.name}>
-                                    <TableCell className="font-medium overflow-hidden">
-                                        <span className="block font-mono text-sm truncate" title={skill.name}>
-                                            {skill.name}
-                                        </span>
-                                    </TableCell>
-                                    <TableCell className="text-xs text-muted-foreground max-w-0 overflow-hidden">
-                                        <p
-                                            className="truncate"
-                                            title={skill.description || 'No description provided in frontmatter.'}
-                                        >
-                                            {skill.description || 'No description provided in frontmatter.'}
-                                        </p>
-                                    </TableCell>
-                                    <TableCell className="hidden sm:table-cell">
-                                        <Badge
-                                            variant={skill.isBuiltIn ? 'secondary' : 'outline'}
-                                            className="text-[10px] px-1.5 py-0"
-                                        >
-                                            {skill.isBuiltIn ? 'Built-in System' : 'Custom'}
-                                        </Badge>
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        <div className="flex items-center justify-end gap-1.5">
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                className="h-7 text-xs flex items-center gap-1"
-                                                onClick={() => setSelectedSkill(skill)}
+                            {skills.map((skill) => {
+                                return (
+                                    <TableRow key={skill.name}>
+                                        <TableCell className="font-medium overflow-hidden">
+                                            <span className="block font-mono text-sm truncate" title={skill.name}>
+                                                {skill.name}
+                                            </span>
+                                        </TableCell>
+                                        <TableCell className="text-xs text-muted-foreground max-w-0 overflow-hidden">
+                                            <p
+                                                className="truncate"
+                                                title={skill.description || 'No description provided in frontmatter.'}
                                             >
-                                                <BookOpen className="h-3.5 w-3.5" />
-                                                <span>Inspect Manifest</span>
-                                            </Button>
-                                            {!skill.isBuiltIn && (
+                                                {skill.description || 'No description provided in frontmatter.'}
+                                            </p>
+                                        </TableCell>
+                                        <TableCell className="hidden sm:table-cell">
+                                            <Badge
+                                                variant={skill.isBuiltIn ? 'secondary' : 'outline'}
+                                                className="text-[10px] px-1.5 py-0"
+                                            >
+                                                {skill.isBuiltIn ? 'Built-in System' : 'Custom'}
+                                            </Badge>
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            <div className="flex items-center justify-end gap-1.5">
                                                 <Button
                                                     type="button"
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                                                    title="Delete skill"
-                                                    aria-label={`Delete ${skill.name}`}
-                                                    onClick={() => handleDelete(skill.name)}
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="h-7 text-xs flex items-center gap-1"
+                                                    onClick={() => {
+                                                        return setSelectedSkill(skill);
+                                                    }}
                                                 >
-                                                    <Trash2 className="h-3.5 w-3.5" />
+                                                    <BookOpen className="h-3.5 w-3.5" />
+                                                    <span>Inspect Manifest</span>
                                                 </Button>
-                                            )}
-                                        </div>
-                                    </TableCell>
-                                </TableRow>
-                            ))}
+                                                {!skill.isBuiltIn && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                                                        title="Delete skill"
+                                                        aria-label={`Delete ${skill.name}`}
+                                                        onClick={() => {
+                                                            return handleDelete(skill.name);
+                                                        }}
+                                                    >
+                                                        <Trash2 className="h-3.5 w-3.5" />
+                                                    </Button>
+                                                )}
+                                            </div>
+                                        </TableCell>
+                                    </TableRow>
+                                );
+                            })}
                         </TableBody>
                     </Table>
                 </div>
             )}
 
             {/* Skill Instruction Viewer Dialog */}
-            <Dialog open={Boolean(selectedSkill)} onOpenChange={(open) => !open && setSelectedSkill(null)}>
+            <Dialog
+                open={Boolean(selectedSkill)}
+                onOpenChange={(open) => {
+                    return !open && setSelectedSkill(null);
+                }}
+            >
                 <DialogContent className="sm:max-w-[650px] max-h-[85vh] flex flex-col overflow-hidden">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2 font-mono">
@@ -248,7 +268,9 @@ export default function SkillsSettingsPage() {
                                 id="skill-upload-name"
                                 placeholder="e.g. code-reviewer"
                                 value={uploadName}
-                                onChange={(e) => setUploadName(e.target.value)}
+                                onChange={(e) => {
+                                    return setUploadName(e.target.value);
+                                }}
                             />
                             <p className="text-[11px] text-muted-foreground">
                                 Leave blank to use the name defined in the SKILL.md frontmatter.
@@ -261,7 +283,9 @@ export default function SkillsSettingsPage() {
                                 variant={uploadMode === 'file' ? 'default' : 'outline'}
                                 size="sm"
                                 className="h-7 text-xs"
-                                onClick={() => setUploadMode('file')}
+                                onClick={() => {
+                                    return setUploadMode('file');
+                                }}
                             >
                                 Archive / File (.zip, .md)
                             </Button>
@@ -270,7 +294,9 @@ export default function SkillsSettingsPage() {
                                 variant={uploadMode === 'text' ? 'default' : 'outline'}
                                 size="sm"
                                 className="h-7 text-xs"
-                                onClick={() => setUploadMode('text')}
+                                onClick={() => {
+                                    return setUploadMode('text');
+                                }}
                             >
                                 Paste SKILL.md
                             </Button>
@@ -305,7 +331,9 @@ export default function SkillsSettingsPage() {
                                         '---\nname: my-skill\ndescription: A helpful skill\n---\n# Instructions\n...'
                                     }
                                     value={pastedContent}
-                                    onChange={(e) => setPastedContent(e.target.value)}
+                                    onChange={(e) => {
+                                        return setPastedContent(e.target.value);
+                                    }}
                                     className="font-mono text-xs"
                                 />
                             </div>
@@ -317,7 +345,9 @@ export default function SkillsSettingsPage() {
                             type="button"
                             variant="outline"
                             size="sm"
-                            onClick={() => setIsUploadOpen(false)}
+                            onClick={() => {
+                                return setIsUploadOpen(false);
+                            }}
                             disabled={isSubmitting}
                         >
                             Cancel

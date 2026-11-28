@@ -37,8 +37,11 @@ const mockSkill: SkillManifest = {
 
 beforeAll(() => {
     global.ResizeObserver = class ResizeObserver {
+        // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
         observe() {}
+        // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
         unobserve() {}
+        // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
         disconnect() {}
     };
 });
@@ -47,10 +50,14 @@ describe('PersonaList component', () => {
     it('renders persona list with role, model, and skill badges', async () => {
         const appDataSource = createMockAppDataSource({
             persona: {
-                getAll: async () => [mockPersona],
+                getAll: async () => {
+                    return [mockPersona];
+                },
             },
             skill: {
-                getAll: async () => [mockSkill],
+                getAll: async () => {
+                    return [mockSkill];
+                },
             },
         });
 
@@ -70,10 +77,14 @@ describe('PersonaList component', () => {
     it('opens dialog with Identity, Intelligence, Skills, and Tools tabs', async () => {
         const appDataSource = createMockAppDataSource({
             persona: {
-                getAll: async () => [mockPersona],
+                getAll: async () => {
+                    return [mockPersona];
+                },
             },
             skill: {
-                getAll: async () => [mockSkill],
+                getAll: async () => {
+                    return [mockSkill];
+                },
             },
         });
 
@@ -105,6 +116,14 @@ describe('PersonaList component', () => {
         fireEvent.keyDown(skillsTab, { key: 'Enter' });
         fireEvent.click(skillsTab);
         expect(await screen.findByText('Specialized Agent Skills')).toBeInTheDocument();
+        const skillOption = await screen.findByRole('checkbox', { name: /egm-bootstrap/i });
+        expect(skillOption).toHaveAttribute('aria-checked', 'false');
+        fireEvent.keyDown(skillOption, { key: 'x' });
+        expect(skillOption).toHaveAttribute('aria-checked', 'false');
+        fireEvent.keyDown(skillOption, { key: ' ' });
+        expect(skillOption).toHaveAttribute('aria-checked', 'true');
+        fireEvent.keyDown(skillOption, { key: 'Enter' });
+        expect(skillOption).toHaveAttribute('aria-checked', 'false');
 
         // Switch to Tools tab
         const toolsTab = screen.getByRole('tab', { name: /tools/i });

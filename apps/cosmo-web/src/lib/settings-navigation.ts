@@ -113,7 +113,9 @@ export const workspaceSettingsSections: readonly NavSettingsSection[] = [
 ] as const;
 
 export function getVisibleSettingsSections(): readonly SettingsSection[] {
-    return settingsSections.filter((section) => !section.hidden);
+    return settingsSections.filter((section) => {
+        return !section.hidden;
+    });
 }
 
 function getDefaultSettingsSection(): SettingsSection {

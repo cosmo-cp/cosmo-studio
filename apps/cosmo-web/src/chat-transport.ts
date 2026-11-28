@@ -62,7 +62,7 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
         }
 
         const stream = new ReadableStream<UIMessageChunk>({
-            start(controller) {
+            start: function (controller) {
                 const abortSignal = options.abortSignal;
 
                 const onData = (chunk: unknown) => {
@@ -72,7 +72,7 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
                     cleanup();
                     controller.close();
                 };
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                // biome-ignore lint/suspicious/noExplicitAny: Electron errors have an unknown, variable shape.
                 const onError = (err: any) => {
                     cleanup();
                     // we don't know the structure of err, so being defensive
@@ -81,7 +81,7 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
                 };
                 const handleAbort = () => {
                     cleanup();
-                    window.api.streaming.abortMessage({ streamChannel });
+                    window.api.streaming.abortMessage({ streamChannel: streamChannel });
                     controller.error(new Error('Aborted by user'));
                 };
 
@@ -99,13 +99,13 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
 
                 try {
                     window.api.streaming.sendMessage({
-                        chatId,
-                        messages,
-                        streamChannel,
+                        chatId: chatId,
+                        messages: messages,
+                        streamChannel: streamChannel,
                         modelIdentifier: modelId,
-                        personaId,
-                        runtime,
-                        agentId,
+                        personaId: personaId,
+                        runtime: runtime,
+                        agentId: agentId,
                         agentCwd: metadata?.agentCwd ?? null,
                         workspaceId: metadata?.workspaceId ?? null,
                     });
@@ -119,7 +119,7 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
                     abortSignal.addEventListener('abort', handleAbort, { once: true });
                 }
             },
-            cancel() {
+            cancel: function () {
                 // Preserve in-flight generation when the UI disconnects (e.g. switching chats).
                 // Explicit user cancellation is handled via the abort signal path above.
                 cleanup();
@@ -137,16 +137,18 @@ export function createChatTransport(): ChatTransport<UIMessage> {
         const normalizedBase = apiBase.endsWith('/') ? apiBase.slice(0, -1) : apiBase;
         return new DefaultChatTransport({
             api: `${normalizedBase}/chat`,
-            prepareSendMessagesRequest: (options) => ({
-                body: {
-                    ...options.body,
-                    id: options.id,
-                    messages: options.messages,
-                    trigger: options.trigger,
-                    messageId: options.messageId,
-                    metadata: options.requestMetadata,
-                },
-            }),
+            prepareSendMessagesRequest: (options) => {
+                return {
+                    body: {
+                        ...options.body,
+                        id: options.id,
+                        messages: options.messages,
+                        trigger: options.trigger,
+                        messageId: options.messageId,
+                        metadata: options.requestMetadata,
+                    },
+                };
+            },
         });
     }
 

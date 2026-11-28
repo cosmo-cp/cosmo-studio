@@ -106,7 +106,7 @@ export async function installAcpBinary(distributions: Record<string, unknown>) {
                 },
             });
             if (/\.(tar\.bz2|tbz2)$/.test(name)) {
-                // eslint-disable-next-line @typescript-eslint/no-require-imports
+                // biome-ignore lint/style/noCommonJs: This dependency requires runtime loading.
                 const decompress = require('unbzip2-stream') as () => NodeJS.ReadWriteStream;
                 await pipeline(createReadStream(archive), decompress(), extractor);
             } else {

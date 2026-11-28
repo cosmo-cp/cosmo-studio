@@ -66,7 +66,9 @@ export function ChatHeader({
             }
         };
         window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
+        return () => {
+            return window.removeEventListener('keydown', handleKeyDown);
+        };
     }, []);
 
     useEffect(() => {
@@ -94,7 +96,9 @@ export function ChatHeader({
                 onSearch(searchQuery);
             }
         }, 300);
-        return () => clearTimeout(timeoutId);
+        return () => {
+            return clearTimeout(timeoutId);
+        };
     }, [searchQuery, isSearchOpen, onSearch]);
 
     const handleCloseSearch = () => {
@@ -138,7 +142,9 @@ export function ChatHeader({
                         <Input
                             ref={titleInputRef}
                             value={titleInput}
-                            onChange={(e) => setTitleInput(e.target.value)}
+                            onChange={(e) => {
+                                return setTitleInput(e.target.value);
+                            }}
                             onKeyDown={(e) => {
                                 if (e.key === 'Enter') handleSaveTitle();
                                 if (e.key === 'Escape') handleCancelTitle();
@@ -259,7 +265,11 @@ export function ChatHeader({
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => setIsSearchOpen(true)}>
+                                <DropdownMenuItem
+                                    onClick={() => {
+                                        return setIsSearchOpen(true);
+                                    }}
+                                >
                                     <Search className="mr-2 h-4 w-4" />
                                     <span>Search</span>
                                     <span className="ml-auto text-xs text-muted-foreground">⌘F</span>

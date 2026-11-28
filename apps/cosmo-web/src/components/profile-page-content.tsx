@@ -62,7 +62,9 @@ function ProfileForm({ defaultName, defaultPhoto, initials, isPending, onSave }:
         try {
             await onSave(trimmed, photo);
             setIsSaved(true);
-            setTimeout(() => setIsSaved(false), 3000);
+            setTimeout(() => {
+                return setIsSaved(false);
+            }, 3000);
         } catch (error) {
             console.error('Failed to save profile:', error);
         }
@@ -92,7 +94,7 @@ function ProfileForm({ defaultName, defaultPhoto, initials, isPending, onSave }:
                         <div className="flex items-center gap-5">
                             <div className="size-20 shrink-0 rounded-full border-2 border-border/60 bg-amber-600 text-white flex items-center justify-center font-bold text-xl shadow-xs overflow-hidden">
                                 {photo ? (
-                                    /* eslint-disable-next-line @next/next/no-img-element */
+                                    /* biome-ignore lint/performance/noImgElement: The image source is supplied at runtime. */
                                     <img src={photo} alt="Profile photo" className="size-full object-cover" />
                                 ) : (
                                     <span>{displayInitials}</span>
@@ -113,7 +115,9 @@ function ProfileForm({ defaultName, defaultPhoto, initials, isPending, onSave }:
                                         type="button"
                                         variant="outline"
                                         size="sm"
-                                        onClick={() => fileInputRef.current?.click()}
+                                        onClick={() => {
+                                            return fileInputRef.current?.click();
+                                        }}
                                         className="h-9 gap-1.5 cursor-pointer rounded-xl font-medium"
                                     >
                                         <Camera className="size-3.5" />
@@ -150,7 +154,9 @@ function ProfileForm({ defaultName, defaultPhoto, initials, isPending, onSave }:
                             id="display-name"
                             type="text"
                             value={name}
-                            onChange={(e) => setName(e.target.value)}
+                            onChange={(e) => {
+                                return setName(e.target.value);
+                            }}
                             placeholder="Enter your name"
                             required
                             disabled={isPending}
@@ -214,7 +220,7 @@ export function ProfilePageContent() {
             initials={user?.initials || 'GA'}
             isPending={isPending}
             onSave={async (name, photo) => {
-                await saveProfile({ name, photo });
+                await saveProfile({ name: name, photo: photo });
             }}
         />
     );

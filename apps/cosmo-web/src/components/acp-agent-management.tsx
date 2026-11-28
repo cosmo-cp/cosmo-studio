@@ -62,7 +62,12 @@ export function AcpAgentManagement() {
                             Manage local ACP agents for chat and workflow execution.
                         </p>
                     </div>
-                    <Button onClick={() => setRegistryDialogOpen(true)} className="self-start sm:self-auto">
+                    <Button
+                        onClick={() => {
+                            return setRegistryDialogOpen(true);
+                        }}
+                        className="self-start sm:self-auto"
+                    >
                         <Download className="size-4" />
                         Registry
                     </Button>
@@ -85,89 +90,101 @@ export function AcpAgentManagement() {
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {agents.map((agent) => (
-                                    <TableRow key={agent.id}>
-                                        <TableCell>
-                                            <Switch
-                                                size="sm"
-                                                checked={agent.enabled}
-                                                onCheckedChange={() => void toggleAgent(agent)}
-                                                aria-label={`Toggle ${agent.name}`}
-                                            />
-                                        </TableCell>
-                                        <TableCell>
-                                            <div className="flex flex-col gap-1">
-                                                <span className="font-medium">{agent.name}</span>
-                                                <div className="flex flex-wrap gap-1">
-                                                    <Badge variant="outline">{agent.source}</Badge>
-                                                    <Badge
-                                                        variant={
-                                                            agent.installStatus === 'installed'
-                                                                ? 'secondary'
-                                                                : 'outline'
-                                                        }
-                                                    >
-                                                        {agent.installStatus}
-                                                    </Badge>
-                                                    {agent.authMethodId ? (
-                                                        <Badge variant="outline">{agent.authMethodId}</Badge>
-                                                    ) : null}
+                                {agents.map((agent) => {
+                                    return (
+                                        <TableRow key={agent.id}>
+                                            <TableCell>
+                                                <Switch
+                                                    size="sm"
+                                                    checked={agent.enabled}
+                                                    onCheckedChange={() => {
+                                                        return void toggleAgent(agent);
+                                                    }}
+                                                    aria-label={`Toggle ${agent.name}`}
+                                                />
+                                            </TableCell>
+                                            <TableCell>
+                                                <div className="flex flex-col gap-1">
+                                                    <span className="font-medium">{agent.name}</span>
+                                                    <div className="flex flex-wrap gap-1">
+                                                        <Badge variant="outline">{agent.source}</Badge>
+                                                        <Badge
+                                                            variant={
+                                                                agent.installStatus === 'installed'
+                                                                    ? 'secondary'
+                                                                    : 'outline'
+                                                            }
+                                                        >
+                                                            {agent.installStatus}
+                                                        </Badge>
+                                                        {agent.authMethodId ? (
+                                                            <Badge variant="outline">{agent.authMethodId}</Badge>
+                                                        ) : null}
+                                                    </div>
                                                 </div>
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="max-w-65 truncate font-mono text-xs">
-                                            {[agent.command, ...agent.args].join(' ')}
-                                        </TableCell>
-                                        <TableCell className="max-w-55 truncate text-xs text-muted-foreground">
-                                            {agent.defaultWorkspaceId
-                                                ? workspaces.find((w) => w.id === agent.defaultWorkspaceId)?.name ||
-                                                  agent.defaultCwd ||
-                                                  'Not set'
-                                                : agent.defaultCwd || 'Not set'}
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                            <Tooltip>
-                                                <TooltipTrigger asChild>
-                                                    <Button
-                                                        aria-label={`Test ${agent.name}`}
-                                                        size="icon"
-                                                        variant="ghost"
-                                                        onClick={() => void testAgent(agent)}
-                                                    >
-                                                        <TestTube2 className="size-4" />
-                                                    </Button>
-                                                </TooltipTrigger>
-                                                <TooltipContent side="top">Test connection</TooltipContent>
-                                            </Tooltip>
-                                            <Tooltip>
-                                                <TooltipTrigger asChild>
-                                                    <Button
-                                                        aria-label={`Edit ${agent.name}`}
-                                                        size="icon"
-                                                        variant="ghost"
-                                                        onClick={() => editAgent(agent)}
-                                                    >
-                                                        <Pencil className="size-4" />
-                                                    </Button>
-                                                </TooltipTrigger>
-                                                <TooltipContent side="top">Edit agent</TooltipContent>
-                                            </Tooltip>
-                                            <Tooltip>
-                                                <TooltipTrigger asChild>
-                                                    <Button
-                                                        aria-label={`Delete ${agent.name}`}
-                                                        size="icon"
-                                                        variant="ghost"
-                                                        onClick={() => void deleteAgent(agent.id)}
-                                                    >
-                                                        <Trash2 className="size-4" />
-                                                    </Button>
-                                                </TooltipTrigger>
-                                                <TooltipContent side="top">Delete agent</TooltipContent>
-                                            </Tooltip>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
+                                            </TableCell>
+                                            <TableCell className="max-w-65 truncate font-mono text-xs">
+                                                {[agent.command, ...agent.args].join(' ')}
+                                            </TableCell>
+                                            <TableCell className="max-w-55 truncate text-xs text-muted-foreground">
+                                                {agent.defaultWorkspaceId
+                                                    ? workspaces.find((w) => {
+                                                          return w.id === agent.defaultWorkspaceId;
+                                                      })?.name ||
+                                                      agent.defaultCwd ||
+                                                      'Not set'
+                                                    : agent.defaultCwd || 'Not set'}
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                <Tooltip>
+                                                    <TooltipTrigger asChild>
+                                                        <Button
+                                                            aria-label={`Test ${agent.name}`}
+                                                            size="icon"
+                                                            variant="ghost"
+                                                            onClick={() => {
+                                                                return void testAgent(agent);
+                                                            }}
+                                                        >
+                                                            <TestTube2 className="size-4" />
+                                                        </Button>
+                                                    </TooltipTrigger>
+                                                    <TooltipContent side="top">Test connection</TooltipContent>
+                                                </Tooltip>
+                                                <Tooltip>
+                                                    <TooltipTrigger asChild>
+                                                        <Button
+                                                            aria-label={`Edit ${agent.name}`}
+                                                            size="icon"
+                                                            variant="ghost"
+                                                            onClick={() => {
+                                                                return editAgent(agent);
+                                                            }}
+                                                        >
+                                                            <Pencil className="size-4" />
+                                                        </Button>
+                                                    </TooltipTrigger>
+                                                    <TooltipContent side="top">Edit agent</TooltipContent>
+                                                </Tooltip>
+                                                <Tooltip>
+                                                    <TooltipTrigger asChild>
+                                                        <Button
+                                                            aria-label={`Delete ${agent.name}`}
+                                                            size="icon"
+                                                            variant="ghost"
+                                                            onClick={() => {
+                                                                return void deleteAgent(agent.id);
+                                                            }}
+                                                        >
+                                                            <Trash2 className="size-4" />
+                                                        </Button>
+                                                    </TooltipTrigger>
+                                                    <TooltipContent side="top">Delete agent</TooltipContent>
+                                                </Tooltip>
+                                            </TableCell>
+                                        </TableRow>
+                                    );
+                                })}
                             </TableBody>
                         </Table>
                     </div>
@@ -183,7 +200,9 @@ export function AcpAgentManagement() {
                         </DialogHeader>
                         <form
                             className="flex min-h-0 flex-1 flex-col gap-4"
-                            onSubmit={(event) => void updateAgent(event)}
+                            onSubmit={(event) => {
+                                return void updateAgent(event);
+                            }}
                         >
                             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
                                 <div className="grid gap-3 sm:grid-cols-2">
@@ -194,7 +213,9 @@ export function AcpAgentManagement() {
                                         <Input
                                             id="edit-agent-name"
                                             value={editForm.name}
-                                            onChange={(event) => setEditForm({ ...editForm, name: event.target.value })}
+                                            onChange={(event) => {
+                                                return setEditForm({ ...editForm, name: event.target.value });
+                                            }}
                                         />
                                     </div>
                                     <div className="space-y-2">
@@ -204,9 +225,9 @@ export function AcpAgentManagement() {
                                         <Input
                                             id="edit-agent-command"
                                             value={editForm.command}
-                                            onChange={(event) =>
-                                                setEditForm({ ...editForm, command: event.target.value })
-                                            }
+                                            onChange={(event) => {
+                                                return setEditForm({ ...editForm, command: event.target.value });
+                                            }}
                                         />
                                     </div>
                                 </div>
@@ -219,7 +240,9 @@ export function AcpAgentManagement() {
                                             <WorkspaceSelector
                                                 value={editForm.defaultWorkspaceId}
                                                 onChange={(wsId) => {
-                                                    const ws = workspaces.find((w) => w.id === wsId);
+                                                    const ws = workspaces.find((w) => {
+                                                        return w.id === wsId;
+                                                    });
                                                     setEditForm({
                                                         ...editForm,
                                                         defaultWorkspaceId: wsId,
@@ -236,9 +259,9 @@ export function AcpAgentManagement() {
                                                 value={editForm.defaultCwd}
                                                 onChange={(event) => {
                                                     const val = event.target.value;
-                                                    const matched = workspaces.find(
-                                                        (w) => w.canonicalPath === val || w.rawPath === val,
-                                                    );
+                                                    const matched = workspaces.find((w) => {
+                                                        return w.canonicalPath === val || w.rawPath === val;
+                                                    });
                                                     setEditForm({
                                                         ...editForm,
                                                         defaultCwd: val,
@@ -255,9 +278,9 @@ export function AcpAgentManagement() {
                                         <Input
                                             id="edit-agent-auth"
                                             value={editForm.authMethodId}
-                                            onChange={(event) =>
-                                                setEditForm({ ...editForm, authMethodId: event.target.value })
-                                            }
+                                            onChange={(event) => {
+                                                return setEditForm({ ...editForm, authMethodId: event.target.value });
+                                            }}
                                         />
                                     </div>
                                 </div>
@@ -268,9 +291,9 @@ export function AcpAgentManagement() {
                                     <Textarea
                                         id="edit-agent-description"
                                         value={editForm.description}
-                                        onChange={(event) =>
-                                            setEditForm({ ...editForm, description: event.target.value })
-                                        }
+                                        onChange={(event) => {
+                                            return setEditForm({ ...editForm, description: event.target.value });
+                                        }}
                                     />
                                 </div>
                                 <div className="space-y-2">
@@ -281,7 +304,9 @@ export function AcpAgentManagement() {
                                         className="font-mono text-xs"
                                         id="edit-agent-args"
                                         value={editForm.argsJson}
-                                        onChange={(event) => setEditForm({ ...editForm, argsJson: event.target.value })}
+                                        onChange={(event) => {
+                                            return setEditForm({ ...editForm, argsJson: event.target.value });
+                                        }}
                                     />
                                 </div>
                                 <div className="space-y-2">
@@ -293,7 +318,9 @@ export function AcpAgentManagement() {
                                         id="edit-agent-env"
                                         placeholder='{"TOKEN":"new-value"}'
                                         value={editForm.envJson}
-                                        onChange={(event) => setEditForm({ ...editForm, envJson: event.target.value })}
+                                        onChange={(event) => {
+                                            return setEditForm({ ...editForm, envJson: event.target.value });
+                                        }}
                                     />
                                     <p className="text-xs text-muted-foreground">
                                         {editingAgent?.envKeys.length
@@ -306,7 +333,9 @@ export function AcpAgentManagement() {
                                 <Button
                                     type="button"
                                     variant="outline"
-                                    onClick={() => handleEditDialogOpenChange(false)}
+                                    onClick={() => {
+                                        return handleEditDialogOpenChange(false);
+                                    }}
                                 >
                                     Cancel
                                 </Button>
@@ -329,11 +358,15 @@ export function AcpAgentManagement() {
                                     className="min-w-0 sm:max-w-sm"
                                     placeholder="Search agents"
                                     value={search}
-                                    onChange={(event) => setSearch(event.target.value)}
+                                    onChange={(event) => {
+                                        return setSearch(event.target.value);
+                                    }}
                                 />
                                 <Button
                                     variant="outline"
-                                    onClick={() => void refreshRegistry()}
+                                    onClick={() => {
+                                        return void refreshRegistry();
+                                    }}
                                     disabled={isRegistryLoading}
                                     className="sm:ml-auto"
                                 >
@@ -406,16 +439,21 @@ export function AcpAgentManagement() {
                                                                 size="sm"
                                                                 variant="outline"
                                                                 disabled={installingRegistryId !== null}
-                                                                onClick={() =>
-                                                                    void uninstallRegistryAgent(agent.id, installed.id)
-                                                                }
+                                                                onClick={() => {
+                                                                    return void uninstallRegistryAgent(
+                                                                        agent.id,
+                                                                        installed.id,
+                                                                    );
+                                                                }}
                                                             >
                                                                 {installing ? 'Uninstalling' : 'Uninstall'}
                                                             </Button>
                                                         ) : installable ? (
                                                             <Button
                                                                 size="sm"
-                                                                onClick={() => void installRegistryAgent(agent)}
+                                                                onClick={() => {
+                                                                    return void installRegistryAgent(agent);
+                                                                }}
                                                                 disabled={installingRegistryId !== null}
                                                             >
                                                                 {installing ? (

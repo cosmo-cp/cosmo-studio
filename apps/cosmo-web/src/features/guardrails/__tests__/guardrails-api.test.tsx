@@ -41,7 +41,12 @@ describe('guardrails-api hooks', () => {
             guardrails: { getConfig: getConfigMock },
         });
 
-        const { result } = renderHook(() => useGetGuardrailsConfigQuery(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useGetGuardrailsConfigQuery();
+            },
+            { wrapper: wrapper },
+        );
 
         await waitFor(() => {
             expect(result.current.data).toEqual(mockConfig);
@@ -59,7 +64,12 @@ describe('guardrails-api hooks', () => {
             guardrails: { saveConfig: saveMock },
         });
 
-        const { result } = renderHook(() => useSaveGuardrailsConfigMutation(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useSaveGuardrailsConfigMutation();
+            },
+            { wrapper: wrapper },
+        );
 
         let res: { data?: GuardrailsConfigView; error?: string } | undefined;
         await act(async () => {
@@ -97,7 +107,12 @@ describe('guardrails-api hooks', () => {
             guardrails: { evaluate: evalMock },
         });
 
-        const { result } = renderHook(() => useEvaluateGuardrailsMutation(), { wrapper });
+        const { result } = renderHook(
+            () => {
+                return useEvaluateGuardrailsMutation();
+            },
+            { wrapper: wrapper },
+        );
 
         let res: { data?: GuardrailsEvaluateResult; error?: string } | undefined;
         await act(async () => {

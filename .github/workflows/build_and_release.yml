@@ -20,22 +20,28 @@ jobs:
             - name: Checkout code
               uses: actions/checkout@v4
 
+            - name: Set up pnpm
+              uses: pnpm/action-setup@v4
+
             - name: Set up Node.js
               uses: actions/setup-node@v4
               with:
                   node-version: '26.13.0'
-                  cache: 'npm'
+                  cache: 'pnpm'
 
             - name: Install dependencies
-              run: npm ci
+              run: pnpm install --frozen-lockfile
+
+            - name: Check TypeScript
+              run: pnpm run typecheck
 
             - name: Run tests (coverage)
               if: matrix.os == 'ubuntu-latest'
-              run: npm run test:coverage
+              run: pnpm run test:coverage
 
             - name: Run tests
               if: matrix.os != 'ubuntu-latest'
-              run: npm run test
+              run: pnpm run test
 
             - name: Upload coverage artifacts
               if: matrix.os == 'ubuntu-latest'
@@ -93,7 +99,7 @@ jobs:
                   VERSION_NUMBER="${TAG_NAME#v}"
                   # Update version in root and desktop package.json from tag (don't commit)
                   npm version --no-git-tag-version "$VERSION_NUMBER"
-                  npm version --no-git-tag-version --workspace=cosmo-desktop "$VERSION_NUMBER"
+                  npm --prefix apps/cosmo-desktop version --no-git-tag-version "$VERSION_NUMBER"
             - name: Check Apple release env vars
               if: runner.os == 'macOS'
               env:
@@ -118,4 +124,4 @@ jobs:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
                   ENABLE_MAC_SIGNING: ${{ runner.os == 'macOS' && 'true' || 'false' }}
               #publish internally calls `make` command that builds distributable
-              run: npm run publish
+              run: pnpm run publish

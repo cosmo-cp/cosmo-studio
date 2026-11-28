@@ -26,7 +26,9 @@ export function GuardrailsManagement() {
                     </div>
                     <Switch
                         checked={formState.enabled}
-                        onCheckedChange={(checked) => updateField('enabled', checked)}
+                        onCheckedChange={(checked) => {
+                            return updateField('enabled', checked);
+                        }}
                         aria-label="Toggle Master Guardrails Enforcement"
                     />
                 </CardContent>
@@ -77,7 +79,9 @@ export function GuardrailsManagement() {
 
                             <Switch
                                 checked={formState.injectionEnabled}
-                                onCheckedChange={(checked) => updateField('injectionEnabled', checked)}
+                                onCheckedChange={(checked) => {
+                                    return updateField('injectionEnabled', checked);
+                                }}
                                 aria-label="Toggle Prompt Injection Defense"
                             />
                         </div>
@@ -96,7 +100,9 @@ export function GuardrailsManagement() {
                                         size="sm"
                                         variant={formState.injectionMode === 'heuristic' ? 'default' : 'outline'}
                                         className="flex-1 text-xs h-7 px-2"
-                                        onClick={() => updateField('injectionMode', 'heuristic')}
+                                        onClick={() => {
+                                            return updateField('injectionMode', 'heuristic');
+                                        }}
                                     >
                                         Heuristic (Fuzzy)
                                     </Button>
@@ -105,7 +111,9 @@ export function GuardrailsManagement() {
                                         size="sm"
                                         variant={formState.injectionMode === 'pattern' ? 'default' : 'outline'}
                                         className="flex-1 text-xs h-7 px-2"
-                                        onClick={() => updateField('injectionMode', 'pattern')}
+                                        onClick={() => {
+                                            return updateField('injectionMode', 'pattern');
+                                        }}
                                     >
                                         Pattern (Regex)
                                     </Button>
@@ -124,7 +132,9 @@ export function GuardrailsManagement() {
                                     max={0.95}
                                     step={0.05}
                                     value={[formState.injectionThreshold]}
-                                    onValueChange={(vals) => updateField('injectionThreshold', vals[0])}
+                                    onValueChange={(vals) => {
+                                        return updateField('injectionThreshold', vals[0]);
+                                    }}
                                     className="py-1"
                                 />
                                 <div className="flex justify-between text-[10px] text-muted-foreground">
@@ -157,7 +167,9 @@ export function GuardrailsManagement() {
 
                             <Switch
                                 checked={formState.leakageEnabled}
-                                onCheckedChange={(checked) => updateField('leakageEnabled', checked)}
+                                onCheckedChange={(checked) => {
+                                    return updateField('leakageEnabled', checked);
+                                }}
                                 aria-label="Toggle Prompt Leakage Defense"
                             />
                         </div>
@@ -176,7 +188,9 @@ export function GuardrailsManagement() {
                                         size="sm"
                                         variant={formState.leakageMode === 'heuristic' ? 'default' : 'outline'}
                                         className="flex-1 text-xs h-7 px-2"
-                                        onClick={() => updateField('leakageMode', 'heuristic')}
+                                        onClick={() => {
+                                            return updateField('leakageMode', 'heuristic');
+                                        }}
                                     >
                                         Heuristic (Fuzzy)
                                     </Button>
@@ -185,7 +199,9 @@ export function GuardrailsManagement() {
                                         size="sm"
                                         variant={formState.leakageMode === 'pattern' ? 'default' : 'outline'}
                                         className="flex-1 text-xs h-7 px-2"
-                                        onClick={() => updateField('leakageMode', 'pattern')}
+                                        onClick={() => {
+                                            return updateField('leakageMode', 'pattern');
+                                        }}
                                     >
                                         Pattern (Regex)
                                     </Button>
@@ -204,7 +220,9 @@ export function GuardrailsManagement() {
                                     max={0.95}
                                     step={0.05}
                                     value={[formState.leakageThreshold]}
-                                    onValueChange={(vals) => updateField('leakageThreshold', vals[0])}
+                                    onValueChange={(vals) => {
+                                        return updateField('leakageThreshold', vals[0]);
+                                    }}
                                     className="py-1"
                                 />
                                 <div className="flex justify-between text-[10px] text-muted-foreground">
@@ -237,7 +255,9 @@ export function GuardrailsManagement() {
 
                             <Switch
                                 checked={formState.piiEnabled}
-                                onCheckedChange={(checked) => updateField('piiEnabled', checked)}
+                                onCheckedChange={(checked) => {
+                                    return updateField('piiEnabled', checked);
+                                }}
                                 aria-label="Toggle PII Privacy Protection"
                             />
                         </div>
@@ -256,7 +276,9 @@ export function GuardrailsManagement() {
                                         size="sm"
                                         variant={formState.piiMode === 'redact' ? 'default' : 'outline'}
                                         className="flex-1 text-xs h-7 px-2"
-                                        onClick={() => updateField('piiMode', 'redact')}
+                                        onClick={() => {
+                                            return updateField('piiMode', 'redact');
+                                        }}
                                     >
                                         Redact & Mask
                                     </Button>
@@ -265,7 +287,9 @@ export function GuardrailsManagement() {
                                         size="sm"
                                         variant={formState.piiMode === 'block' ? 'default' : 'outline'}
                                         className="flex-1 text-xs h-7 px-2"
-                                        onClick={() => updateField('piiMode', 'block')}
+                                        onClick={() => {
+                                            return updateField('piiMode', 'block');
+                                        }}
                                     >
                                         Block Message
                                     </Button>
@@ -300,7 +324,9 @@ export function GuardrailsManagement() {
 
                             <Switch
                                 checked={formState.secretEnabled}
-                                onCheckedChange={(checked) => updateField('secretEnabled', checked)}
+                                onCheckedChange={(checked) => {
+                                    return updateField('secretEnabled', checked);
+                                }}
                                 aria-label="Toggle Secret & Credential Shield"
                             />
                         </div>
@@ -319,7 +345,9 @@ export function GuardrailsManagement() {
                                         size="sm"
                                         variant={formState.secretMode === 'block' ? 'default' : 'outline'}
                                         className="flex-1 text-xs h-7 px-2"
-                                        onClick={() => updateField('secretMode', 'block')}
+                                        onClick={() => {
+                                            return updateField('secretMode', 'block');
+                                        }}
                                     >
                                         Block Message
                                     </Button>
@@ -328,7 +356,9 @@ export function GuardrailsManagement() {
                                         size="sm"
                                         variant={formState.secretMode === 'redact' ? 'default' : 'outline'}
                                         className="flex-1 text-xs h-7 px-2"
-                                        onClick={() => updateField('secretMode', 'redact')}
+                                        onClick={() => {
+                                            return updateField('secretMode', 'redact');
+                                        }}
                                     >
                                         Redact & Mask
                                     </Button>

@@ -35,9 +35,16 @@ export function useWorkflowPageState() {
     const [createWorkflowMutation] = useCreateWorkflowMutation();
     const [deleteWorkflowMutation] = useDeleteWorkflowMutation();
 
-    const workflows = useMemo(() => workflowData.map(toWorkflowListItem), [workflowData]);
+    const workflows = useMemo(() => {
+        return workflowData.map(toWorkflowListItem);
+    }, [workflowData]);
     const normalizedSearchQuery = searchQuery.trim().toLowerCase();
-    const selectedWorkflow = workflows.find((workflow) => workflow.id === selectedWorkflowId) ?? workflows[0] ?? null;
+    const selectedWorkflow =
+        workflows.find((workflow) => {
+            return workflow.id === selectedWorkflowId;
+        }) ??
+        workflows[0] ??
+        null;
     const visibleWorkflows =
         normalizedSearchQuery.length > 0
             ? workflows.filter((workflow) => {
@@ -76,16 +83,18 @@ export function useWorkflowPageState() {
     };
 
     return {
-        workflows,
-        visibleWorkflows,
-        selectedWorkflow,
-        pendingDeleteWorkflow,
+        workflows: workflows,
+        visibleWorkflows: visibleWorkflows,
+        selectedWorkflow: selectedWorkflow,
+        pendingDeleteWorkflow: pendingDeleteWorkflow,
         hasWorkflows: workflows.length > 0,
         searchWorkflows: setSearchQuery,
         selectWorkflow: setSelectedWorkflowId,
         requestDeleteWorkflow: setPendingDeleteWorkflow,
-        clearPendingDeleteWorkflow: () => setPendingDeleteWorkflow(null),
-        createWorkflow,
-        confirmDeleteWorkflow,
+        clearPendingDeleteWorkflow: () => {
+            return setPendingDeleteWorkflow(null);
+        },
+        createWorkflow: createWorkflow,
+        confirmDeleteWorkflow: confirmDeleteWorkflow,
     };
 }

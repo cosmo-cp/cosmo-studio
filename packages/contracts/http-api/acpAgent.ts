@@ -1,10 +1,10 @@
 import type {
     AcpAgentCreateInput,
-    AcpAgentTestResult,
     AcpAgentUpdateInput,
     AcpAgentView,
     AcpRegistryInstallInput,
     AcpRegistryView,
+    AcpAgentTestResult,
 } from 'core/dto';
 import type { AcpAgentApi } from '../contracts/acpAgent';
 import { callRpc } from './common';

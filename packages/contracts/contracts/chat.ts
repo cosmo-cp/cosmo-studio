@@ -1,4 +1,4 @@
-import type { AgentIdentifier, Chat, ChatWithMessages, ModelIdentifier, NewChat, PersonaIdentifier } from 'core/dto';
+import type { NewChat, Chat, ChatWithMessages, ModelIdentifier, AgentIdentifier, PersonaIdentifier } from 'core/dto';
 
 export interface ChatApi {
     getAllChats(searchQuery: string | null): Promise<Chat[]>;

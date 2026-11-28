@@ -53,7 +53,7 @@ export const ModelSelectorLogo = ({ provider, className, ...props }: ModelSelect
     }
 
     return (
-        // eslint-disable-next-line @next/next/no-img-element
+        // biome-ignore lint/performance/noImgElement: The image source is supplied at runtime.
         <img
             {...props}
             alt={`${provider} logo`}

@@ -2,25 +2,36 @@ import type { AppDataSource } from '@/lib/store/app-data-source';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatSessionRegistry } from '../chat-session-registry';
 
-const streams = vi.hoisted(() => new Map<string, ReadableStreamDefaultController>());
-vi.mock('@/chat-transport', () => ({
-    createChatTransport: () => ({
-        sendMessages: ({ chatId, abortSignal }: { chatId: string; abortSignal?: AbortSignal }) =>
-            Promise.resolve(
-                new ReadableStream({
-                    start(controller) {
-                        streams.set(chatId, controller);
-                        abortSignal?.addEventListener(
-                            'abort',
-                            () => controller.error(new DOMException('Stopped', 'AbortError')),
-                            { once: true },
-                        );
-                    },
-                }),
-            ),
-        reconnectToStream: () => Promise.resolve(null),
-    }),
-}));
+const streams = vi.hoisted(() => {
+    return new Map<string, ReadableStreamDefaultController>();
+});
+vi.mock('@/chat-transport', () => {
+    return {
+        createChatTransport: () => {
+            return {
+                sendMessages: ({ chatId, abortSignal }: { chatId: string; abortSignal?: AbortSignal }) => {
+                    return Promise.resolve(
+                        new ReadableStream({
+                            start: function (controller) {
+                                streams.set(chatId, controller);
+                                abortSignal?.addEventListener(
+                                    'abort',
+                                    () => {
+                                        return controller.error(new DOMException('Stopped', 'AbortError'));
+                                    },
+                                    { once: true },
+                                );
+                            },
+                        }),
+                    );
+                },
+                reconnectToStream: () => {
+                    return Promise.resolve(null);
+                },
+            };
+        },
+    };
+});
 
 function setup() {
     const backend = {
@@ -28,10 +39,12 @@ function setup() {
         chat: { updateChat: vi.fn().mockResolvedValue(undefined) },
     } as unknown as AppDataSource;
     const changed = vi.fn();
-    return { backend, changed, registry: new ChatSessionRegistry(backend, changed) };
+    return { backend: backend, changed: changed, registry: new ChatSessionRegistry(backend, changed) };
 }
 
-beforeEach(() => streams.clear());
+beforeEach(() => {
+    return streams.clear();
+});
 
 describe('ChatSessionRegistry', () => {
     it('keeps independent sessions and active streams across acquisitions', async () => {
@@ -42,19 +55,23 @@ describe('ChatSessionRegistry', () => {
         expect(backend.message.getByChat).toHaveBeenCalledTimes(2);
         const first = one.sendMessage({ text: 'first' });
         const second = two.sendMessage({ text: 'second' });
-        await vi.waitFor(() => expect(streams.size).toBe(2));
+        await vi.waitFor(() => {
+            return expect(streams.size).toBe(2);
+        });
         expect(registry.isRunning('one')).toBe(true);
         expect(registry.isRunning('two')).toBe(true);
         streams.get('one')!.enqueue({ type: 'start', messageId: 'answer' });
         streams.get('one')!.enqueue({ type: 'text-start', id: 'part' });
         streams.get('one')!.enqueue({ type: 'text-delta', id: 'part', delta: 'still running' });
-        await vi.waitFor(() =>
-            expect(
-                one.messages.some((message) =>
-                    message.parts.some((part) => part.type === 'text' && part.text === 'still running'),
-                ),
-            ).toBe(true),
-        );
+        await vi.waitFor(() => {
+            return expect(
+                one.messages.some((message) => {
+                    return message.parts.some((part) => {
+                        return part.type === 'text' && part.text === 'still running';
+                    });
+                }),
+            ).toBe(true);
+        });
         expect((await registry.acquire('one')).messages).toEqual(one.messages);
         streams.get('one')!.close();
         await first;
@@ -85,7 +102,9 @@ describe('ChatSessionRegistry', () => {
         const two = await registry.acquire('two');
         const first = one.sendMessage({ text: 'first' });
         const second = two.sendMessage({ text: 'second' });
-        await vi.waitFor(() => expect(streams.size).toBe(2));
+        await vi.waitFor(() => {
+            return expect(streams.size).toBe(2);
+        });
         await registry.beginDeletion('one');
         await first;
         expect(registry.isRunning('one')).toBe(false);
@@ -139,7 +158,9 @@ describe('ChatSessionRegistry', () => {
 
         const session = await registry.acquire('chat-empty-update');
         const pending = session.sendMessage({ text: 'follow up' });
-        await vi.waitFor(() => expect(streams.has('chat-empty-update')).toBe(true));
+        await vi.waitFor(() => {
+            return expect(streams.has('chat-empty-update')).toBe(true);
+        });
 
         streams.get('chat-empty-update')!.enqueue({ type: 'start', messageId: 'a2' });
         streams.get('chat-empty-update')!.close();

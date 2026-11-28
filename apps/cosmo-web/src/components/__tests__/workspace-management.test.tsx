@@ -25,7 +25,9 @@ describe('WorkspaceManagement', () => {
     it('renders empty state when no workspaces are registered', async () => {
         const appDataSource = createMockAppDataSource({
             workspace: {
-                list: async () => [],
+                list: async () => {
+                    return [];
+                },
             },
         });
 
@@ -44,7 +46,9 @@ describe('WorkspaceManagement', () => {
     it('renders workspace list table with registered workspaces', async () => {
         const appDataSource = createMockAppDataSource({
             workspace: {
-                list: async () => [mockWorkspace],
+                list: async () => {
+                    return [mockWorkspace];
+                },
             },
         });
 
@@ -74,7 +78,9 @@ describe('WorkspaceManagement', () => {
 
         const appDataSource = createMockAppDataSource({
             workspace: {
-                list: async () => [],
+                list: async () => {
+                    return [];
+                },
                 create: createMock,
             },
         });
@@ -120,7 +126,9 @@ describe('WorkspaceManagement', () => {
 
         const appDataSource = createMockAppDataSource({
             workspace: {
-                list: async () => [mockWorkspace],
+                list: async () => {
+                    return [mockWorkspace];
+                },
                 update: updateMock,
             },
         });
@@ -160,7 +168,9 @@ describe('WorkspaceManagement', () => {
 
         const appDataSource = createMockAppDataSource({
             workspace: {
-                list: async () => [mockWorkspace],
+                list: async () => {
+                    return [mockWorkspace];
+                },
                 delete: deleteMock,
             },
         });
@@ -206,7 +216,9 @@ describe('WorkspaceManagement', () => {
 
         const appDataSource = createMockAppDataSource({
             workspace: {
-                list: async () => [mockWorkspace],
+                list: async () => {
+                    return [mockWorkspace];
+                },
                 checkAllReachability: checkAllMock,
                 checkReachability: checkSingleMock,
             },
@@ -246,7 +258,9 @@ describe('WorkspaceManagement', () => {
         const pickFolderMock = vi.fn().mockResolvedValue('/Users/test/projects/picked');
         const appDataSource = createMockAppDataSource({
             workspace: {
-                list: async () => [],
+                list: async () => {
+                    return [];
+                },
                 pickFolder: pickFolderMock,
             },
         });
@@ -287,7 +301,9 @@ describe('WorkspaceManagement', () => {
 
         const appDataSource = createMockAppDataSource({
             workspace: {
-                list: async () => [mockWorkspace],
+                list: async () => {
+                    return [mockWorkspace];
+                },
             },
         });
 

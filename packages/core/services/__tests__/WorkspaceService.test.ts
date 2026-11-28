@@ -48,6 +48,8 @@ describe('WorkspaceService', () => {
             {
                 id: '1',
                 name: 'ws1',
+                organizationId: null,
+                userId: null,
                 canonicalPath: '/p1',
                 rawPath: '/p1',
                 createdAt: new Date(),
@@ -65,6 +67,8 @@ describe('WorkspaceService', () => {
         const fakeWs: Workspace = {
             id: 'ws-123',
             name: 'ws1',
+            organizationId: null,
+            userId: null,
             canonicalPath: '/p1',
             rawPath: '/p1',
             createdAt: new Date(),
@@ -130,6 +134,8 @@ describe('WorkspaceService', () => {
         mockRepo.findByCanonicalPath.mockResolvedValue({
             id: 'existing-id',
             name: 'Existing',
+            organizationId: null,
+            userId: null,
             canonicalPath: canonical,
             rawPath: tempDir,
             createdAt: new Date(),
@@ -144,6 +150,8 @@ describe('WorkspaceService', () => {
         const existing: Workspace = {
             id: 'ws-1',
             name: 'Old Name',
+            organizationId: null,
+            userId: null,
             canonicalPath: canonical,
             rawPath: tempDir,
             createdAt: new Date(),
@@ -162,6 +170,8 @@ describe('WorkspaceService', () => {
         const existing: Workspace = {
             id: 'ws-1',
             name: 'WS1',
+            organizationId: null,
+            userId: null,
             canonicalPath: '/other/path',
             rawPath: '/other/path',
             createdAt: new Date(),
@@ -171,6 +181,8 @@ describe('WorkspaceService', () => {
         mockRepo.findByCanonicalPath.mockResolvedValue({
             id: 'ws-2',
             name: 'WS2',
+            organizationId: null,
+            userId: null,
             canonicalPath: canonical,
             rawPath: tempDir,
             createdAt: new Date(),
@@ -195,6 +207,8 @@ describe('WorkspaceService', () => {
         const existing: Workspace = {
             id: 'ws-1',
             name: 'WS1',
+            organizationId: null,
+            userId: null,
             canonicalPath: '/old/path',
             rawPath: '/old/path',
             createdAt: new Date(),
@@ -204,6 +218,8 @@ describe('WorkspaceService', () => {
         mockRepo.findByCanonicalPath.mockResolvedValue(undefined);
         mockRepo.update.mockResolvedValue({
             ...existing,
+            organizationId: null,
+            userId: null,
             canonicalPath: canonical,
             rawPath: tempDir,
         });
@@ -254,6 +270,8 @@ describe('WorkspaceService', () => {
             const validUuid = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
             mockRepo.getById.mockResolvedValue({
                 id: validUuid,
+                organizationId: null,
+                userId: null,
                 canonicalPath: canonical,
             });
 

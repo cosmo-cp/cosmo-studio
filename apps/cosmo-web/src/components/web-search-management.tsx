@@ -95,7 +95,12 @@ export function WebSearchManagement() {
                                                 <KeyRound className="size-4" aria-hidden="true" />
                                             </a>
                                         </Button>
-                                        <Button onClick={() => openDialog(provider.id)} size="sm">
+                                        <Button
+                                            onClick={() => {
+                                                return openDialog(provider.id);
+                                            }}
+                                            size="sm"
+                                        >
                                             {config ? provider.editLabel : provider.addLabel}
                                         </Button>
                                     </div>
@@ -103,12 +108,14 @@ export function WebSearchManagement() {
                             </CardHeader>
                             <CardContent className="space-y-6">
                                 <div className="grid gap-3 sm:grid-cols-2">
-                                    {provider.defaults.map((item) => (
-                                        <div key={item.label} className="rounded-lg border bg-background p-3">
-                                            <p className="text-xs text-muted-foreground">{item.label}</p>
-                                            <p className="mt-1 text-sm font-medium">{item.value}</p>
-                                        </div>
-                                    ))}
+                                    {provider.defaults.map((item) => {
+                                        return (
+                                            <div key={item.label} className="rounded-lg border bg-background p-3">
+                                                <p className="text-xs text-muted-foreground">{item.label}</p>
+                                                <p className="mt-1 text-sm font-medium">{item.value}</p>
+                                            </div>
+                                        );
+                                    })}
                                 </div>
 
                                 <div className="flex flex-col gap-4 rounded-lg border bg-secondary/30 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -144,14 +151,22 @@ export function WebSearchManagement() {
 
                                 {config && (
                                     <div className="flex flex-wrap gap-2">
-                                        <Button variant="outline" size="sm" onClick={() => openDialog(provider.id)}>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => {
+                                                return openDialog(provider.id);
+                                            }}
+                                        >
                                             Update settings
                                         </Button>
                                         <Button
                                             variant="outline"
                                             size="sm"
                                             className="text-destructive hover:text-destructive"
-                                            onClick={() => requestDeleteProvider(provider.id)}
+                                            onClick={() => {
+                                                return requestDeleteProvider(provider.id);
+                                            }}
                                         >
                                             <Trash2 className="size-4" aria-hidden="true" />
                                             Remove {provider.name}
@@ -204,7 +219,9 @@ export function WebSearchManagement() {
                                         : activeProvider?.emptyApiKeyPlaceholder
                                 }
                                 value={apiKey}
-                                onChange={(event) => setApiKey(event.target.value)}
+                                onChange={(event) => {
+                                    return setApiKey(event.target.value);
+                                }}
                             />
                             <p className="text-xs text-muted-foreground">
                                 {activeProviderConfig

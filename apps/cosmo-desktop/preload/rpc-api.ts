@@ -1,19 +1,19 @@
 import type { CosmoApi } from 'contracts/api';
-import { acpAgentApi as acpAgentRpcApi } from './api/acpAgent';
 import { chatApi as chatRpcApi } from './api/chat';
-import { commandApi as commandRpcApi } from './api/command';
-import { guardrailsApi as guardrailsRpcApi } from './api/guardrails';
-import { mcpServerApi as mcpServerRpcApi } from './api/mcpServer';
-import { messageApi as messageRpcApi } from './api/message';
 import { modelProviderApi as modelProviderRpcApi } from './api/modelProvider';
+import { messageApi as messageRpcApi } from './api/message';
 import { personaApi as personaRpcApi } from './api/persona';
 import { skillApi as skillRpcApi } from './api/skill';
-import { streamingApi } from './api/streaming';
-import { taskApi as taskRpcApi } from './api/task';
-import { userApi as userRpcApi } from './api/user';
+import { commandApi as commandRpcApi } from './api/command';
+import { mcpServerApi as mcpServerRpcApi } from './api/mcpServer';
 import { webSearchApi as webSearchRpcApi } from './api/webSearch';
 import { workflowApi as workflowRpcApi } from './api/workflow';
+import { acpAgentApi as acpAgentRpcApi } from './api/acpAgent';
+import { taskApi as taskRpcApi } from './api/task';
 import { workspaceApi as workspaceRpcApi } from './api/workspace';
+import { userApi as userRpcApi } from './api/user';
+import { guardrailsApi as guardrailsRpcApi } from './api/guardrails';
+import { streamingApi } from './api/streaming';
 
 export const rpcApi: CosmoApi = {
     chat: chatRpcApi,

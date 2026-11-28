@@ -64,12 +64,14 @@ function WelcomeForm({
                     <div className="relative mb-1">
                         <button
                             type="button"
-                            onClick={() => fileInputRef.current?.click()}
+                            onClick={() => {
+                                return fileInputRef.current?.click();
+                            }}
                             className="size-20 rounded-full border-2 border-border/60 bg-amber-600 text-white flex items-center justify-center font-bold text-xl shadow-xs overflow-hidden cursor-pointer group focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                             aria-label="Upload photo"
                         >
                             {photo ? (
-                                /* eslint-disable-next-line @next/next/no-img-element */
+                                /* biome-ignore lint/performance/noImgElement: The image source is supplied at runtime. */
                                 <img src={photo} alt={name || 'Avatar'} className="size-full object-cover" />
                             ) : initials ? (
                                 <span>{initials}</span>
@@ -98,7 +100,9 @@ function WelcomeForm({
                             id="user-name"
                             type="text"
                             value={name}
-                            onChange={(e) => setName(e.target.value)}
+                            onChange={(e) => {
+                                return setName(e.target.value);
+                            }}
                             placeholder="Enter your name"
                             autoFocus
                             required
@@ -178,7 +182,12 @@ export default function WelcomePage() {
                         </a>
                         .
                     </p>
-                    <Button className="mt-6 w-full" onClick={() => setNoticeAcknowledged(true)}>
+                    <Button
+                        className="mt-6 w-full"
+                        onClick={() => {
+                            return setNoticeAcknowledged(true);
+                        }}
+                    >
                         I understand
                     </Button>
                 </div>
@@ -193,7 +202,7 @@ export default function WelcomePage() {
             defaultPhoto={initialPhoto}
             isPending={isPending}
             onSave={async (name: string, photo?: string | null) => {
-                await saveProfile({ name, photo });
+                await saveProfile({ name: name, photo: photo });
                 router.push('/chat');
             }}
         />

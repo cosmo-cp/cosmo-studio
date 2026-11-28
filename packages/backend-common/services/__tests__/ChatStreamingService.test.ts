@@ -226,7 +226,7 @@ describe('ChatStreamingService workspace coordination', () => {
     });
 
     it('throws error when workspace is not reachable on disk', async () => {
-        mockWorkspaceService.validateReachability.mockResolvedValue({
+        vi.mocked(mockWorkspaceService.validateReachability as ReturnType<typeof vi.fn>).mockResolvedValue({
             reachable: false,
             error: 'Workspace directory does not exist on disk',
         });

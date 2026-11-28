@@ -113,7 +113,10 @@ describe('ChatController', () => {
                 'c',
                 { selectedAgentId: selectedAgentId, selectedRuntime: selectedRuntime },
             ]);
-            await controller.updateSelectedAgentForChat(args[0], args[1]);
+            await controller.updateSelectedAgentForChat(
+                args[0] as string,
+                args[1] as Parameters<ChatController['updateSelectedAgentForChat']>[1],
+            );
             expect(service.updateSelectedAgentForChat).toHaveBeenLastCalledWith('c', {
                 selectedAgentId: expectedId,
                 selectedRuntime: selectedRuntime,

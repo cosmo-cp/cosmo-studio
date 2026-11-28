@@ -18,5 +18,7 @@ export function useAppStore<SelectedState>(selector: (state: AppStoreState) => S
 }
 
 export function useAppDataSource() {
-    return useAppStore((state) => state.appDataSource);
+    return useAppStore((state) => {
+        return state.appDataSource;
+    });
 }

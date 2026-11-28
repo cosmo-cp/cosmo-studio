@@ -1,11 +1,11 @@
 import type {
     Task,
+    TaskWithLinks,
+    TaskListFilter,
+    TaskCreateInput,
+    TaskUpdateInput,
     TaskComment,
     TaskCommentInput,
-    TaskCreateInput,
-    TaskListFilter,
-    TaskUpdateInput,
-    TaskWithLinks,
 } from 'core/dto';
 
 export interface TaskApi {

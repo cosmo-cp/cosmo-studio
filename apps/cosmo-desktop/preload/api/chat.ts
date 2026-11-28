@@ -1,6 +1,6 @@
-import type { ChatApi } from 'contracts/contracts/chat';
-import type { AgentIdentifier, ModelIdentifier, NewChat, PersonaIdentifier } from 'core/dto';
 import { ipcRenderer } from 'electron';
+import type { NewChat, ModelIdentifier, AgentIdentifier, PersonaIdentifier } from 'core/dto';
+import type { ChatApi } from 'contracts/contracts/chat';
 
 export const chatApi: ChatApi = {
     getAllChats: (searchQuery: string | null) => {

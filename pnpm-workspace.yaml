@@ -1,0 +1,10 @@
+packages:
+  - apps/*
+  - packages/*
+
+onlyBuiltDependencies:
+  - "@swc/core"
+  - cbor-extract
+  - electron
+  - electron-winstaller
+  - esbuild

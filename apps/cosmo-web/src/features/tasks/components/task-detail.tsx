@@ -99,16 +99,20 @@ export function TaskDetail({
                             </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="start">
-                            {statusOptions.map((opt) => (
-                                <DropdownMenuItem
-                                    key={opt.value}
-                                    onClick={() => onOverrideStatus(opt.value)}
-                                    className="text-xs"
-                                >
-                                    <TaskStatusBadge status={opt.value} className="mr-2" />
-                                    <span>{opt.label}</span>
-                                </DropdownMenuItem>
-                            ))}
+                            {statusOptions.map((opt) => {
+                                return (
+                                    <DropdownMenuItem
+                                        key={opt.value}
+                                        onClick={() => {
+                                            return onOverrideStatus(opt.value);
+                                        }}
+                                        className="text-xs"
+                                    >
+                                        <TaskStatusBadge status={opt.value} className="mr-2" />
+                                        <span>{opt.label}</span>
+                                    </DropdownMenuItem>
+                                );
+                            })}
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </div>

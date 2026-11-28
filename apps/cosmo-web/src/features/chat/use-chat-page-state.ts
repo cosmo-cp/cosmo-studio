@@ -53,28 +53,32 @@ export function useChatPageState() {
         setSelectedWebSearchOption,
         setTotalMatches,
     } = useAppStore(
-        useShallow((state) => ({
-            selectedChatId: state.selectedChatId,
-            searchHistoryQuery: state.searchHistoryQuery,
-            searchQuery: state.searchQuery,
-            currentMatchIndex: state.currentMatchIndex,
-            selectedWebSearchOptionByChatId: state.selectedWebSearchOptionByChatId,
-            totalMatches: state.totalMatches,
-            clearConversationSearch: state.clearConversationSearch,
-            ensureChatDefaults: state.ensureChatDefaults,
-            setChatHistorySearchQuery: state.setChatHistorySearchQuery,
-            setConversationSearchQuery: state.setConversationSearchQuery,
-            setCurrentMatchIndex: state.setCurrentMatchIndex,
-            setSelectedChatId: state.setSelectedChatId,
-            setSelectedWebSearchOption: state.setSelectedWebSearchOption,
-            setTotalMatches: state.setTotalMatches,
-        })),
+        useShallow((state) => {
+            return {
+                selectedChatId: state.selectedChatId,
+                searchHistoryQuery: state.searchHistoryQuery,
+                searchQuery: state.searchQuery,
+                currentMatchIndex: state.currentMatchIndex,
+                selectedWebSearchOptionByChatId: state.selectedWebSearchOptionByChatId,
+                totalMatches: state.totalMatches,
+                clearConversationSearch: state.clearConversationSearch,
+                ensureChatDefaults: state.ensureChatDefaults,
+                setChatHistorySearchQuery: state.setChatHistorySearchQuery,
+                setConversationSearchQuery: state.setConversationSearchQuery,
+                setCurrentMatchIndex: state.setCurrentMatchIndex,
+                setSelectedChatId: state.setSelectedChatId,
+                setSelectedWebSearchOption: state.setSelectedWebSearchOption,
+                setTotalMatches: state.setTotalMatches,
+            };
+        }),
     );
 
     const sessions = useChatSessions();
     useSyncExternalStore(sessions.subscribe, sessions.snapshot, sessions.snapshot);
     const [session, setSession] = useState<ActiveChat<UIMessage> | null>(null);
-    const fallback = useMemo(() => new ActiveChat<UIMessage>({ id: 'unselected' }), []);
+    const fallback = useMemo(() => {
+        return new ActiveChat<UIMessage>({ id: 'unselected' });
+    }, []);
     const { data: rawChatHistory = [], mutate: mutateChatHistory } = useGetChatsQuery(searchHistoryQuery);
     const chatHistory = useMemo(() => {
         const seen = new Set<string>();
@@ -84,16 +88,26 @@ export function useChatPageState() {
             return true;
         });
     }, [rawChatHistory]);
-    const chatHistoryIds = useMemo(() => chatHistory.map((chat) => chat.id), [chatHistory]);
-    const chatHistoryIdsKey = useMemo(() => chatHistoryIds.join('\0'), [chatHistoryIds]);
-    const selectedChat = useMemo(
-        () =>
-            chatHistory.find((chat) => chat.id === selectedChatId) ??
-            chatHistory.find((chat) => chat.selected) ??
+    const chatHistoryIds = useMemo(() => {
+        return chatHistory.map((chat) => {
+            return chat.id;
+        });
+    }, [chatHistory]);
+    const chatHistoryIdsKey = useMemo(() => {
+        return chatHistoryIds.join('\0');
+    }, [chatHistoryIds]);
+    const selectedChat = useMemo(() => {
+        return (
+            chatHistory.find((chat) => {
+                return chat.id === selectedChatId;
+            }) ??
+            chatHistory.find((chat) => {
+                return chat.selected;
+            }) ??
             chatHistory[0] ??
-            null,
-        [chatHistory, selectedChatId],
-    );
+            null
+        );
+    }, [chatHistory, selectedChatId]);
     const [createChat] = useCreateChatMutation();
     const [selectChat] = useSelectChatMutation();
     const [deleteChat] = useDeleteChatMutation();
@@ -106,8 +120,11 @@ export function useChatPageState() {
     const syncChatQuery = useCallback(
         (chatId: string, updates: Partial<Chat>) => {
             void mutateChatHistory(
-                (currentChats = []) =>
-                    currentChats.map((chat) => (chat.id === chatId ? { ...chat, ...updates } : chat)),
+                (currentChats = []) => {
+                    return currentChats.map((chat) => {
+                        return chat.id === chatId ? { ...chat, ...updates } : chat;
+                    });
+                },
                 { revalidate: false },
             );
         },
@@ -117,11 +134,14 @@ export function useChatPageState() {
     const markSelectedChat = useCallback(
         (chatId: string) => {
             void mutateChatHistory(
-                (currentChats = []) =>
-                    currentChats.map((chat) => ({
-                        ...chat,
-                        selected: chat.id === chatId,
-                    })),
+                (currentChats = []) => {
+                    return currentChats.map((chat) => {
+                        return {
+                            ...chat,
+                            selected: chat.id === chatId,
+                        };
+                    });
+                },
                 { revalidate: false },
             );
         },
@@ -150,6 +170,7 @@ export function useChatPageState() {
         chat: activeSession ?? fallback,
     });
 
+    // biome-ignore lint/correctness/useExhaustiveDependencies: Track changes to chat identifiers for default initialization.
     useEffect(() => {
         ensureChatDefaults(chatHistoryIds);
     }, [chatHistoryIds, chatHistoryIdsKey, ensureChatDefaults]);
@@ -169,10 +190,18 @@ export function useChatPageState() {
             const newChat = result.data;
             setSelectedChatId(newChat.id);
             void mutateChatHistory(
-                (currentChats = []) => [
-                    newChat,
-                    ...currentChats.filter((c) => c.id !== newChat.id).map((c) => ({ ...c, selected: false })),
-                ],
+                (currentChats = []) => {
+                    return [
+                        newChat,
+                        ...currentChats
+                            .filter((c) => {
+                                return c.id !== newChat.id;
+                            })
+                            .map((c) => {
+                                return { ...c, selected: false };
+                            }),
+                    ];
+                },
                 { revalidate: false },
             );
         }
@@ -198,8 +227,12 @@ export function useChatPageState() {
         async (chat: Chat) => {
             if (sessions.isDeleting(chat.id)) return;
             const isDeletingSelected = selectedChat?.id === chat.id;
-            const currentIndex = chatHistory.findIndex((c) => c.id === chat.id);
-            const remainingChats = chatHistory.filter((c) => c.id !== chat.id);
+            const currentIndex = chatHistory.findIndex((c) => {
+                return c.id === chat.id;
+            });
+            const remainingChats = chatHistory.filter((c) => {
+                return c.id !== chat.id;
+            });
             const nextChat =
                 remainingChats.length > 0
                     ? remainingChats[Math.min(Math.max(0, currentIndex), remainingChats.length - 1)]
@@ -209,14 +242,16 @@ export function useChatPageState() {
                 setSelectedChatId(nextChat?.id ?? null);
             }
             void mutateChatHistory(
-                remainingChats.map((c) => ({
-                    ...c,
-                    selected: isDeletingSelected
-                        ? nextChat
-                            ? c.id === nextChat.id
-                            : false
-                        : c.id === selectedChat?.id,
-                })),
+                remainingChats.map((c) => {
+                    return {
+                        ...c,
+                        selected: isDeletingSelected
+                            ? nextChat
+                                ? c.id === nextChat.id
+                                : false
+                            : c.id === selectedChat?.id,
+                    };
+                }),
                 { revalidate: false },
             );
 
@@ -356,7 +391,7 @@ export function useChatPageState() {
                 return;
             }
 
-            setSelectedWebSearchOption({ chatId: selectedChat.id, optionId });
+            setSelectedWebSearchOption({ chatId: selectedChat.id, optionId: optionId });
         },
         [selectedChat, setSelectedWebSearchOption],
     );
@@ -368,12 +403,12 @@ export function useChatPageState() {
             }
 
             syncChatQuery(selectedChat.id, {
-                workspaceId,
+                workspaceId: workspaceId,
             });
 
             void updateSelectedWorkspace({
                 chatId: selectedChat.id,
-                workspaceId,
+                workspaceId: workspaceId,
             });
         },
         [selectedChat, syncChatQuery, updateSelectedWorkspace],
@@ -388,35 +423,37 @@ export function useChatPageState() {
         : WEB_SEARCH_NONE_OPTION_ID;
 
     return {
-        selectedChat,
+        selectedChat: selectedChat,
         chatReady: !!activeSession && !sessions.isDeleting(selectedChat?.id ?? ''),
-        isChatRunning: (id: string) => sessions.isRunning(id),
-        chatHistory,
-        messages,
-        status,
-        searchQuery,
-        currentMatchIndex,
-        totalMatches,
-        selectedWebSearchOptionId,
-        selectedWorkspaceId,
-        isWorkspaceLocked,
-        addToolApprovalResponse,
-        sendMessage,
-        stop,
-        createNewChat,
-        searchChatHistory,
-        selectChatById,
-        deleteChatById,
-        togglePinnedState,
-        searchConversation,
-        updateMatchCount,
-        goToNextMatch,
-        goToPreviousMatch,
-        clearConversationQuery,
-        changeSelectedModel,
-        changeSelectedAgent,
-        changeSelectedPersona,
-        changeWebSearchOption,
-        changeSelectedWorkspace,
+        isChatRunning: (id: string) => {
+            return sessions.isRunning(id);
+        },
+        chatHistory: chatHistory,
+        messages: messages,
+        status: status,
+        searchQuery: searchQuery,
+        currentMatchIndex: currentMatchIndex,
+        totalMatches: totalMatches,
+        selectedWebSearchOptionId: selectedWebSearchOptionId,
+        selectedWorkspaceId: selectedWorkspaceId,
+        isWorkspaceLocked: isWorkspaceLocked,
+        addToolApprovalResponse: addToolApprovalResponse,
+        sendMessage: sendMessage,
+        stop: stop,
+        createNewChat: createNewChat,
+        searchChatHistory: searchChatHistory,
+        selectChatById: selectChatById,
+        deleteChatById: deleteChatById,
+        togglePinnedState: togglePinnedState,
+        searchConversation: searchConversation,
+        updateMatchCount: updateMatchCount,
+        goToNextMatch: goToNextMatch,
+        goToPreviousMatch: goToPreviousMatch,
+        clearConversationQuery: clearConversationQuery,
+        changeSelectedModel: changeSelectedModel,
+        changeSelectedAgent: changeSelectedAgent,
+        changeSelectedPersona: changeSelectedPersona,
+        changeWebSearchOption: changeWebSearchOption,
+        changeSelectedWorkspace: changeSelectedWorkspace,
     };
 }

@@ -6,8 +6,20 @@ import GeneralPage from '../(main)/personalization/general/page';
 import KeyboardPage from '../(main)/personalization/keyboard/page';
 
 const setTheme = vi.fn();
-vi.mock('next-themes', () => ({ useTheme: () => ({ theme: 'system', setTheme }) }));
-vi.mock('next/navigation', () => ({ usePathname: () => '/personalization/appearance' }));
+vi.mock('next-themes', () => {
+    return {
+        useTheme: () => {
+            return { theme: 'system', setTheme: setTheme };
+        },
+    };
+});
+vi.mock('next/navigation', () => {
+    return {
+        usePathname: () => {
+            return '/personalization/appearance';
+        },
+    };
+});
 
 describe('Personalization', () => {
     it('links to each page and identifies the current page', () => {
@@ -19,7 +31,7 @@ describe('Personalization', () => {
             ['Keyboard', 'keyboard'],
             ['Profile', 'profile'],
         ]) {
-            expect(screen.getByRole('link', { name })).toHaveAttribute('href', `/personalization/${slug}`);
+            expect(screen.getByRole('link', { name: name })).toHaveAttribute('href', `/personalization/${slug}`);
         }
         expect(screen.getByRole('link', { name: 'Appearance' })).toHaveAttribute('aria-current', 'page');
     });

@@ -46,7 +46,12 @@ function parseStringArrayJson(value: string, field: string): string[] {
         throw new Error(`${field} must be valid JSON.`);
     }
 
-    if (!Array.isArray(parsed) || parsed.some((item) => typeof item !== 'string')) {
+    if (
+        !Array.isArray(parsed) ||
+        parsed.some((item) => {
+            return typeof item !== 'string';
+        })
+    ) {
         throw new Error(`${field} must be a JSON string array.`);
     }
 
@@ -65,7 +70,11 @@ function parseStringRecordJson(value: string, field: string): Record<string, str
         throw new Error(`${field} must be a JSON object.`);
     }
 
-    return Object.fromEntries(Object.entries(parsed).map(([key, recordValue]) => [key, String(recordValue ?? '')]));
+    return Object.fromEntries(
+        Object.entries(parsed).map(([key, recordValue]) => {
+            return [key, String(recordValue ?? '')];
+        }),
+    );
 }
 
 export function getDistributionLabel(agent: AcpRegistryAgent): string {
@@ -110,10 +119,17 @@ export function useAcpAgentPageState() {
     const [installAcpAgentFromRegistry] = useInstallAcpAgentFromRegistryMutation();
     const [refreshAcpRegistry] = useRefreshAcpRegistryMutation();
 
-    const installedRegistryAgents = useMemo(
-        () => new Map(agents.filter((agent) => agent.registryId).map((agent) => [agent.registryId, agent])),
-        [agents],
-    );
+    const installedRegistryAgents = useMemo(() => {
+        return new Map(
+            agents
+                .filter((agent) => {
+                    return agent.registryId;
+                })
+                .map((agent) => {
+                    return [agent.registryId, agent];
+                }),
+        );
+    }, [agents]);
     const visibleRegistryAgents = useMemo(() => {
         const normalized = search.trim().toLowerCase();
         const registryAgents = registry?.agents ?? [];
@@ -121,9 +137,9 @@ export function useAcpAgentPageState() {
             return registryAgents;
         }
 
-        return registryAgents.filter((agent) =>
-            `${agent.name} ${agent.description ?? ''} ${agent.id}`.toLowerCase().includes(normalized),
-        );
+        return registryAgents.filter((agent) => {
+            return `${agent.name} ${agent.description ?? ''} ${agent.id}`.toLowerCase().includes(normalized);
+        });
     }, [registry?.agents, search]);
 
     const createCustomAgent = async (event: FormEvent<HTMLFormElement>) => {
@@ -146,8 +162,8 @@ export function useAcpAgentPageState() {
             registryId: null,
             version: null,
             command: form.command.trim(),
-            args,
-            env,
+            args: args,
+            env: env,
             defaultCwd: form.defaultCwd.trim() || null,
             defaultWorkspaceId: form.defaultWorkspaceId || null,
             authMethodId: form.authMethodId.trim() || null,
@@ -157,7 +173,7 @@ export function useAcpAgentPageState() {
             metadata: {},
         };
 
-        const result = await saveAcpAgent({ input });
+        const result = await saveAcpAgent({ input: input });
         if ('data' in result) {
             setForm(emptyForm);
         }
@@ -207,7 +223,7 @@ export function useAcpAgentPageState() {
             name: editForm.name.trim(),
             description: editForm.description.trim() || null,
             command: editForm.command.trim(),
-            args,
+            args: args,
             defaultCwd: editForm.defaultCwd.trim() || null,
             defaultWorkspaceId: editForm.defaultWorkspaceId ?? null,
             authMethodId: editForm.authMethodId.trim() || null,
@@ -216,7 +232,7 @@ export function useAcpAgentPageState() {
             input.env = env;
         }
 
-        const result = await saveAcpAgent({ agentId: editingAgent.id, input });
+        const result = await saveAcpAgent({ agentId: editingAgent.id, input: input });
         if ('data' in result) {
             setEditingAgent(null);
             setEditForm(emptyEditForm);
@@ -265,36 +281,36 @@ export function useAcpAgentPageState() {
     };
 
     return {
-        agents,
-        agentsError,
-        search,
-        setSearch,
-        form,
-        setForm,
-        editForm,
-        setEditForm,
-        editingAgent,
-        registryDialogOpen,
-        installingRegistryId,
-        registry,
-        isRegistryLoading,
+        agents: agents,
+        agentsError: agentsError,
+        search: search,
+        setSearch: setSearch,
+        form: form,
+        setForm: setForm,
+        editForm: editForm,
+        setEditForm: setEditForm,
+        editingAgent: editingAgent,
+        registryDialogOpen: registryDialogOpen,
+        installingRegistryId: installingRegistryId,
+        registry: registry,
+        isRegistryLoading: isRegistryLoading,
         registryError:
             registry?.error ??
             (registryQueryError
                 ? getBackendErrorMessage(registryQueryError, 'Unable to load the ACP registry.')
                 : null),
-        installedRegistryAgents,
-        visibleRegistryAgents,
-        setRegistryDialogOpen,
-        createCustomAgent,
-        editAgent,
-        handleEditDialogOpenChange,
-        updateAgent,
-        toggleAgent,
-        testAgent,
-        installRegistryAgent,
-        uninstallRegistryAgent,
-        deleteAgent,
-        refreshRegistry,
+        installedRegistryAgents: installedRegistryAgents,
+        visibleRegistryAgents: visibleRegistryAgents,
+        setRegistryDialogOpen: setRegistryDialogOpen,
+        createCustomAgent: createCustomAgent,
+        editAgent: editAgent,
+        handleEditDialogOpenChange: handleEditDialogOpenChange,
+        updateAgent: updateAgent,
+        toggleAgent: toggleAgent,
+        testAgent: testAgent,
+        installRegistryAgent: installRegistryAgent,
+        uninstallRegistryAgent: uninstallRegistryAgent,
+        deleteAgent: deleteAgent,
+        refreshRegistry: refreshRegistry,
     };
 }

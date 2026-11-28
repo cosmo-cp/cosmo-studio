@@ -112,21 +112,39 @@ export function usePersonaPageState() {
     };
 
     const toggleSkill = (skillName: string) => {
-        setSkills((prev) => (prev.includes(skillName) ? prev.filter((s) => s !== skillName) : [...prev, skillName]));
+        setSkills((prev) => {
+            return prev.includes(skillName)
+                ? prev.filter((s) => {
+                      return s !== skillName;
+                  })
+                : [...prev, skillName];
+        });
     };
 
     const toggleMcpServer = (serverName: string) => {
-        setAllowedMcpServers((prev) =>
-            prev.includes(serverName) ? prev.filter((s) => s !== serverName) : [...prev, serverName],
-        );
+        setAllowedMcpServers((prev) => {
+            return prev.includes(serverName)
+                ? prev.filter((s) => {
+                      return s !== serverName;
+                  })
+                : [...prev, serverName];
+        });
     };
 
     const toggleTool = (toolName: string) => {
-        setAllowedTools((prev) => (prev.includes(toolName) ? prev.filter((t) => t !== toolName) : [...prev, toolName]));
+        setAllowedTools((prev) => {
+            return prev.includes(toolName)
+                ? prev.filter((t) => {
+                      return t !== toolName;
+                  })
+                : [...prev, toolName];
+        });
     };
 
     const trimmedName = name.trim();
-    const canSave = useMemo(() => trimmedName.length > 0 && !isSaving, [trimmedName, isSaving]);
+    const canSave = useMemo(() => {
+        return trimmedName.length > 0 && !isSaving;
+    }, [trimmedName, isSaving]);
 
     const savePersonaDraft = async () => {
         if (!trimmedName) {
@@ -154,21 +172,21 @@ export function usePersonaPageState() {
             modelIdentifier: modelIdentifier || null,
             temperature: temperature ?? 0.7,
             reasoningEffort: reasoningEffort || null,
-            skills,
-            toolAccessMode,
-            allowedMcpServers,
-            allowedTools,
-            webSearchEnabled,
+            skills: skills,
+            toolAccessMode: toolAccessMode,
+            allowedMcpServers: allowedMcpServers,
+            allowedTools: allowedTools,
+            webSearchEnabled: webSearchEnabled,
         };
 
         const result = await savePersona(
             editingPersona
                 ? {
                       personaId: editingPersona.id,
-                      input,
+                      input: input,
                   }
                 : {
-                      input,
+                      input: input,
                   },
         );
 
@@ -209,51 +227,51 @@ export function usePersonaPageState() {
     };
 
     return {
-        personas,
-        isLoading,
-        error,
+        personas: personas,
+        isLoading: isLoading,
+        error: error,
         hasPersonas: personas.length > 0,
-        isOpen,
-        name,
-        role,
-        description,
-        details,
-        systemPrompt,
-        avatarUrl,
-        modelIdentifier,
-        temperature,
-        reasoningEffort,
-        skills,
-        toolAccessMode,
-        allowedMcpServers,
-        allowedTools,
-        webSearchEnabled,
-        errorMessage,
-        isSaving,
-        listError,
-        isDeletingId,
-        editingPersona,
-        canSave,
-        setIsOpen,
-        setName,
-        setRole,
-        setDescription,
-        setDetails,
-        setSystemPrompt,
-        setAvatarUrl,
-        setModelIdentifier,
-        setTemperature,
-        setReasoningEffort,
-        toggleSkill,
-        setToolAccessMode,
-        toggleMcpServer,
-        toggleTool,
-        setWebSearchEnabled,
-        handleDialogOpenChange,
-        openCreateDialog,
-        editPersona,
-        savePersonaDraft,
-        deletePersonaById,
-        getErrorMessage,
+        isOpen: isOpen,
+        name: name,
+        role: role,
+        description: description,
+        details: details,
+        systemPrompt: systemPrompt,
+        avatarUrl: avatarUrl,
+        modelIdentifier: modelIdentifier,
+        temperature: temperature,
+        reasoningEffort: reasoningEffort,
+        skills: skills,
+        toolAccessMode: toolAccessMode,
+        allowedMcpServers: allowedMcpServers,
+        allowedTools: allowedTools,
+        webSearchEnabled: webSearchEnabled,
+        errorMessage: errorMessage,
+        isSaving: isSaving,
+        listError: listError,
+        isDeletingId: isDeletingId,
+        editingPersona: editingPersona,
+        canSave: canSave,
+        setIsOpen: setIsOpen,
+        setName: setName,
+        setRole: setRole,
+        setDescription: setDescription,
+        setDetails: setDetails,
+        setSystemPrompt: setSystemPrompt,
+        setAvatarUrl: setAvatarUrl,
+        setModelIdentifier: setModelIdentifier,
+        setTemperature: setTemperature,
+        setReasoningEffort: setReasoningEffort,
+        toggleSkill: toggleSkill,
+        setToolAccessMode: setToolAccessMode,
+        toggleMcpServer: toggleMcpServer,
+        toggleTool: toggleTool,
+        setWebSearchEnabled: setWebSearchEnabled,
+        handleDialogOpenChange: handleDialogOpenChange,
+        openCreateDialog: openCreateDialog,
+        editPersona: editPersona,
+        savePersonaDraft: savePersonaDraft,
+        deletePersonaById: deletePersonaById,
+        getErrorMessage: getErrorMessage,
     };
 }

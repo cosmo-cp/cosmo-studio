@@ -287,6 +287,14 @@ describe('TaskLinkCard', () => {
         expect(screen.getByText('Upstream predecessor:')).toBeInTheDocument();
         expect(screen.getByText('Upstream Task')).toBeInTheDocument();
         expect(screen.getByText('Task Beta')).toBeInTheDocument();
+        const taskLink = screen.getByRole('button', { name: 'Task Beta' });
+        fireEvent.keyDown(taskLink, { key: 'Escape' });
+        expect(onSelectTask).not.toHaveBeenCalled();
+        fireEvent.keyDown(taskLink, { key: 'Enter' });
+        fireEvent.keyDown(taskLink, { key: ' ' });
+        expect(onSelectTask).toHaveBeenCalledTimes(2);
+        expect(onSelectTask).toHaveBeenCalledWith(mockTaskB.id);
+        onSelectTask.mockClear();
 
         // Click view task
         fireEvent.click(screen.getByRole('button', { name: /view task/i }));
@@ -483,7 +491,9 @@ describe('CreateTaskDialog', () => {
             <StoreProvider
                 appDataSource={createMockAppDataSource({
                     workspace: {
-                        list: async () => [mockWorkspace],
+                        list: async () => {
+                            return [mockWorkspace];
+                        },
                     },
                 })}
             >

@@ -5,8 +5,12 @@
     "main": "./index.ts",
     "types": "./index.ts",
     "scripts": {
-        "lint": "cd ../.. && eslint \"packages/guardrails/**/*.{ts,tsx,js,jsx,mts,mjs}\" --no-error-on-unmatched-pattern",
-        "test": "cd ../.. && vitest run --config vitest.config.mts packages/guardrails",
-        "test:coverage": "cd ../.. && vitest run --config vitest.config.mts --coverage --coverage.include=\"packages/guardrails/**\" --coverage.reportsDirectory=packages/guardrails/coverage packages/guardrails"
+        "lint": "biome lint .",
+        "test": "vitest run",
+        "test:coverage": "vitest run --coverage",
+        "test:watch": "vitest",
+        "format": "biome format --write .",
+        "format:check": "biome format .",
+        "fix": "biome check --write ."
     }
 }

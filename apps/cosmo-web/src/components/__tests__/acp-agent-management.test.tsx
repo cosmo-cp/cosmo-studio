@@ -10,10 +10,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const now = new Date('2026-05-20T00:00:00.000Z');
 
 class ResizeObserverMock {
+    // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
     observe() {}
 
+    // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
     unobserve() {}
 
+    // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
     disconnect() {}
 }
 
@@ -58,7 +61,7 @@ function buildInstalledAgent(registryId: string): AcpAgentView {
         name: 'Codex CLI',
         description: 'ACP adapter for OpenAI coding assistant',
         source: AcpAgentSourceEnum.REGISTRY,
-        registryId,
+        registryId: registryId,
         version: '0.14.0',
         command: 'npx',
         args: ['-y', '@openai/codex@0.14.0', '--acp'],
@@ -92,7 +95,9 @@ describe('AcpAgentManagement', () => {
             <StoreProvider
                 appDataSource={createMockAppDataSource({
                     acpAgent: {
-                        getAll: async () => [buildInstalledAgent('codex-cli')],
+                        getAll: async () => {
+                            return [buildInstalledAgent('codex-cli')];
+                        },
                     },
                 })}
             >
@@ -113,7 +118,9 @@ describe('AcpAgentManagement', () => {
             <StoreProvider
                 appDataSource={createMockAppDataSource({
                     acpAgent: {
-                        getAll: async () => [buildInstalledAgent('codex-cli')],
+                        getAll: async () => {
+                            return [buildInstalledAgent('codex-cli')];
+                        },
                     },
                 })}
             >
@@ -133,7 +140,9 @@ describe('AcpAgentManagement', () => {
             <StoreProvider
                 appDataSource={createMockAppDataSource({
                     acpAgent: {
-                        getAll: async () => [buildInstalledAgent('codex-cli')],
+                        getAll: async () => {
+                            return [buildInstalledAgent('codex-cli')];
+                        },
                     },
                 })}
             >
@@ -153,7 +162,9 @@ describe('AcpAgentManagement', () => {
             <StoreProvider
                 appDataSource={createMockAppDataSource({
                     acpAgent: {
-                        getAll: async () => [buildInstalledAgent('codex-cli')],
+                        getAll: async () => {
+                            return [buildInstalledAgent('codex-cli')];
+                        },
                     },
                 })}
             >
@@ -168,19 +179,23 @@ describe('AcpAgentManagement', () => {
 
     it('opens an edit dialog and preserves env secrets unless replacement env is entered', async () => {
         const user = userEvent.setup();
-        const update = vi.fn(async (id: string, input: AcpAgentUpdateInput): Promise<AcpAgentView> => ({
-            ...buildAgentWithEnvKeys(),
-            ...input,
-            id,
-            updatedAt: new Date('2026-05-20T01:00:00.000Z'),
-        }));
+        const update = vi.fn(async (id: string, input: AcpAgentUpdateInput): Promise<AcpAgentView> => {
+            return {
+                ...buildAgentWithEnvKeys(),
+                ...input,
+                id: id,
+                updatedAt: new Date('2026-05-20T01:00:00.000Z'),
+            };
+        });
 
         render(
             <StoreProvider
                 appDataSource={createMockAppDataSource({
                     acpAgent: {
-                        getAll: async () => [buildAgentWithEnvKeys()],
-                        update,
+                        getAll: async () => {
+                            return [buildAgentWithEnvKeys()];
+                        },
+                        update: update,
                     },
                 })}
             >
@@ -223,12 +238,14 @@ describe('AcpAgentManagement', () => {
 
     it('allows updating defaultWorkspaceId from registered workspaces', async () => {
         const user = userEvent.setup();
-        const update = vi.fn(async (id: string, input: AcpAgentUpdateInput): Promise<AcpAgentView> => ({
-            ...buildAgentWithEnvKeys(),
-            ...input,
-            id,
-            updatedAt: new Date('2026-05-20T01:00:00.000Z'),
-        }));
+        const update = vi.fn(async (id: string, input: AcpAgentUpdateInput): Promise<AcpAgentView> => {
+            return {
+                ...buildAgentWithEnvKeys(),
+                ...input,
+                id: id,
+                updatedAt: new Date('2026-05-20T01:00:00.000Z'),
+            };
+        });
 
         const mockWs = {
             id: 'ws-agent-default',
@@ -245,11 +262,15 @@ describe('AcpAgentManagement', () => {
             <StoreProvider
                 appDataSource={createMockAppDataSource({
                     acpAgent: {
-                        getAll: async () => [buildAgentWithEnvKeys()],
-                        update,
+                        getAll: async () => {
+                            return [buildAgentWithEnvKeys()];
+                        },
+                        update: update,
                     },
                     workspace: {
-                        list: async () => [mockWs],
+                        list: async () => {
+                            return [mockWs];
+                        },
                     },
                 })}
             >
@@ -283,16 +304,22 @@ describe('AcpAgentManagement', () => {
 
     it('opens the registry in a dialog and installs registry agents', async () => {
         const user = userEvent.setup();
-        const getRegistry = vi.fn(async () => registry);
-        const installFromRegistry = vi.fn(async (input) => buildInstalledAgent(input.registryId));
+        const getRegistry = vi.fn(async () => {
+            return registry;
+        });
+        const installFromRegistry = vi.fn(async (input) => {
+            return buildInstalledAgent(input.registryId);
+        });
 
         render(
             <StoreProvider
                 appDataSource={createMockAppDataSource({
                     acpAgent: {
-                        getAll: async () => [],
-                        getRegistry,
-                        installFromRegistry,
+                        getAll: async () => {
+                            return [];
+                        },
+                        getRegistry: getRegistry,
+                        installFromRegistry: installFromRegistry,
                     },
                 })}
             >
@@ -306,7 +333,9 @@ describe('AcpAgentManagement', () => {
         const dialog = await screen.findByRole('dialog');
         expect(dialog).toHaveClass('w-[calc(100vw-2rem)]', 'max-w-[900px]', 'overflow-hidden');
         expect(await screen.findByRole('heading', { name: /acp registry/i })).toBeInTheDocument();
-        await waitFor(() => expect(getRegistry).toHaveBeenCalledTimes(1));
+        await waitFor(() => {
+            return expect(getRegistry).toHaveBeenCalledTimes(1);
+        });
         const registryScrollArea = screen.getByTestId('acp-registry-table-scroll');
         expect(registryScrollArea).toHaveClass('min-h-0', 'flex-1', 'overflow-auto');
         expect(within(registryScrollArea).getByRole('table')).toHaveClass('table-fixed');
@@ -323,11 +352,13 @@ describe('AcpAgentManagement', () => {
         });
         const binaryRow = within(registryScrollArea).getByText('Binary Only').closest('tr') as HTMLElement;
         const binaryInstall = within(binaryRow).getByRole('button', { name: /install/i });
-        await waitFor(() => expect(binaryInstall).toBeEnabled());
+        await waitFor(() => {
+            return expect(binaryInstall).toBeEnabled();
+        });
         await user.click(binaryInstall);
-        await waitFor(() =>
-            expect(installFromRegistry).toHaveBeenCalledWith({ registryId: 'binary-only', enabled: true }),
-        );
+        await waitFor(() => {
+            return expect(installFromRegistry).toHaveBeenCalledWith({ registryId: 'binary-only', enabled: true });
+        });
     });
 
     it.each(['npx', 'uvx', 'binary'])('uninstalls an installed %s registry agent', async (distribution) => {
@@ -346,8 +377,12 @@ describe('AcpAgentManagement', () => {
             <StoreProvider
                 appDataSource={createMockAppDataSource({
                     acpAgent: {
-                        getAll: async () => agents,
-                        getRegistry: async () => ({ version: 'v1', fetchedAt: now, agents: [entry] }),
+                        getAll: async () => {
+                            return agents;
+                        },
+                        getRegistry: async () => {
+                            return { version: 'v1', fetchedAt: now, agents: [entry] };
+                        },
                         delete: remove,
                     },
                 })}
@@ -358,8 +393,12 @@ describe('AcpAgentManagement', () => {
         await user.click(screen.getByRole('button', { name: /registry/i }));
         const row = (await screen.findByText('Registry Agent')).closest('tr') as HTMLElement;
         await user.click(within(row).getByRole('button', { name: /uninstall/i }));
-        await waitFor(() => expect(remove).toHaveBeenCalledWith('agent-1'));
-        await waitFor(() => expect(within(row).getByRole('button', { name: /^install$/i })).toBeEnabled());
+        await waitFor(() => {
+            return expect(remove).toHaveBeenCalledWith('agent-1');
+        });
+        await waitFor(() => {
+            return expect(within(row).getByRole('button', { name: /^install$/i })).toBeEnabled();
+        });
     });
 
     it('shows a readable error when registry data fails validation', async () => {
@@ -368,13 +407,17 @@ describe('AcpAgentManagement', () => {
             <StoreProvider
                 appDataSource={createMockAppDataSource({
                     acpAgent: {
-                        getAll: async () => [],
-                        getRegistry: async () => ({
-                            version: '',
-                            fetchedAt: null,
-                            agents: [],
-                            error: 'The registry data is invalid.',
-                        }),
+                        getAll: async () => {
+                            return [];
+                        },
+                        getRegistry: async () => {
+                            return {
+                                version: '',
+                                fetchedAt: null,
+                                agents: [],
+                                error: 'The registry data is invalid.',
+                            };
+                        },
                     },
                 })}
             >

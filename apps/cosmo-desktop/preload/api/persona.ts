@@ -1,6 +1,6 @@
-import type { PersonaApi } from 'contracts/contracts/persona';
-import type { NewPersona } from 'core/dto';
 import { ipcRenderer } from 'electron';
+import type { NewPersona } from 'core/dto';
+import type { PersonaApi } from 'contracts/contracts/persona';
 
 export const personaApi: PersonaApi = {
     getAll: () => {

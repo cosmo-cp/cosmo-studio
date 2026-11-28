@@ -1,4 +1,4 @@
-import type { Workspace, WorkspaceCreateInput, WorkspaceReachabilityResult, WorkspaceUpdateInput } from 'core/dto';
+import type { Workspace, WorkspaceCreateInput, WorkspaceUpdateInput, WorkspaceReachabilityResult } from 'core/dto';
 
 export interface WorkspaceApi {
     list(): Promise<Workspace[]>;

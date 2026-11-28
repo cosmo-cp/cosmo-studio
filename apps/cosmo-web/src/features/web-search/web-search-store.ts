@@ -16,22 +16,28 @@ export interface WebSearchSlice extends WebSearchState {
     deleteParallelWebSearchConfig: () => void;
 }
 
-export const createInitialWebSearchState = (): WebSearchState => ({
-    parallelConfig: null,
-});
+export const createInitialWebSearchState = (): WebSearchState => {
+    return {
+        parallelConfig: null,
+    };
+};
 
 // Keep renderer-only Parallel settings local to the browser process.
-export const createWebSearchSlice: StateCreator<AppStoreState, [], [], WebSearchSlice> = (set) => ({
-    ...createInitialWebSearchState(),
-    saveParallelWebSearchConfig: ({ enabled, apiKey }) => {
-        set((state) => ({
-            parallelConfig: {
-                enabled,
-                hasApiKey: Boolean(apiKey?.trim()) || state.parallelConfig?.hasApiKey || false,
-            },
-        }));
-    },
-    deleteParallelWebSearchConfig: () => {
-        set({ parallelConfig: null });
-    },
-});
+export const createWebSearchSlice: StateCreator<AppStoreState, [], [], WebSearchSlice> = (set) => {
+    return {
+        ...createInitialWebSearchState(),
+        saveParallelWebSearchConfig: ({ enabled, apiKey }) => {
+            set((state) => {
+                return {
+                    parallelConfig: {
+                        enabled: enabled,
+                        hasApiKey: Boolean(apiKey?.trim()) || state.parallelConfig?.hasApiKey || false,
+                    },
+                };
+            });
+        },
+        deleteParallelWebSearchConfig: () => {
+            set({ parallelConfig: null });
+        },
+    };
+};

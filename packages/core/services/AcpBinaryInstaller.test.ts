@@ -88,7 +88,7 @@ describe('installAcpBinary', () => {
         let bytes = zip.toBuffer();
         if (kind === 'traversal')
             bytes = Buffer.from(bytes.toString('latin1').replaceAll('xx/agent', '../agent'), 'latin1');
-        vi.mocked(fetch).mockResolvedValue(new Response(bytes));
+        vi.mocked(fetch).mockResolvedValue(new Response(Uint8Array.from(bytes)));
         await expect(
             installAcpBinary({ [target]: { archive: 'https://example.com/agent.zip', cmd: 'agent' } }),
         ).rejects.toThrow('Unsafe ACP archive entry.');

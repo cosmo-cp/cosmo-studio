@@ -137,7 +137,7 @@ describe('WorkflowExecutionService', () => {
         const { service, registry, workflowRunService, mcpClientManager } = createService();
         const progressEvents: string[] = [];
         service.subscribeToProgress('run-1', (event) => {
-            progressEvents.push(`${event.type}:${event.nodeId ?? event.status}`);
+            progressEvents.push(`${event.type}:${'nodeId' in event ? event.nodeId : event.status}`);
         });
 
         const result = await service.executeRun({
