@@ -12,6 +12,7 @@ import {
     MessageScrollerItem,
     MessageScrollerProvider,
     MessageScrollerViewport,
+    useMessageScroller,
 } from '@/components/ui/message-scroller';
 import { Spinner as Loader } from '@/components/ui/spinner';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -25,6 +26,13 @@ import {
     TraceTitle,
 } from '@/components/ui/trace';
 import { useGetProvidersQuery } from '@/features/providers/providers-api';
+import {
+    groupMessageParts,
+    isToolPart,
+    type NormalizedToolPart,
+    type ToolExecutionCategory,
+    type ToolGroupSummary,
+} from '@/lib/tool-execution-summary';
 import { cn } from '@/lib/utils';
 import type { UseChatHelpers } from '@ai-sdk/react';
 import { cjk } from '@streamdown/cjk';
@@ -34,12 +42,36 @@ import { mermaid } from '@streamdown/mermaid';
 import { DynamicToolUIPart, UIMessage } from 'ai';
 import type { ProviderWithModels } from 'core/dto';
 import equal from 'fast-deep-equal';
-import { BrainIcon, CopyIcon, GlobeIcon, MessageSquare, WrenchIcon } from 'lucide-react';
+import {
+    BrainIcon,
+    CopyIcon,
+    FilePenIcon,
+    FileTextIcon,
+    GlobeIcon,
+    MessageSquare,
+    TerminalIcon,
+    WrenchIcon,
+} from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Streamdown } from 'streamdown';
 
 const streamdownPlugins = { cjk: cjk, code: code, math: math, mermaid: mermaid };
+
+// Return to the newest message when the user starts a new turn, even after scrolling up.
+function ScrollToSentMessage({ chatId, messages }: { chatId: string; messages: UIMessage[] }) {
+    const { scrollToEnd } = useMessageScroller();
+    const previous = useRef({ chatId: chatId, lastId: messages.at(-1)?.id });
+
+    useEffect(() => {
+        const last = messages.at(-1);
+        if (previous.current.chatId === chatId && last?.role === 'user' && last.id !== previous.current.lastId) {
+            scrollToEnd({ behavior: 'auto' });
+        }
+        previous.current = { chatId: chatId, lastId: last?.id };
+    }, [chatId, messages, scrollToEnd]);
+    return null;
+}
 
 // Keep streaming reasoning visible until it has finished, then allow the reader to reopen it.
 function ReasoningTrace({ text, isStreaming }: { text: string; isStreaming: boolean }) {
@@ -188,6 +220,7 @@ interface MessageDerivedData {
     reasoningParts: ReasoningPart[];
     sourcesParts: SourceUrlPart[];
     hasTextContent: boolean;
+    hasVisibleContent: boolean;
     hasAnyContent: boolean;
 }
 
@@ -195,6 +228,7 @@ function computeMessageData(parts: UIMessage['parts']): MessageDerivedData {
     const reasoningParts: ReasoningPart[] = [];
     const sourcesParts: SourceUrlPart[] = [];
     let hasTextContent = false;
+    let hasVisibleContent = false;
     let hasAnyContent = false;
 
     for (const part of parts) {
@@ -207,14 +241,19 @@ function computeMessageData(parts: UIMessage['parts']): MessageDerivedData {
                 sourcesParts.push(part);
                 hasAnyContent = true;
                 break;
+            case 'file':
+                hasVisibleContent = true;
+                hasAnyContent = true;
+                break;
             case 'text':
                 if (part.text.length > 0) {
                     hasTextContent = true;
+                    hasVisibleContent = true;
                     hasAnyContent = true;
                 }
                 break;
             default:
-                if (part.type.startsWith('tool-') || part.type.endsWith('-tool')) {
+                if (isToolPart(part)) {
                     hasAnyContent = true;
                 }
                 break;
@@ -225,36 +264,50 @@ function computeMessageData(parts: UIMessage['parts']): MessageDerivedData {
         reasoningParts: reasoningParts,
         sourcesParts: sourcesParts,
         hasTextContent: hasTextContent,
+        hasVisibleContent: hasVisibleContent,
         hasAnyContent: hasAnyContent,
     };
+}
+
+// Render the icon matching a tool execution category.
+function ToolCategoryIcon({ category }: { category: ToolExecutionCategory }) {
+    switch (category) {
+        case 'command':
+            return <TerminalIcon />;
+        case 'edit':
+            return <FilePenIcon />;
+        case 'read':
+            return <FileTextIcon />;
+        default:
+            return <WrenchIcon />;
+    }
 }
 
 // --- Memoized ToolPartRenderer: prevents re-render of static tool parts ---
 
 interface ToolPartRendererProps {
-    part: DynamicToolUIPart;
+    normalizedPart: NormalizedToolPart;
     messageId: string;
-    partIndex: number;
     addToolApprovalResponse?: UseChatHelpers<UIMessage>['addToolApprovalResponse'];
 }
 
 const ToolPartRenderer = memo(function ToolPartRenderer({
-    part,
+    normalizedPart,
     messageId,
-    partIndex,
     addToolApprovalResponse,
 }: ToolPartRendererProps) {
+    const part = normalizedPart.part as DynamicToolUIPart;
     const { state = 'input-available' } = part;
     const approval = part.approval;
-    const toolName = part.toolName;
+    const { displayName, toolInput, category, partIndex } = normalizedPart;
     const hasOutput = state === 'output-available' || state === 'output-error';
     const isError = state === 'output-error';
-    const isFinished = hasOutput || state === 'output-denied';
-    const [open, setOpen] = useState(!isFinished);
-    const [wasFinished, setWasFinished] = useState(isFinished);
-    if (isFinished !== wasFinished) {
-        setWasFinished(isFinished);
-        if (isFinished) setOpen(false);
+    const isApprovalRequested = state === 'approval-requested';
+    const [open, setOpen] = useState(isApprovalRequested);
+    const [wasApprovalRequested, setWasApprovalRequested] = useState(isApprovalRequested);
+    if (isApprovalRequested !== wasApprovalRequested) {
+        setWasApprovalRequested(isApprovalRequested);
+        setOpen(isApprovalRequested);
     }
 
     const handleDeny = useCallback(() => {
@@ -283,20 +336,20 @@ const ToolPartRenderer = memo(function ToolPartRenderer({
     };
     const responded = state === 'approval-responded' || state === 'output-denied' || state === 'output-available';
     return (
-        <Trace key={`${messageId}-${partIndex}`} className="not-prose mb-4">
+        <Trace key={`${messageId}-${partIndex}`} className="not-prose">
             <TraceCollapsible open={open} onOpenChange={setOpen}>
                 <TraceCollapsibleTrigger>
                     <TraceLine status={isError ? 'error' : state === 'input-available' ? 'running' : undefined}>
                         <TraceIcon>
-                            <WrenchIcon />
+                            <ToolCategoryIcon category={category} />
                         </TraceIcon>
                         <TraceTitle>
-                            {toolName} · {labels[state]}
+                            {displayName} · {labels[state]}
                         </TraceTitle>
                     </TraceLine>
                 </TraceCollapsibleTrigger>
                 <TraceCollapsibleContent className="space-y-4">
-                    {!!part.input && <ToolData label="Parameters" value={part.input} />}
+                    {!!toolInput && <ToolData label="Parameters" value={toolInput} />}
                     {hasOutput ? (
                         <ToolData
                             label={isError ? 'Error' : 'Result'}
@@ -332,6 +385,59 @@ const ToolPartRenderer = memo(function ToolPartRenderer({
     );
 });
 
+// Group contiguous tool, file, and command calls into a single collapsible summary trace.
+interface ToolGroupRendererProps {
+    messageId: string;
+    groupId: string;
+    items: NormalizedToolPart[];
+    summary: ToolGroupSummary;
+    addToolApprovalResponse?: UseChatHelpers<UIMessage>['addToolApprovalResponse'];
+}
+
+const ToolGroupRenderer = memo(function ToolGroupRenderer({
+    messageId,
+    groupId,
+    items,
+    summary,
+    addToolApprovalResponse,
+}: ToolGroupRendererProps) {
+    const [open, setOpen] = useState(summary.hasPendingApproval);
+    const [hadPendingApproval, setHadPendingApproval] = useState(summary.hasPendingApproval);
+    if (summary.hasPendingApproval !== hadPendingApproval) {
+        setHadPendingApproval(summary.hasPendingApproval);
+        setOpen(summary.hasPendingApproval);
+    }
+
+    return (
+        <Trace key={`${messageId}-${groupId}`} className="not-prose mb-4">
+            <TraceCollapsible open={open} onOpenChange={setOpen}>
+                <TraceCollapsibleTrigger>
+                    <TraceLine status={summary.lineStatus}>
+                        <TraceIcon>
+                            <ToolCategoryIcon category={summary.primaryCategory} />
+                        </TraceIcon>
+                        <TraceTitle>{summary.text}</TraceTitle>
+                    </TraceLine>
+                </TraceCollapsibleTrigger>
+                <TraceCollapsibleContent>
+                    <Trace>
+                        {items.map((item) => {
+                            return (
+                                <ToolPartRenderer
+                                    key={`${messageId}-${item.partIndex}`}
+                                    normalizedPart={item}
+                                    messageId={messageId}
+                                    addToolApprovalResponse={addToolApprovalResponse}
+                                />
+                            );
+                        })}
+                    </Trace>
+                </TraceCollapsibleContent>
+            </TraceCollapsible>
+        </Trace>
+    );
+});
+
 // --- Memoized MessageItem: the critical optimization ---
 
 interface MessageItemProps {
@@ -361,19 +467,36 @@ const MessageItem = memo(
         const isAssistant = message.role === 'assistant';
 
         // Single-pass computation of derived data
-        const { reasoningParts, sourcesParts, hasTextContent, hasAnyContent } = useMemo(() => {
+        const { reasoningParts, sourcesParts, hasTextContent, hasVisibleContent, hasAnyContent } = useMemo(() => {
             return computeMessageData(message.parts);
         }, [message.parts]);
 
+        const segments = useMemo(() => {
+            return groupMessageParts(message.parts);
+        }, [message.parts]);
+
+        const hasRunningTools = segments.some((segment) => {
+            return segment.kind === 'tool-group' && segment.summary.isRunning;
+        });
+        const hasPendingApproval = segments.some((segment) => {
+            return segment.kind === 'tool-group' && segment.summary.hasPendingApproval;
+        });
+
         const isReasoningStreaming = status === 'streaming' && !hasTextContent;
+        const isStreamingActive = status === 'streaming' || status === 'submitted';
         const isLoading =
-            isAssistant && isLastMessage && (status === 'streaming' || status === 'submitted') && !hasAnyContent;
+            isAssistant &&
+            isLastMessage &&
+            !hasPendingApproval &&
+            !hasVisibleContent &&
+            (hasRunningTools ||
+                (isStreamingActive && (!hasAnyContent || (reasoningParts.length === 0 && sourcesParts.length === 0))));
 
         const iconTheme = resolvedTheme === 'light' ? 'light' : 'dark';
         const modelLabel = modelInfo?.label ?? 'Assistant';
 
         const assistantAvatar = isAssistant ? (
-            <div className="flex size-7 items-center justify-center rounded-full border bg-background">
+            <div className="flex size-8 items-center justify-center rounded-full border border-border/70 bg-muted/50">
                 {modelInfo?.providerType ? (
                     <ProviderIcon
                         className="mr-0 rounded-full"
@@ -389,7 +512,7 @@ const MessageItem = memo(
 
         const assistantName = isAssistant ? (
             <span
-                className={cn('text-xs font-semibold', modelColorClass ?? 'text-muted-foreground')}
+                className={cn('text-xs font-medium', modelColorClass ?? 'text-muted-foreground')}
                 title={modelInfo?.identifier ?? modelLabel}
             >
                 {modelLabel}
@@ -401,9 +524,10 @@ const MessageItem = memo(
             navigator.clipboard.writeText(text);
         }, []);
 
-        const renderedParts = message.parts.map((part, i) => {
-            switch (part.type) {
+        const renderedParts = segments.map((segment) => {
+            switch (segment.kind) {
                 case 'text': {
+                    const { part, partIndex: i } = segment;
                     const highlighted = searchQuery
                         ? highlightText(part.text, searchQuery, message.id, i, matchStartIndexMap)
                         : null;
@@ -411,12 +535,13 @@ const MessageItem = memo(
                         <Message
                             key={`${message.id}-${i}`}
                             align={message.role === 'user' ? 'end' : 'start'}
+                            className={isAssistant ? 'flex-col gap-1' : undefined}
                             id={`message-${message.id}-part-${i}`}
                         >
                             <MessageContent>
                                 {message.role === 'user' ? (
-                                    <Bubble align="end" variant="muted">
-                                        <BubbleContent>
+                                    <Bubble align="end" variant="muted" className="max-w-[90%] sm:max-w-[80%]">
+                                        <BubbleContent className="rounded-2xl rounded-br-md px-4 py-3">
                                             {highlighted ? (
                                                 <div
                                                     key={searchQuery}
@@ -449,7 +574,7 @@ const MessageItem = memo(
                                 )}
                             </MessageContent>
                             {message.role === 'assistant' && (
-                                <MessageFooter>
+                                <MessageFooter className="px-0">
                                     <TooltipProvider>
                                         <Tooltip>
                                             <TooltipTrigger asChild>
@@ -457,6 +582,7 @@ const MessageItem = memo(
                                                     variant="ghost"
                                                     size="icon-sm"
                                                     aria-label="Copy"
+                                                    className="text-muted-foreground"
                                                     onClick={() => {
                                                         return handleCopy(part.text);
                                                     }}
@@ -472,7 +598,8 @@ const MessageItem = memo(
                         </Message>
                     );
                 }
-                case 'file':
+                case 'file': {
+                    const { part, partIndex: i } = segment;
                     return (
                         <div key={`${message.id}-${i}`} className="flex flex-row justify-end gap-2 m-2">
                             <PreviewAttachment
@@ -484,20 +611,18 @@ const MessageItem = memo(
                             />
                         </div>
                     );
-                default: {
-                    if (part.type.startsWith('tool-') || part.type.endsWith('-tool')) {
-                        return (
-                            <ToolPartRenderer
-                                key={`${message.id}-${i}`}
-                                part={part as DynamicToolUIPart}
-                                messageId={message.id}
-                                partIndex={i}
-                                addToolApprovalResponse={addToolApprovalResponse}
-                            />
-                        );
-                    }
-                    return null;
                 }
+                case 'tool-group':
+                    return (
+                        <ToolGroupRenderer
+                            key={`${message.id}-${segment.id}`}
+                            messageId={message.id}
+                            groupId={segment.id}
+                            items={segment.items}
+                            summary={segment.summary}
+                            addToolApprovalResponse={addToolApprovalResponse}
+                        />
+                    );
             }
         });
 
@@ -505,8 +630,8 @@ const MessageItem = memo(
             <div key={message.id}>
                 {isAssistant ? (
                     <div className="flex items-start gap-3">
-                        <div className="mt-1">{assistantAvatar}</div>
-                        <div className="flex min-w-0 flex-col gap-2">
+                        <div className="shrink-0">{assistantAvatar}</div>
+                        <div className="flex min-w-0 flex-1 flex-col gap-2 pt-1.5">
                             {assistantName}
                             {reasoningParts.length > 0 &&
                                 reasoningParts.map((part, i) => {
@@ -602,6 +727,7 @@ interface MessagesProps {
 }
 
 function PureMessages({
+    chatId,
     status,
     messages,
     searchQuery,
@@ -745,13 +871,14 @@ function PureMessages({
 
     return (
         <MessageScrollerProvider autoScroll>
+            <ScrollToSentMessage chatId={chatId} messages={messages} />
             <MessageScroller className="relative h-full min-h-0 flex-1 overflow-y-hidden">
                 <MessageScrollerViewport className="overflow-y-auto">
-                    <MessageScrollerContent className="flex flex-col gap-8 p-4">
+                    <MessageScrollerContent className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-6 sm:px-6">
                         {messages.length === 0 ? (
                             <div className="flex size-full flex-col items-center justify-center gap-3 p-8 text-center">
-                                <div className="text-muted-foreground">
-                                    <MessageSquare className="size-12" />
+                                <div className="flex size-12 items-center justify-center rounded-2xl border bg-muted/50 text-muted-foreground">
+                                    <MessageSquare className="size-5" />
                                 </div>
                                 <div className="space-y-1">
                                     <h3 className="text-sm font-medium">Start a conversation</h3>
@@ -797,6 +924,7 @@ function PureMessages({
 }
 
 export const Messages = memo(PureMessages, (prevProps, nextProps) => {
+    if (prevProps.chatId !== nextProps.chatId) return false;
     if (prevProps.searchQuery !== nextProps.searchQuery) return false;
     if (prevProps.currentMatchIndex !== nextProps.currentMatchIndex) return false;
     if (prevProps.status !== nextProps.status) return false;

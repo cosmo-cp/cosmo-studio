@@ -6,6 +6,7 @@ export interface ModelProviderApi {
     getProviders(): Promise<ModelProviderLite[]>;
     getProvidersWithModels(): Promise<ProviderWithModels[]>;
     deleteProvider(providerId: string): Promise<void>;
+    deleteModels(modelIds: string[]): Promise<void>;
     updateProvider(
         providerId: string,
         updateObject: Partial<ModelProviderCreateInput>,

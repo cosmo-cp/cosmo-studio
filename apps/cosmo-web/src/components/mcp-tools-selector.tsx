@@ -4,21 +4,32 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useGetMcpToolCatalogQuery } from '@/features/mcp-servers/mcp-servers-api';
 import { ChevronUp, RefreshCw, Wrench } from 'lucide-react';
 import { useState } from 'react';
 
-export function McpToolsSelector() {
+export function McpToolsSelector({
+    excluded,
+    onToggle,
+    allowedServerIds,
+}: {
+    excluded: { serverId: string; name: string }[];
+    onToggle: (serverId: string, name: string) => void;
+    allowedServerIds?: string[];
+}) {
     const [isOpen, setIsOpen] = useState(false);
     const { data, isFetching, refetch } = useGetMcpToolCatalogQuery(undefined, {
         skip: !isOpen,
     });
-    const servers = data?.servers ?? [];
+    const servers = (data?.servers ?? []).filter((server) => {
+        return !allowedServerIds || allowedServerIds.includes(server.id);
+    });
     const serverTools = data?.toolsByServerId ?? {};
-    const totalTools = Object.values(serverTools).reduce((acc, tools) => {
-        return acc + tools.length;
+    const totalTools = servers.reduce((acc, server) => {
+        return acc + (serverTools[server.id]?.length ?? 0);
     }, 0);
     const enabledServersCount = servers.length;
 
@@ -68,6 +79,7 @@ export function McpToolsSelector() {
                         }}
                         disabled={isFetching}
                     >
+                        <span className="sr-only">Refresh MCP tools</span>
                         <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} />
                     </Button>
                 </div>
@@ -113,11 +125,25 @@ export function McpToolsSelector() {
                                             ) : (
                                                 serverTools[server.id]?.map((tool) => {
                                                     return (
-                                                        <div
+                                                        <label
                                                             key={tool.name}
                                                             className="group flex flex-col gap-0.5 rounded-md border border-transparent bg-background/50 px-2.5 py-2 hover:border-border hover:bg-accent/30 transition-all duration-200"
                                                         >
-                                                            <div className="flex items-center justify-between gap-2">
+                                                            <div className="flex items-center gap-2">
+                                                                <Checkbox
+                                                                    checked={
+                                                                        !excluded.some((item) => {
+                                                                            return (
+                                                                                item.serverId === server.id &&
+                                                                                item.name === tool.name
+                                                                            );
+                                                                        })
+                                                                    }
+                                                                    onCheckedChange={() => {
+                                                                        return onToggle(server.id, tool.name);
+                                                                    }}
+                                                                    aria-label={`${server.name}: ${tool.name}`}
+                                                                />
                                                                 <span className="text-[11px] font-semibold font-mono text-primary group-hover:text-foreground transition-colors">
                                                                     {tool.name}
                                                                 </span>
@@ -127,7 +153,7 @@ export function McpToolsSelector() {
                                                                     {tool.description || tool.title}
                                                                 </p>
                                                             )}
-                                                        </div>
+                                                        </label>
                                                     );
                                                 })
                                             )}

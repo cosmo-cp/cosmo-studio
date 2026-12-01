@@ -1,5 +1,4 @@
 import { execFile } from 'node:child_process';
-import { rm } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { inject, injectable } from 'inversify';
 import { z } from 'zod';
@@ -109,28 +108,23 @@ export class AcpRegistryService {
             !this.hasObject(agent.distribution.uvx) &&
             this.hasObject(agent.distribution.binary)
         ) {
-            const binary = await installAcpBinary(agent.distribution.binary);
-            try {
-                return await this.acpAgentService.create({
-                    name: agent.name,
-                    description: agent.description ?? null,
-                    source: AcpAgentSourceEnum.REGISTRY,
-                    registryId: agent.id,
-                    version: agent.version,
-                    command: binary.command,
-                    args: binary.args,
-                    env: binary.env,
-                    defaultCwd: input.defaultCwd ?? null,
-                    authMethodId: input.authMethodId ?? null,
-                    enabled: input.enabled ?? true,
-                    installStatus: AcpAgentInstallStatusEnum.INSTALLED,
-                    mcpServerIds: input.mcpServerIds ?? [],
-                    metadata: agent as unknown as Record<string, unknown>,
-                });
-            } catch (error) {
-                await rm(binary.directory, { recursive: true, force: true });
-                throw error;
-            }
+            const binary = await installAcpBinary(agent.distribution.binary, agent.name, agent.version);
+            return this.acpAgentService.create({
+                name: agent.name,
+                description: agent.description ?? null,
+                source: AcpAgentSourceEnum.REGISTRY,
+                registryId: agent.id,
+                version: agent.version,
+                command: binary.command,
+                args: binary.args,
+                env: binary.env,
+                defaultCwd: input.defaultCwd ?? null,
+                authMethodId: input.authMethodId ?? null,
+                enabled: input.enabled ?? true,
+                installStatus: AcpAgentInstallStatusEnum.INSTALLED,
+                mcpServerIds: input.mcpServerIds ?? [],
+                metadata: agent as unknown as Record<string, unknown>,
+            });
         }
         const createInput = this.buildCreateInput(agent, input);
         await this.installPackage(createInput);

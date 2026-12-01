@@ -1,8 +1,11 @@
 import { ipcRenderer } from 'electron';
-import type { AcpAgentCreateInput, AcpAgentUpdateInput, AcpRegistryInstallInput } from 'core/dto';
+import type { AcpAgentCreateInput, AcpAgentUpdateInput, AcpRegistryInstallInput, AcpThoughtQuery } from 'core/dto';
 import type { AcpAgentApi } from 'contracts/contracts/acpAgent';
 
 export const acpAgentApi: AcpAgentApi = {
+    getThoughtOptions: (input: AcpThoughtQuery) => {
+        return ipcRenderer.invoke('acpAgent:getThoughtOptions', input);
+    },
     getAll: () => {
         return ipcRenderer.invoke('acpAgent:getAll');
     },

@@ -99,6 +99,19 @@ describe('usePersonaPageState', () => {
         expect(result.current.name).toBe('');
         expect(result.current.temperature).toBe(0.7);
         expect(result.current.toolAccessMode).toBe('all');
+        expect(result.current.canSave).toBe(false);
+        act(() => {
+            result.current.setName('Security Auditor');
+        });
+        expect(result.current.canSave).toBe(false);
+        act(() => {
+            result.current.setSystemPrompt('Instructions');
+        });
+        expect(result.current.canSave).toBe(false);
+        act(() => {
+            result.current.setModelIdentifier('agent:agent-1');
+        });
+        expect(result.current.canSave).toBe(true);
 
         act(() => {
             result.current.setName('Security Auditor');
@@ -124,17 +137,14 @@ describe('usePersonaPageState', () => {
         expect(result.current.isOpen).toBe(false);
         expect(createdInput).toMatchObject({
             name: 'Security Auditor',
-            role: 'AppSec Lead',
             description: 'Audits code for vulnerabilities',
             systemPrompt: 'Analyze code for OWASP top 10 vulnerabilities.',
             modelIdentifier: 'anthropic:claude-3-5-sonnet',
-            temperature: 0.1,
             reasoningEffort: 'high',
             skills: ['egm-bootstrap'],
             toolAccessMode: 'custom',
             allowedMcpServers: ['srv-github'],
             allowedTools: ['security_scanner'],
-            webSearchEnabled: true,
         });
     });
 

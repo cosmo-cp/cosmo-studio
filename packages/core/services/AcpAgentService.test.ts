@@ -99,6 +99,35 @@ describe('AcpAgentService', () => {
         }
     });
 
+    it('removes a named registry installation when the agent is deleted', async () => {
+        const home = await mkdtemp(path.join(tmpdir(), 'acp-named-delete-'));
+        vi.stubEnv('HOME', home);
+        vi.stubEnv('USERPROFILE', home);
+        try {
+            const directory = path.join(home, '.cosmo-studio', 'acp-agents', 'Google_Antigravity-1.5.2');
+            const contents = path.join(directory, 'contents');
+            await mkdir(contents, { recursive: true });
+            await writeFile(
+                path.join(directory, '.cosmo-install'),
+                JSON.stringify({ name: 'Google Antigravity', version: '1.5.2' }),
+            );
+            const command = path.join(contents, 'agy_acp_server.par');
+            await writeFile(command, 'binary');
+            await writeFile(path.join(contents, 'localharness_external'), 'helper');
+            vi.mocked(repository.getById).mockResolvedValue({
+                ...agent,
+                source: AcpAgentSourceEnum.REGISTRY,
+                command: command,
+            });
+            await new AcpAgentService(repository, secretStore).delete(agent.id);
+            await expect(stat(directory)).rejects.toMatchObject({ code: 'ENOENT' });
+            expect(repository.delete).toHaveBeenCalledWith(agent.id);
+        } finally {
+            vi.unstubAllEnvs();
+            await rm(home, { recursive: true, force: true });
+        }
+    });
+
     it('encrypts env values and normalizes fields when creating agents', async () => {
         const service = new AcpAgentService(repository, secretStore);
         const input: AcpAgentCreateInput = {

@@ -4,6 +4,7 @@ import { ChatConversationPane } from '@/components/chat-conversation-pane';
 import { HistoryPanel } from '@/components/history-panel';
 import { PageEmptyState } from '@/components/page-empty-state';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import { useChatPageState } from '@/features/chat/use-chat-page-state';
 import { formatHistoryTimestamp } from '@/lib/utils';
 import { MessageCirclePlus, Pin, Plus } from 'lucide-react';
@@ -78,9 +79,7 @@ function MainChatPage(): JSX.Element {
                     return {
                         className: 'items-center',
                         footerTrailing: isChatRunning(chat.id) ? (
-                            <span className="text-xs text-muted-foreground" role="status">
-                                Running
-                            </span>
+                            <Spinner aria-label="Running" className="size-3 shrink-0 text-muted-foreground" />
                         ) : chat.pinned ? (
                             <Pin className="h-3 w-3 shrink-0 text-muted-foreground" fill="black" />
                         ) : null,

@@ -31,6 +31,7 @@ describe('SkillService', () => {
         const skillsDir = service.getSkillsDir();
         expect(skillsDir).toBe(path.join(tempDir, 'skills'));
         expect(fs.existsSync(skillsDir)).toBe(true);
+        expect(fs.readdirSync(skillsDir)).toEqual([]);
     });
 
     it('parses valid SKILL.md with frontmatter and markdown body', () => {
@@ -61,7 +62,7 @@ Follow these steps to complete the task.
         expect(manifest?.isBuiltIn).toBe(false);
     });
 
-    it('identifies system skills as built-in', () => {
+    it('treats system metadata as an ordinary deletable skill', async () => {
         const skillsDir = service.getSkillsDir();
         const systemSkillFolder = path.join(skillsDir, 'system', 'sys-skill');
         fs.mkdirSync(systemSkillFolder, { recursive: true });
@@ -79,7 +80,9 @@ System instructions.
         const manifest = service.parseSkillFile(path.join(systemSkillFolder, 'SKILL.md'));
         expect(manifest).not.toBeNull();
         expect(manifest?.name).toBe('sys-skill');
-        expect(manifest?.isBuiltIn).toBe(true);
+        expect(manifest?.isBuiltIn).toBe(false);
+        expect(await service.deleteSkill('sys-skill')).toBe(true);
+        expect(fs.existsSync(systemSkillFolder)).toBe(false);
     });
 
     it('discovers all skills recursively in search directories', async () => {

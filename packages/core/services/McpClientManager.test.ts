@@ -243,6 +243,12 @@ describe('McpClientManager', () => {
         const allTools = await manager.getAllTools();
         expect(allTools.alpha).toMatchObject({ needsApproval: false });
         expect(allTools.beta).toMatchObject({ needsApproval: true });
+        expect(await manager.getAllTools([])).toEqual({});
+        expect(await manager.getAllTools(['a'])).toHaveProperty('alpha');
+        expect(await manager.getAllTools(['other'])).toEqual({});
+        expect(await manager.getAllTools(['a'], [])).toEqual({});
+        expect(await manager.getAllTools(['a'], [{ serverId: 'other', name: 'alpha' }])).toEqual({});
+        expect(await manager.getAllTools(['a'], [{ serverId: 'a', name: 'alpha' }])).toHaveProperty('alpha');
     });
 
     it('refreshes and removes clients', async () => {

@@ -27,7 +27,7 @@ describe('ACP process leases', () => {
             mcpServerIds: [] as string[],
         };
         const agents = { getRuntimeConfig: vi.fn().mockResolvedValue(config) };
-        const service = new AcpAgentRuntimeService(agents as never, {} as never);
+        const service = new AcpAgentRuntimeService(agents as never, {} as never, {} as never);
         const providers: { initSession: ReturnType<typeof vi.fn>; cleanup: ReturnType<typeof vi.fn> }[] = [];
         vi.spyOn(
             service as unknown as { createProcessProvider: (...args: never[]) => never },
@@ -57,6 +57,121 @@ describe('ACP process leases', () => {
         expect(providers[0].cleanup).toHaveBeenCalledTimes(1);
         expect(providers[1].cleanup).toHaveBeenCalledTimes(1);
     });
+    it('discovers and validates thought levels on the reused session', async () => {
+        const service = new AcpAgentRuntimeService(
+            {
+                getRuntimeConfig: vi
+                    .fn()
+                    .mockResolvedValue({ enabled: true, name: 'agent', command: 'agent', defaultCwd: '/tmp' }),
+            } as never,
+            {} as never,
+            {} as never,
+        );
+        const setConfigOption = vi.fn().mockResolvedValue({});
+        const getConfigOptions = vi.fn().mockReturnValue([
+            {
+                id: 'thought',
+                type: 'select',
+                currentValue: 'low',
+                options: [
+                    { value: 'low', name: 'Low' },
+                    { group: 'more', options: [{ value: 'max', name: 'Maximum' }] },
+                ],
+            },
+        ]);
+        const create = vi
+            .spyOn(
+                service as unknown as { createProcessProvider: (...args: never[]) => never },
+                'createProcessProvider',
+            )
+            .mockReturnValue({
+                initSession: vi.fn().mockResolvedValue({}),
+                cleanup: vi.fn(),
+                getConfigOptions: getConfigOptions,
+                setConfigOption: setConfigOption,
+            } as never);
+        const discovery = await service.createProvider('agent', '/tmp', 'chat');
+        expect(service.getThoughtOptions(discovery)).toEqual([
+            {
+                id: 'thought',
+                currentValue: 'low',
+                options: [
+                    { value: 'low', name: 'Low' },
+                    { value: 'max', name: 'Maximum' },
+                ],
+            },
+        ]);
+        discovery.cleanup();
+        const request = await service.createProvider('agent', '/tmp', 'chat');
+        expect(create).toHaveBeenCalledTimes(1);
+        await service.setThoughtOption(request, { id: 'thought', value: 'max' });
+        expect(setConfigOption).toHaveBeenCalledWith('thought', 'max');
+        await expect(service.setThoughtOption(request, { id: 'thought', value: 'invalid' })).rejects.toThrow(
+            'no longer available',
+        );
+        request.cleanup();
+        service.stopAgent('agent');
+    });
+
+    it('validates advertised ACP model configuration before changing it', async () => {
+        const service = new AcpAgentRuntimeService({} as never, {} as never, {} as never);
+        const setConfigOption = vi.fn().mockResolvedValue({});
+        const provider = {
+            getConfigOptions: vi.fn().mockReturnValue([
+                {
+                    id: 'model',
+                    type: 'select',
+                    currentValue: 'one',
+                    options: [
+                        { value: 'one', name: 'One' },
+                        { value: 'two', name: 'Two' },
+                    ],
+                },
+            ]),
+            setConfigOption: setConfigOption,
+        };
+        expect(await service.getAvailableModels(provider as never)).toEqual([
+            {
+                id: 'model',
+                currentValue: 'one',
+                options: [
+                    { value: 'one', name: 'One' },
+                    { value: 'two', name: 'Two' },
+                ],
+            },
+        ]);
+        await service.setModelOption(provider as never, { id: 'model', value: 'one' });
+        expect(setConfigOption).not.toHaveBeenCalled();
+        await service.setModelOption(provider as never, { id: 'model', value: 'two' });
+        expect(setConfigOption).toHaveBeenCalledWith('model', 'two');
+        await expect(service.setModelOption(provider as never, { id: 'model', value: 'wrong' })).rejects.toThrow(
+            'no longer available',
+        );
+    });
+
+    it('supports legacy ACP session model lists', async () => {
+        const service = new AcpAgentRuntimeService({} as never, {} as never, {} as never);
+        const setModel = vi.fn().mockResolvedValue(undefined);
+        const provider = {
+            getConfigOptions: vi.fn().mockReturnValue([]),
+            initSession: vi.fn().mockResolvedValue({
+                models: {
+                    currentModelId: 'one',
+                    availableModels: [
+                        { modelId: 'one', name: 'One' },
+                        { modelId: 'two', name: 'Two' },
+                    ],
+                },
+            }),
+            setModel: setModel,
+        };
+        expect((await service.getAvailableModels(provider as never))[0].options).toHaveLength(2);
+        await service.setModelOption(provider as never, { id: '__acp_legacy_model__', value: 'two' });
+        expect(setModel).toHaveBeenCalledWith('two');
+        await service.setModelOption(provider as never, { id: '__acp_legacy_model__', value: 'one' });
+        expect(setModel).toHaveBeenCalledWith('one');
+    });
+
     it('stops idle and active providers without affecting another agent', async () => {
         vi.useFakeTimers();
         const config = {
@@ -69,6 +184,7 @@ describe('ACP process leases', () => {
         };
         const service = new AcpAgentRuntimeService(
             { getRuntimeConfig: vi.fn().mockResolvedValue(config) } as never,
+            {} as never,
             {} as never,
         );
         const providers: { cleanup: ReturnType<typeof vi.fn> }[] = [];
@@ -98,7 +214,7 @@ describe('ACP process leases', () => {
                 .fn()
                 .mockResolvedValue({ enabled: true, name: 'agent', command: 'agent', defaultCwd: '/tmp' }),
         };
-        const service = new AcpAgentRuntimeService(agents as never, {} as never);
+        const service = new AcpAgentRuntimeService(agents as never, {} as never, {} as never);
         const cleanup = vi.fn();
         vi.spyOn(
             service as unknown as { createProcessProvider: (...args: never[]) => never },
@@ -122,7 +238,7 @@ describe('ACP process leases', () => {
                 defaultCwd: '/tmp',
             }),
         };
-        const service = new AcpAgentRuntimeService(agents as never, {} as never);
+        const service = new AcpAgentRuntimeService(agents as never, {} as never, {} as never);
         const create = vi
             .spyOn(
                 service as unknown as { createProcessProvider: (...args: never[]) => never },
@@ -150,7 +266,7 @@ describe('ACP process leases', () => {
                 defaultCwd: '/tmp',
             }),
         };
-        const service = new AcpAgentRuntimeService(agents as never, {} as never);
+        const service = new AcpAgentRuntimeService(agents as never, {} as never, {} as never);
         const create = vi
             .spyOn(
                 service as unknown as { createProcessProvider: (...args: never[]) => never },
@@ -181,7 +297,7 @@ describe('ACP process leases', () => {
                 defaultCwd: '/workspaces/proj-a',
             }),
         };
-        const service = new AcpAgentRuntimeService(agents as never, { getById: vi.fn() } as never);
+        const service = new AcpAgentRuntimeService(agents as never, { getById: vi.fn() } as never, {} as never);
         const cleanup1 = vi.fn();
         const cleanup2 = vi.fn();
         let count = 0;

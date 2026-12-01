@@ -18,6 +18,9 @@ export const modelProviderApi: ModelProviderApi = {
     deleteProvider: (providerId: string) => {
         return ipcRenderer.invoke('modelProvider:deleteProvider', providerId);
     },
+    deleteModels: (modelIds: string[]) => {
+        return ipcRenderer.invoke('modelProvider:deleteModels', modelIds);
+    },
     updateProvider: (providerId: string, updateObject: Partial<ModelProviderCreateInput>, modelsData: NewModel[]) => {
         return ipcRenderer.invoke('modelProvider:updateProvider', providerId, updateObject, modelsData);
     },

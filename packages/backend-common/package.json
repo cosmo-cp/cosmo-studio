@@ -11,9 +11,13 @@
         "format:check": "biome format .",
         "fix": "biome check --write ."
     },
+    "devDependencies": {
+        "@ai-sdk/mcp": "^2.0.87"
+    },
     "dependencies": {
         "@ai-sdk/provider": "^4.0.34",
         "@mcpc-tech/acp-ai-provider": "^0.3.9",
+        "@modelcontextprotocol/sdk": "1.32.2",
         "ai": "^7.0.157",
         "core": "workspace:*",
         "flags": "^4.4.0",

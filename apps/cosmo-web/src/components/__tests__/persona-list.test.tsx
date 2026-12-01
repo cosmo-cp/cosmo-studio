@@ -2,7 +2,7 @@ import { StoreProvider } from '@/app/store-provider';
 import { PersonaList } from '@/components/persona-list';
 import { createMockAppDataSource } from '@/test/mock-app-data-source';
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { Persona, SkillManifest } from 'core/dto';
+import type { AcpAgentView, Persona, SkillManifest } from 'core/dto';
 import React from 'react';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -68,10 +68,38 @@ describe('PersonaList component', () => {
         );
 
         expect(await screen.findByText('EGM Architect')).toBeInTheDocument();
-        expect(screen.getByText('Lead Architect')).toBeInTheDocument();
+        expect(screen.queryByText('Lead Architect')).not.toBeInTheDocument();
         expect(screen.getByText('anthropic:claude-3-7-sonnet')).toBeInTheDocument();
         expect(screen.getByText('egm-bootstrap')).toBeInTheDocument();
         expect(screen.getByText('Custom tools')).toBeInTheDocument();
+    });
+
+    it('shows an agent name in the list and editor', async () => {
+        const appDataSource = createMockAppDataSource({
+            persona: {
+                getAll: async () => {
+                    return [{ ...mockPersona, modelIdentifier: 'agent:agent-1' }];
+                },
+            },
+            acpAgent: {
+                getAll: async () => {
+                    return [{ id: 'agent-1', name: 'Coding Agent', enabled: true } as AcpAgentView];
+                },
+            },
+        });
+        render(
+            <StoreProvider appDataSource={appDataSource}>
+                <PersonaList />
+            </StoreProvider>,
+        );
+        expect(await screen.findByText('Coding Agent')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Edit EGM Architect' }));
+        const tab = screen.getByRole('tab', { name: 'Intelligence' });
+        fireEvent.pointerDown(tab, { button: 0, ctrlKey: false });
+        fireEvent.keyDown(tab, { key: 'Enter' });
+        fireEvent.click(tab);
+        expect(await screen.findAllByText('Coding Agent')).toHaveLength(2);
+        expect(screen.queryByText('agent:agent-1')).not.toBeInTheDocument();
     });
 
     it('opens dialog with Identity, Intelligence, Skills, and Tools tabs', async () => {
@@ -107,8 +135,9 @@ describe('PersonaList component', () => {
         fireEvent.pointerDown(intelligenceTab, { button: 0, ctrlKey: false });
         fireEvent.keyDown(intelligenceTab, { key: 'Enter' });
         fireEvent.click(intelligenceTab);
-        expect(await screen.findByText(/temperature/i)).toBeInTheDocument();
-        expect(screen.getByText(/reasoning effort/i)).toBeInTheDocument();
+        expect(await screen.findByText(/model or agent \(required\)/i)).toBeInTheDocument();
+        expect(screen.queryByText(/temperature/i)).not.toBeInTheDocument();
+        expect(screen.queryByText(/reasoning effort/i)).not.toBeInTheDocument();
 
         // Switch to Skills tab
         const skillsTab = screen.getByRole('tab', { name: /skills/i });
@@ -131,6 +160,6 @@ describe('PersonaList component', () => {
         fireEvent.keyDown(toolsTab, { key: 'Enter' });
         fireEvent.click(toolsTab);
         expect(await screen.findByText('Tool Access Mode')).toBeInTheDocument();
-        expect(screen.getByText('Exa Web Search')).toBeInTheDocument();
+        expect(screen.queryByText('Exa Web Search')).not.toBeInTheDocument();
     });
 });

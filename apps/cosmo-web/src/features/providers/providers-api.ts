@@ -48,3 +48,16 @@ export function useDeleteProviderMutation() {
         },
     });
 }
+
+// Remove only the selected model records and refresh provider-backed views.
+export function useDeleteModelsMutation() {
+    return useBackendMutation({
+        errorMessage: 'Failed to delete models',
+        run: (appDataSource, modelIds: string[]) => {
+            return appDataSource.modelProvider.deleteModels(modelIds);
+        },
+        revalidate: async (_arg, _result, { revalidateKeys }) => {
+            await revalidateKeys([providerKeys.list]);
+        },
+    });
+}

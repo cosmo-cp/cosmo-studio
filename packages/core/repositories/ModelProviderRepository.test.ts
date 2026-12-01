@@ -91,6 +91,29 @@ describe('ModelProviderRepository', () => {
         expect(byId?.models).toHaveLength(1);
     });
 
+    it('deletes selected models across providers without altering credentials or other models', async () => {
+        const first = await repository.addProvider(
+            { name: 'First', apiKey: 'secret', type: ModelProviderTypeEnum.OPENAI, apiUrl: '' },
+            [
+                { name: 'One', modelId: 'one', inputModalities: [], outputModalities: [] } as unknown as NewModel,
+                { name: 'Two', modelId: 'two', inputModalities: [], outputModalities: [] } as unknown as NewModel,
+            ],
+        );
+        const second = await repository.addProvider(
+            { name: 'Second', apiKey: 'secret2', type: ModelProviderTypeEnum.OPENAI, apiUrl: '' },
+            [{ name: 'Three', modelId: 'three', inputModalities: [], outputModalities: [] } as unknown as NewModel],
+        );
+        await repository.deleteModels([first.models[0].id, second.models[0].id]);
+        await repository.deleteModels([]);
+        expect(
+            (await repository.findProviderById(first.id))?.models.map((item) => {
+                return item.modelId;
+            }),
+        ).toEqual(['two']);
+        expect((await repository.findProviderById(second.id))?.models).toHaveLength(0);
+        expect(await repository.findAll({ withApiKey: true })).toHaveLength(2);
+    });
+
     it('updates providers, encrypting api keys and replacing models when provided', async () => {
         const provider: ModelProviderCreateInput = {
             name: 'OpenAI',

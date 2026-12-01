@@ -4,7 +4,6 @@ import {
     Cable,
     CircleUserRound,
     Command,
-    Folder,
     FolderGit2,
     Globe,
     PlugZap,
@@ -108,7 +107,7 @@ export const workspaceSettingsSections: readonly NavSettingsSection[] = [
     { slug: 'mcp-server', title: 'MCP Servers', icon: Share2, href: '/settings/mcp-server' },
     { slug: 'persona', title: 'Persona', icon: CircleUserRound, href: '/settings/persona' },
     { slug: 'skills', title: 'Skills', icon: Sparkles, href: '/settings/skills' },
-    { slug: 'projects', title: 'Projects', icon: Folder, href: '/settings/projects' },
+   // { slug: 'projects', title: 'Projects', icon: Folder, href: '/settings/projects' },
     { slug: 'guardrails', title: 'Guardrails', icon: Shield, href: '/settings/guardrails' },
 ] as const;
 

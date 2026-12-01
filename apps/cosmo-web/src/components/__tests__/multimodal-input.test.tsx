@@ -3,13 +3,14 @@ import { MultimodalInput } from '@/components/multimodal-input';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { WEB_SEARCH_NONE_OPTION_ID } from '@/lib/web-search-options';
 import { createMockAppDataSource } from '@/test/mock-app-data-source';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { UIMessage } from 'ai';
 import { AcpAgentInstallStatusEnum, AcpAgentSourceEnum } from 'core/database/schema/acpAgentSchema';
 import { ModelProviderTypeEnum, ModelStatusEnum } from 'core/database/schema/modelProviderSchema';
 import { WebSearchProviderTypeEnum } from 'core/database/schema/webSearchConfigSchema';
 import type { AcpAgentView, Chat, Persona, ProviderWithModels, WebSearchConfigView } from 'core/dto';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 class ResizeObserverMock {
@@ -118,6 +119,54 @@ describe('MultimodalInput', () => {
         HTMLElement.prototype.scrollIntoView = vi.fn();
     });
 
+    it('lets a user set reasoning effort for the next chat request', async () => {
+        const user = userEvent.setup();
+        const sendMessage = vi.fn().mockResolvedValue(undefined);
+        const provider = buildProvider();
+        provider.models[0].reasoning = true;
+        render(
+            <TooltipProvider>
+                <StoreProvider
+                    appDataSource={createMockAppDataSource({
+                        modelProvider: {
+                            getProvidersWithModels: async () => {
+                                return [provider];
+                            },
+                        },
+                    })}
+                >
+                    <MultimodalInput
+                        chat={buildChat()}
+                        messages={[]}
+                        status="ready"
+                        sendMessage={sendMessage}
+                        onModelChange={vi.fn()}
+                        onAgentChange={vi.fn()}
+                        onPersonaChange={vi.fn()}
+                        onWebSearchChange={vi.fn()}
+                        selectedWebSearchOptionId={WEB_SEARCH_NONE_OPTION_ID}
+                    />
+                </StoreProvider>
+            </TooltipProvider>,
+        );
+        await screen.findByText('Model A');
+        await user.click(screen.getByRole('button', { name: 'Model' }));
+        await user.click(screen.getByRole('button', { name: 'Change model, Model A' }));
+        expect(screen.getByPlaceholderText('Search models...')).toBeInTheDocument();
+        await user.click(screen.getByRole('option', { name: /Model A/ }));
+        expect(screen.getByRole('button', { name: 'Change model, Model A' })).toBeInTheDocument();
+        fireEvent.change(screen.getByRole('slider', { name: 'Effort' }), { target: { value: '3' } });
+        expect(screen.getByRole('slider', { name: 'Effort' })).toHaveAttribute('aria-valuetext', 'high');
+        await user.click(screen.getByRole('button', { name: 'Model' }));
+        await user.type(screen.getByRole('textbox'), 'Hello{Enter}');
+        await waitFor(() => {
+            return expect(sendMessage).toHaveBeenCalledWith(
+                expect.objectContaining({ text: 'Hello' }),
+                expect.objectContaining({ metadata: expect.objectContaining({ reasoningEffort: 'high' }) }),
+            );
+        });
+    });
+
     it('sends an attached file as a data URL when Enter is pressed', async () => {
         const user = userEvent.setup();
         const sendMessage = vi.fn(async () => {
@@ -156,6 +205,7 @@ describe('MultimodalInput', () => {
                 </StoreProvider>
             </TooltipProvider>,
         );
+        expect(await screen.findByText('Model A')).toBeInTheDocument();
         await user.upload(
             screen.getByLabelText('Upload files'),
             new File(['hello'], 'hello.txt', { type: 'text/plain' }),
@@ -177,7 +227,108 @@ describe('MultimodalInput', () => {
         fetchMock.mockRestore();
     });
 
-    it('ignores empty agent form events while preserving selection and explicit None changes', async () => {
+    it('clears a submitted draft immediately and keeps a new draft while the response is pending', async () => {
+        const user = userEvent.setup();
+        let finishResponse: () => void = () => {
+            return undefined;
+        };
+        const sendMessage = vi.fn(() => {
+            return new Promise<void>((resolve) => {
+                finishResponse = resolve;
+            });
+        });
+        render(
+            <TooltipProvider>
+                <StoreProvider appDataSource={createMockAppDataSource()}>
+                    <MultimodalInput
+                        chat={buildChat()}
+                        messages={[]}
+                        status="ready"
+                        sendMessage={sendMessage}
+                        onModelChange={vi.fn()}
+                        onAgentChange={vi.fn()}
+                        onPersonaChange={vi.fn()}
+                        onWebSearchChange={vi.fn()}
+                        selectedWebSearchOptionId={WEB_SEARCH_NONE_OPTION_ID}
+                    />
+                </StoreProvider>
+            </TooltipProvider>,
+        );
+        const input = screen.getByRole('textbox');
+        await user.type(input, 'First message{Enter}');
+        await waitFor(() => {
+            return expect(sendMessage).toHaveBeenCalled();
+        });
+        expect(input).toHaveValue('');
+        await user.type(input, 'Next draft');
+        finishResponse();
+        expect(input).toHaveValue('Next draft');
+    });
+
+    it('allows ACP agent MCP tools to be excluded from a message', async () => {
+        const user = userEvent.setup();
+        const sendMessage = vi.fn().mockResolvedValue(undefined);
+        const agent = {
+            id: 'agent-1',
+            name: 'Agent',
+            enabled: true,
+            defaultCwd: '/workspace',
+            defaultWorkspaceId: null,
+            mcpServerIds: ['server-1'],
+        } as AcpAgentView;
+        const server = { id: 'server-1', name: 'Server', enabled: true } as never;
+        render(
+            <TooltipProvider>
+                <StoreProvider
+                    appDataSource={createMockAppDataSource({
+                        acpAgent: {
+                            getAll: async () => {
+                                return [agent];
+                            },
+                        },
+                        mcpServer: {
+                            getAll: async () => {
+                                return [server];
+                            },
+                            getServerTools: async () => {
+                                return [{ name: 'read' }, { name: 'write' }];
+                            },
+                        },
+                    })}
+                >
+                    <MultimodalInput
+                        chat={buildChat({ selectedRuntime: 'agent', selectedAgentId: 'agent-1' })}
+                        messages={[]}
+                        status="ready"
+                        sendMessage={sendMessage}
+                        onModelChange={vi.fn()}
+                        onAgentChange={vi.fn()}
+                        onPersonaChange={vi.fn()}
+                        onWebSearchChange={vi.fn()}
+                        selectedWebSearchOptionId={WEB_SEARCH_NONE_OPTION_ID}
+                    />
+                </StoreProvider>
+            </TooltipProvider>,
+        );
+        const toolsButton = await screen.findByRole('button', { name: /tools/i });
+        await user.click(toolsButton);
+        await user.click(await screen.findByRole('checkbox', { name: 'Server: write' }));
+        await user.click(toolsButton);
+        await user.type(screen.getByRole('textbox'), 'Read this{Enter}');
+        await waitFor(() => {
+            return expect(sendMessage).toHaveBeenCalledWith(
+                expect.anything(),
+                expect.objectContaining({
+                    metadata: expect.objectContaining({
+                        runtime: 'agent',
+                        mcpTools: [{ serverId: 'server-1', name: 'read' }],
+                    }),
+                }),
+            );
+        });
+    });
+
+    it('selects an agent or clears it from the Agent menu', async () => {
         const user = userEvent.setup();
         const onAgentChange = vi.fn();
         const agent: AcpAgentView = {
@@ -204,7 +355,7 @@ describe('MultimodalInput', () => {
         };
         const nextAgent = { ...agent, id: 'agent-2', name: 'Second Agent' };
 
-        const { container } = render(
+        render(
             <TooltipProvider>
                 <StoreProvider
                     appDataSource={createMockAppDataSource({
@@ -233,25 +384,18 @@ describe('MultimodalInput', () => {
             </TooltipProvider>,
         );
 
-        const trigger = screen.getByRole('combobox');
-        await waitFor(() => {
-            return expect(trigger).toHaveTextContent(agent.name);
-        });
-        onAgentChange.mockClear();
-
-        const nativeSelect = container.querySelector('select');
-        expect(nativeSelect).not.toBeNull();
-        fireEvent.change(nativeSelect!, { target: { value: '' } });
-        expect(onAgentChange).not.toHaveBeenCalled();
-        expect(trigger).toHaveTextContent(agent.name);
+        const trigger = screen.getByRole('button', { name: 'Agent' });
+        expect(trigger).toHaveAttribute('aria-pressed', 'true');
+        expect(await screen.findByText('Test Agent')).toBeInTheDocument();
 
         await user.click(trigger);
+        expect(screen.getByText('Agent default')).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Change agent, Test Agent' }));
         await user.click(await screen.findByRole('option', { name: nextAgent.name }));
         expect(onAgentChange).toHaveBeenLastCalledWith(nextAgent.id, 'agent');
 
-        await user.click(trigger);
-        await user.click(await screen.findByRole('option', { name: 'None' }));
-        expect(onAgentChange).toHaveBeenLastCalledWith(null, 'agent');
+        await user.click(screen.getByRole('button', { name: 'Change agent, Test Agent' }));
+        expect(screen.queryByRole('option', { name: 'None' })).not.toBeInTheDocument();
         expect(screen.getByRole('button', { name: /agent workspace/i })).toHaveTextContent(/default workspace/i);
     });
 
@@ -355,7 +499,7 @@ describe('MultimodalInput', () => {
         );
 
         const personaTrigger = await screen.findByRole('button', { name: /persona/i });
-        expect(personaTrigger).toHaveTextContent('@');
+        expect(personaTrigger).toHaveAttribute('aria-pressed', 'false');
 
         await user.click(personaTrigger);
         await user.click(await screen.findByRole('menuitemradio', { name: /research assistant/i }));
@@ -363,7 +507,7 @@ describe('MultimodalInput', () => {
         expect(onPersonaChange).toHaveBeenCalledWith('persona-1');
     });
 
-    it('shows the selected persona name instead of @ when a persona is active', async () => {
+    it('shows the selected persona name when a persona is active', async () => {
         render(
             <TooltipProvider>
                 <StoreProvider
@@ -400,11 +544,11 @@ describe('MultimodalInput', () => {
         );
 
         const personaTrigger = await screen.findByRole('button', { name: /persona/i });
-        expect(personaTrigger).toHaveTextContent('Research Assistant');
-        expect(personaTrigger).not.toHaveTextContent(/^@$/);
+        expect(personaTrigger).toHaveAttribute('aria-pressed', 'true');
+        expect(await screen.findByText('Research Assistant')).toBeInTheDocument();
     });
 
-    it('hides the persona selector when no personas exist and leaves @ input untouched', async () => {
+    it('shows an empty persona selector and leaves @ input untouched', async () => {
         const user = userEvent.setup();
         const sendMessage = vi.fn(async () => {
             return undefined;
@@ -437,7 +581,7 @@ describe('MultimodalInput', () => {
         );
 
         await waitFor(() => {
-            expect(screen.queryByRole('combobox', { name: /persona/i })).not.toBeInTheDocument();
+            expect(screen.getByRole('button', { name: /persona/i })).toBeInTheDocument();
         });
 
         await user.type(screen.getByRole('textbox'), '@research');
@@ -657,6 +801,32 @@ describe('MultimodalInput', () => {
                 <StoreProvider
                     appDataSource={createMockAppDataSource({
                         acpAgent: {
+                            getThoughtOptions: async (input) => {
+                                return {
+                                    models: [
+                                        {
+                                            id: 'model',
+                                            currentValue: 'basic',
+                                            options: [
+                                                { value: 'basic', name: 'Basic' },
+                                                { value: 'advanced', name: 'Advanced' },
+                                            ],
+                                        },
+                                    ],
+                                    thoughts: [
+                                        {
+                                            id: 'thought',
+                                            currentValue: 'fast',
+                                            options: [
+                                                { value: 'fast', name: 'Fast' },
+                                                input.agentModel?.value === 'advanced'
+                                                    ? { value: 'deep', name: 'Deep' }
+                                                    : { value: 'normal', name: 'Normal' },
+                                            ],
+                                        },
+                                    ],
+                                };
+                            },
                             getAll: async () => {
                                 return [agent];
                             },
@@ -690,6 +860,16 @@ describe('MultimodalInput', () => {
             expect(screen.getByRole('button', { name: /agent workspace/i })).toHaveTextContent('Project Alpha');
         });
 
+        await user.click(screen.getByRole('button', { name: 'Agent' }));
+        await user.selectOptions(await screen.findByRole('combobox', { name: 'Model' }), 'advanced');
+        const slider = await screen.findByRole('slider', { name: 'Effort' });
+        await waitFor(() => {
+            return expect(slider).toHaveAttribute('max', '1');
+        });
+        expect(slider).toHaveAttribute('aria-valuetext', 'Fast');
+        fireEvent.change(slider, { target: { value: '1' } });
+        expect(slider).toHaveAttribute('aria-valuetext', 'Deep');
+        await user.click(screen.getByRole('button', { name: 'Agent' }));
         await user.type(screen.getByRole('textbox'), 'Hello agent');
         await user.click(screen.getByRole('button', { name: /submit/i }));
 
@@ -702,6 +882,8 @@ describe('MultimodalInput', () => {
                 {
                     metadata: {
                         modelId: undefined,
+                        agentThoughtLevel: { id: 'thought', value: 'deep' },
+                        agentModel: { id: 'model', value: 'advanced' },
                         runtime: 'agent',
                         agentId: 'agent-1',
                         agentCwd: null,
@@ -790,5 +972,646 @@ describe('MultimodalInput', () => {
             expect(button).toBeDisabled();
             expect(screen.getByText('Locked')).toBeInTheDocument();
         });
+    });
+
+    it('guides agent selection first, then model, then reasoning effort without closing or hiding the model selector', async () => {
+        const user = userEvent.setup();
+        let resolveInitial!: (value: {
+            models: { id: string; currentValue: string; options: { value: string; name: string }[] }[];
+            thoughts: { id: string; currentValue: string; options: { value: string; name: string }[] }[];
+        }) => void;
+        let resolveModelChange!: (value: {
+            models: { id: string; currentValue: string; options: { value: string; name: string }[] }[];
+            thoughts: { id: string; currentValue: string; options: { value: string; name: string }[] }[];
+        }) => void;
+        const getThoughtOptions = vi
+            .fn()
+            .mockImplementationOnce(() => {
+                return new Promise((resolve) => {
+                    resolveInitial = resolve;
+                });
+            })
+            .mockImplementationOnce(() => {
+                return new Promise((resolve) => {
+                    resolveModelChange = resolve;
+                });
+            });
+
+        const agent: AcpAgentView = {
+            id: 'agent-1',
+            organizationId: null,
+            userId: null,
+            name: 'Sequential Agent',
+            description: null,
+            source: AcpAgentSourceEnum.CUSTOM,
+            registryId: null,
+            version: null,
+            command: 'test-agent',
+            args: [],
+            envKeys: [],
+            defaultCwd: '/workspace',
+            defaultWorkspaceId: null,
+            authMethodId: null,
+            enabled: true,
+            installStatus: AcpAgentInstallStatusEnum.INSTALLED,
+            mcpServerIds: [],
+            metadata: {},
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        };
+
+        function StatefulComposer() {
+            const [chat, setChat] = useState<Chat>(() => {
+                return buildChat({ selectedRuntime: 'model', selectedAgentId: null });
+            });
+            return (
+                <MultimodalInput
+                    chat={chat}
+                    hideWebSearchControls
+                    messages={[]}
+                    status="ready"
+                    sendMessage={vi.fn(async () => {
+                        return undefined;
+                    })}
+                    onModelChange={(providerName, modelId) => {
+                        setChat((current) => {
+                            return {
+                                ...current,
+                                selectedProvider: providerName,
+                                selectedModelId: modelId,
+                                selectedRuntime: 'model',
+                            };
+                        });
+                    }}
+                    onAgentChange={(agentId, runtime) => {
+                        setChat((current) => {
+                            return { ...current, selectedAgentId: agentId, selectedRuntime: runtime };
+                        });
+                    }}
+                    onPersonaChange={vi.fn()}
+                    onWebSearchChange={vi.fn()}
+                    selectedWebSearchOptionId={WEB_SEARCH_NONE_OPTION_ID}
+                />
+            );
+        }
+
+        render(
+            <TooltipProvider>
+                <StoreProvider
+                    appDataSource={createMockAppDataSource({
+                        modelProvider: {
+                            getProvidersWithModels: async () => {
+                                return [buildProvider()];
+                            },
+                        },
+                        acpAgent: {
+                            getAll: async () => {
+                                return [agent];
+                            },
+                            getThoughtOptions: getThoughtOptions,
+                        },
+                    })}
+                >
+                    <StatefulComposer />
+                </StoreProvider>
+            </TooltipProvider>,
+        );
+
+        // Step 1: Clicking Agent with no agent selected opens the agent list directly, without Effort.
+        await user.click(screen.getByRole('button', { name: 'Agent' }));
+        expect(screen.getByPlaceholderText('Search agents...')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /back/i })).not.toBeInTheDocument();
+        expect(screen.queryByText('Agent default')).not.toBeInTheDocument();
+
+        // Selecting the agent keeps the popover open and loads models before showing Effort.
+        await user.click(await screen.findByRole('option', { name: 'Sequential Agent' }));
+        await waitFor(() => {
+            expect(screen.getByRole('button', { name: 'Change agent, Sequential Agent' })).toBeInTheDocument();
+        });
+        const dialog = screen.getByRole('dialog');
+        expect(within(dialog).getByText('Model')).toBeInTheDocument();
+        expect(within(dialog).getByText('Loading…')).toBeInTheDocument();
+        expect(within(dialog).queryByText('Effort')).not.toBeInTheDocument();
+
+        // Step 2: Models arrive alongside the active model's efforts.
+        resolveInitial({
+            models: [
+                {
+                    id: 'model',
+                    currentValue: 'basic',
+                    options: [
+                        { value: 'basic', name: 'Basic' },
+                        { value: 'advanced', name: 'Advanced' },
+                    ],
+                },
+            ],
+            thoughts: [
+                {
+                    id: 'thought',
+                    currentValue: 'low',
+                    options: [
+                        { value: 'low', name: 'Low' },
+                        { value: 'medium', name: 'Medium' },
+                    ],
+                },
+            ],
+        });
+
+        const modelSelect = await screen.findByRole('combobox', { name: 'Model' });
+        expect(modelSelect).toHaveValue('basic');
+        expect(await screen.findByRole('slider', { name: 'Effort' })).toHaveAttribute('aria-valuetext', 'Low');
+
+        // Step 3: Changing model keeps the Model selector visible while loading the new model's reasoning efforts.
+        await user.selectOptions(modelSelect, 'advanced');
+        expect(screen.getByRole('combobox', { name: 'Model' })).toHaveValue('advanced');
+        expect(screen.getByText('Effort')).toBeInTheDocument();
+        expect(screen.getByText('Loading…')).toBeInTheDocument();
+        expect(screen.queryByRole('slider', { name: 'Effort' })).not.toBeInTheDocument();
+
+        resolveModelChange({
+            models: [
+                {
+                    id: 'model',
+                    currentValue: 'advanced',
+                    options: [
+                        { value: 'basic', name: 'Basic' },
+                        { value: 'advanced', name: 'Advanced' },
+                    ],
+                },
+            ],
+            thoughts: [
+                {
+                    id: 'thought',
+                    currentValue: 'deep',
+                    options: [
+                        { value: 'fast', name: 'Fast' },
+                        { value: 'deep', name: 'Deep' },
+                    ],
+                },
+            ],
+        });
+
+        await waitFor(() => {
+            expect(screen.getByRole('slider', { name: 'Effort' })).toHaveAttribute('aria-valuetext', 'Deep');
+        });
+    });
+
+    it('prompts for workspace instead of showing effort when the selected agent has no workspace', async () => {
+        const user = userEvent.setup();
+        const agent: AcpAgentView = {
+            id: 'agent-1',
+            organizationId: null,
+            userId: null,
+            name: 'No Workspace Agent',
+            description: null,
+            source: AcpAgentSourceEnum.CUSTOM,
+            registryId: null,
+            version: null,
+            command: 'test-agent',
+            args: [],
+            envKeys: [],
+            defaultCwd: null,
+            defaultWorkspaceId: null,
+            authMethodId: null,
+            enabled: true,
+            installStatus: AcpAgentInstallStatusEnum.INSTALLED,
+            mcpServerIds: [],
+            metadata: {},
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        };
+
+        render(
+            <TooltipProvider>
+                <StoreProvider
+                    appDataSource={createMockAppDataSource({
+                        acpAgent: {
+                            getAll: async () => {
+                                return [agent];
+                            },
+                        },
+                    })}
+                >
+                    <MultimodalInput
+                        chat={buildChat({ selectedRuntime: 'agent', selectedAgentId: agent.id })}
+                        hideWebSearchControls
+                        messages={[]}
+                        status="ready"
+                        sendMessage={vi.fn(async () => {
+                            return undefined;
+                        })}
+                        onModelChange={vi.fn()}
+                        onAgentChange={vi.fn()}
+                        onPersonaChange={vi.fn()}
+                        onWebSearchChange={vi.fn()}
+                        selectedWebSearchOptionId={WEB_SEARCH_NONE_OPTION_ID}
+                    />
+                </StoreProvider>
+            </TooltipProvider>,
+        );
+
+        await user.click(screen.getByRole('button', { name: 'Agent' }));
+        expect(screen.getByText('Select workspace')).toBeInTheDocument();
+        expect(screen.queryByText('Effort')).not.toBeInTheDocument();
+    });
+
+    it('switches across Persona (agent-backed), Agent, Model, and Persona on first click and opens each dropdown', async () => {
+        const user = userEvent.setup();
+        const agentPersona = buildPersona({
+            id: 'persona-agent',
+            name: 'Agent Persona',
+            modelIdentifier: 'agent:agent-1',
+        });
+        const agent: AcpAgentView = {
+            id: 'agent-1',
+            organizationId: null,
+            userId: null,
+            name: 'Coding Agent',
+            description: null,
+            source: AcpAgentSourceEnum.CUSTOM,
+            registryId: null,
+            version: null,
+            command: 'test-agent',
+            args: [],
+            envKeys: [],
+            defaultCwd: '/workspace',
+            defaultWorkspaceId: null,
+            authMethodId: null,
+            enabled: true,
+            installStatus: AcpAgentInstallStatusEnum.INSTALLED,
+            mcpServerIds: [],
+            metadata: {},
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        };
+        const onPersonaChange = vi.fn();
+        const onAgentChange = vi.fn();
+
+        function StatefulModeComposer() {
+            const [chat, setChat] = useState<Chat>(() => {
+                return buildChat({
+                    selectedRuntime: 'model',
+                    selectedAgentId: null,
+                    selectedPersonaId: agentPersona.id,
+                });
+            });
+            return (
+                <MultimodalInput
+                    chat={chat}
+                    hideWebSearchControls
+                    messages={[]}
+                    status="ready"
+                    sendMessage={vi.fn(async () => {
+                        return undefined;
+                    })}
+                    onModelChange={(providerName, modelId) => {
+                        setChat((current) => {
+                            return {
+                                ...current,
+                                selectedProvider: providerName,
+                                selectedModelId: modelId,
+                                selectedRuntime: 'model',
+                            };
+                        });
+                    }}
+                    onAgentChange={(agentId, runtime) => {
+                        onAgentChange(agentId, runtime);
+                        setChat((current) => {
+                            return { ...current, selectedAgentId: agentId, selectedRuntime: runtime };
+                        });
+                    }}
+                    onPersonaChange={(personaId) => {
+                        onPersonaChange(personaId);
+                        setChat((current) => {
+                            return { ...current, selectedPersonaId: personaId };
+                        });
+                    }}
+                    onWebSearchChange={vi.fn()}
+                    selectedWebSearchOptionId={WEB_SEARCH_NONE_OPTION_ID}
+                />
+            );
+        }
+
+        render(
+            <TooltipProvider>
+                <StoreProvider
+                    appDataSource={createMockAppDataSource({
+                        modelProvider: {
+                            getProvidersWithModels: async () => {
+                                return [buildProvider()];
+                            },
+                        },
+                        persona: {
+                            getAll: async () => {
+                                return [agentPersona];
+                            },
+                        },
+                        acpAgent: {
+                            getAll: async () => {
+                                return [agent];
+                            },
+                        },
+                    })}
+                >
+                    <StatefulModeComposer />
+                </StoreProvider>
+            </TooltipProvider>,
+        );
+
+        const modelButton = await screen.findByRole('button', { name: 'Model' });
+        const agentButton = screen.getByRole('button', { name: 'Agent' });
+        const personaButton = screen.getByRole('button', { name: 'Persona' });
+
+        await waitFor(() => {
+            expect(personaButton).toHaveAttribute('aria-pressed', 'true');
+        });
+        expect(modelButton).toHaveAttribute('aria-pressed', 'false');
+        expect(agentButton).toHaveAttribute('aria-pressed', 'false');
+
+        // Open Persona menu first, then move directly to Agent in one click.
+        await user.click(personaButton);
+        expect(await screen.findByRole('menu')).toBeInTheDocument();
+
+        await user.click(agentButton);
+        expect(onPersonaChange).toHaveBeenCalledWith(null);
+        expect(onAgentChange).toHaveBeenLastCalledWith(null, 'agent');
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+        expect(personaButton).toHaveAttribute('aria-pressed', 'false');
+        expect(modelButton).toHaveAttribute('aria-pressed', 'false');
+        expect(agentButton).toHaveAttribute('aria-pressed', 'true');
+        expect(await screen.findByPlaceholderText('Search agents...')).toBeInTheDocument();
+
+        // While Agent popover is open, move directly to Model in one click.
+        await user.click(modelButton);
+        expect(screen.queryByPlaceholderText('Search agents...')).not.toBeInTheDocument();
+        expect(agentButton).toHaveAttribute('aria-pressed', 'false');
+        expect(modelButton).toHaveAttribute('aria-pressed', 'true');
+        expect(await screen.findByRole('button', { name: 'Change model, Model A' })).toBeInTheDocument();
+
+        // While Model popover is open, move directly to Persona in one click.
+        await user.click(personaButton);
+        expect(screen.queryByRole('button', { name: 'Change model, Model A' })).not.toBeInTheDocument();
+        expect(modelButton).toHaveAttribute('aria-pressed', 'false');
+        expect(personaButton).toHaveAttribute('aria-pressed', 'true');
+        expect(await screen.findByRole('menu')).toBeInTheDocument();
+
+        // While Persona menu is open, move directly to Model in one click.
+        await user.click(modelButton);
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+        expect(personaButton).toHaveAttribute('aria-pressed', 'false');
+        expect(modelButton).toHaveAttribute('aria-pressed', 'true');
+        expect(await screen.findByRole('button', { name: 'Change model, Model A' })).toBeInTheDocument();
+    });
+
+    it('switches from model-backed Persona to Model and reverts Persona highlight when dismissed unselected', async () => {
+        const user = userEvent.setup();
+        const modelPersona = buildPersona({
+            id: 'persona-model',
+            name: 'Model Persona',
+            modelIdentifier: 'Primary Provider:model-a',
+        });
+        const agent: AcpAgentView = {
+            id: 'agent-1',
+            organizationId: null,
+            userId: null,
+            name: 'Coding Agent',
+            description: null,
+            source: AcpAgentSourceEnum.CUSTOM,
+            registryId: null,
+            version: null,
+            command: 'test-agent',
+            args: [],
+            envKeys: [],
+            defaultCwd: '/workspace',
+            defaultWorkspaceId: null,
+            authMethodId: null,
+            enabled: true,
+            installStatus: AcpAgentInstallStatusEnum.INSTALLED,
+            mcpServerIds: [],
+            metadata: {},
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        };
+
+        function StatefulModeComposer() {
+            const [chat, setChat] = useState<Chat>(() => {
+                return buildChat({
+                    selectedRuntime: 'model',
+                    selectedAgentId: null,
+                    selectedPersonaId: modelPersona.id,
+                });
+            });
+            return (
+                <MultimodalInput
+                    chat={chat}
+                    hideWebSearchControls
+                    messages={[]}
+                    status="ready"
+                    sendMessage={vi.fn(async () => {
+                        return undefined;
+                    })}
+                    onModelChange={(providerName, modelId) => {
+                        setChat((current) => {
+                            return {
+                                ...current,
+                                selectedProvider: providerName,
+                                selectedModelId: modelId,
+                                selectedRuntime: 'model',
+                            };
+                        });
+                    }}
+                    onAgentChange={(agentId, runtime) => {
+                        setChat((current) => {
+                            return { ...current, selectedAgentId: agentId, selectedRuntime: runtime };
+                        });
+                    }}
+                    onPersonaChange={(personaId) => {
+                        setChat((current) => {
+                            return { ...current, selectedPersonaId: personaId };
+                        });
+                    }}
+                    onWebSearchChange={vi.fn()}
+                    selectedWebSearchOptionId={WEB_SEARCH_NONE_OPTION_ID}
+                />
+            );
+        }
+
+        render(
+            <TooltipProvider>
+                <StoreProvider
+                    appDataSource={createMockAppDataSource({
+                        modelProvider: {
+                            getProvidersWithModels: async () => {
+                                return [buildProvider()];
+                            },
+                        },
+                        persona: {
+                            getAll: async () => {
+                                return [modelPersona];
+                            },
+                        },
+                        acpAgent: {
+                            getAll: async () => {
+                                return [agent];
+                            },
+                        },
+                    })}
+                >
+                    <StatefulModeComposer />
+                </StoreProvider>
+            </TooltipProvider>,
+        );
+
+        const modelButton = await screen.findByRole('button', { name: 'Model' });
+        const agentButton = screen.getByRole('button', { name: 'Agent' });
+        const personaButton = screen.getByRole('button', { name: 'Persona' });
+
+        await waitFor(() => {
+            expect(personaButton).toHaveAttribute('aria-pressed', 'true');
+        });
+
+        // Switch from model-backed Persona directly to Model.
+        await user.click(modelButton);
+        expect(personaButton).toHaveAttribute('aria-pressed', 'false');
+        expect(modelButton).toHaveAttribute('aria-pressed', 'true');
+        expect(await screen.findByRole('button', { name: 'Change model, Model A' })).toBeInTheDocument();
+
+        // Switch from open Model popover directly to Agent.
+        await user.click(agentButton);
+        expect(screen.queryByRole('button', { name: 'Change model, Model A' })).not.toBeInTheDocument();
+        expect(modelButton).toHaveAttribute('aria-pressed', 'false');
+        expect(agentButton).toHaveAttribute('aria-pressed', 'true');
+        expect(await screen.findByPlaceholderText('Search agents...')).toBeInTheDocument();
+
+        // Switch from open Agent popover directly to Persona, then dismiss without choosing a persona.
+        await user.click(personaButton);
+        expect(screen.queryByPlaceholderText('Search agents...')).not.toBeInTheDocument();
+        expect(agentButton).toHaveAttribute('aria-pressed', 'false');
+        expect(personaButton).toHaveAttribute('aria-pressed', 'true');
+        expect(await screen.findByRole('menu')).toBeInTheDocument();
+
+        await user.keyboard('{Escape}');
+        await waitFor(() => {
+            expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+        });
+        expect(personaButton).toHaveAttribute('aria-pressed', 'false');
+        expect(modelButton).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('renders the selected model, agent, or persona label to the right of the selector controls', async () => {
+        const user = userEvent.setup();
+        const persona = buildPersona({
+            id: 'persona-1',
+            name: 'Research Assistant',
+        });
+        const agent: AcpAgentView = {
+            id: 'agent-1',
+            organizationId: null,
+            userId: null,
+            name: 'Coding Agent',
+            description: null,
+            source: AcpAgentSourceEnum.CUSTOM,
+            registryId: null,
+            version: null,
+            command: 'test-agent',
+            args: [],
+            envKeys: [],
+            defaultCwd: '/workspace',
+            defaultWorkspaceId: null,
+            authMethodId: null,
+            enabled: true,
+            installStatus: AcpAgentInstallStatusEnum.INSTALLED,
+            mcpServerIds: [],
+            metadata: {},
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        };
+
+        function StatefulLabelComposer() {
+            const [chat, setChat] = useState<Chat>(() => {
+                return buildChat({ selectedRuntime: 'model' });
+            });
+            return (
+                <MultimodalInput
+                    chat={chat}
+                    hideWebSearchControls
+                    messages={[]}
+                    status="ready"
+                    sendMessage={vi.fn(async () => {
+                        return undefined;
+                    })}
+                    onModelChange={(providerName, modelId) => {
+                        setChat((current) => {
+                            return {
+                                ...current,
+                                selectedProvider: providerName,
+                                selectedModelId: modelId,
+                                selectedRuntime: 'model',
+                            };
+                        });
+                    }}
+                    onAgentChange={(agentId, runtime) => {
+                        setChat((current) => {
+                            return { ...current, selectedAgentId: agentId, selectedRuntime: runtime };
+                        });
+                    }}
+                    onPersonaChange={(personaId) => {
+                        setChat((current) => {
+                            return { ...current, selectedPersonaId: personaId };
+                        });
+                    }}
+                    onWebSearchChange={vi.fn()}
+                    selectedWebSearchOptionId={WEB_SEARCH_NONE_OPTION_ID}
+                />
+            );
+        }
+
+        render(
+            <TooltipProvider>
+                <StoreProvider
+                    appDataSource={createMockAppDataSource({
+                        modelProvider: {
+                            getProvidersWithModels: async () => {
+                                return [buildProvider()];
+                            },
+                        },
+                        persona: {
+                            getAll: async () => {
+                                return [persona];
+                            },
+                        },
+                        acpAgent: {
+                            getAll: async () => {
+                                return [agent];
+                            },
+                        },
+                    })}
+                >
+                    <StatefulLabelComposer />
+                </StoreProvider>
+            </TooltipProvider>,
+        );
+
+        const personaButton = await screen.findByRole('button', { name: 'Persona' });
+        const submitButton = screen.getByRole('button', { name: /submit/i });
+        const rightToolbar = submitButton.parentElement;
+        expect(rightToolbar).toHaveClass('ml-auto');
+
+        const modelLabel = await screen.findByTitle('Model A');
+        expect(rightToolbar).toContainElement(modelLabel);
+        expect(personaButton.compareDocumentPosition(modelLabel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+        await user.click(screen.getByRole('button', { name: 'Agent' }));
+        await user.click(await screen.findByRole('option', { name: 'Coding Agent' }));
+        const agentLabel = await screen.findByTitle('Coding Agent');
+        const workspaceButton = screen.getByRole('button', { name: /agent workspace/i });
+        expect(rightToolbar).toContainElement(agentLabel);
+        expect(workspaceButton.compareDocumentPosition(agentLabel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+        await user.click(personaButton);
+        await user.click(await screen.findByRole('menuitemradio', { name: 'Research Assistant' }));
+        const personaLabel = await screen.findByTitle('Research Assistant');
+        expect(rightToolbar).toContainElement(personaLabel);
+        expect(personaButton.compareDocumentPosition(personaLabel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 });

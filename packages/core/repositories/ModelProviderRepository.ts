@@ -1,4 +1,4 @@
-import { and, eq, getTableColumns } from 'drizzle-orm';
+import { and, eq, getTableColumns, inArray } from 'drizzle-orm';
 import { inject, injectable } from 'inversify';
 import { DatabaseManager } from '../database/DatabaseManager';
 import { model, modelProvider } from '../database/schema/modelProviderSchema'; // Use Drizzle-derived types
@@ -175,6 +175,12 @@ export class ModelProviderRepository {
                 models: existingModels,
             };
         });
+    }
+
+    // Delete only the requested model records without changing providers or their credentials.
+    public async deleteModels(modelIds: string[]): Promise<void> {
+        if (modelIds.length === 0) return;
+        await this.db.delete(model).where(inArray(model.id, modelIds));
     }
 
     public async getModels(provider: ModelProvider): Promise<Model[]> {

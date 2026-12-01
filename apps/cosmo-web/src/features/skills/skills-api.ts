@@ -52,10 +52,17 @@ export function useUploadSkillMutation() {
 
 export function useDeleteSkillMutation() {
     return useBackendMutation<string, boolean>({
-        run: (appDataSource, name) => {
-            return appDataSource.skill.delete(name);
+        run: async (appDataSource, name) => {
+            const deleted = await appDataSource.skill.delete(name);
+            if (!deleted) {
+                throw new Error(`Could not delete skill "${name}". Refresh the list and try again.`);
+            }
+            return deleted;
         },
-        revalidate: async (name, _result, { revalidateKeys }) => {
+        revalidate: async (name, _result, { revalidateKeys, setCachedValue }) => {
+            await setCachedValue(skillKeys.list, (skills: SkillManifest[] | undefined) => {
+                return (skills ?? []).filter((skill) => skill.name !== name);
+            });
             await revalidateKeys([skillKeys.list, skillKeys.detail(name), skillKeys.content(name)]);
         },
         successMessage: 'Skill deleted successfully',

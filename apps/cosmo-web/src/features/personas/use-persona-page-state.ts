@@ -143,12 +143,24 @@ export function usePersonaPageState() {
 
     const trimmedName = name.trim();
     const canSave = useMemo(() => {
-        return trimmedName.length > 0 && !isSaving;
-    }, [trimmedName, isSaving]);
+        return (
+            trimmedName.length > 0 && systemPrompt.trim().length > 0 && Boolean(modelIdentifier?.trim()) && !isSaving
+        );
+    }, [trimmedName, systemPrompt, modelIdentifier, isSaving]);
 
     const savePersonaDraft = async () => {
         if (!trimmedName) {
             setErrorMessage('Name is required.');
+            return;
+        }
+
+        if (!systemPrompt.trim()) {
+            setErrorMessage('System prompt is required.');
+            return;
+        }
+
+        if (!modelIdentifier?.trim()) {
+            setErrorMessage('Select a model or agent.');
             return;
         }
 
@@ -164,19 +176,16 @@ export function usePersonaPageState() {
 
         const input: PersonaCreateInput = {
             name: trimmedName,
-            role: role.trim() || null,
             description: description.trim() || null,
             details: effectiveDetails,
             systemPrompt: systemPrompt.trim() || details.trim() || null,
             avatarUrl: avatarUrl || null,
             modelIdentifier: modelIdentifier || null,
-            temperature: temperature ?? 0.7,
-            reasoningEffort: reasoningEffort || null,
+            reasoningEffort: reasoningEffort,
             skills: skills,
             toolAccessMode: toolAccessMode,
             allowedMcpServers: allowedMcpServers,
             allowedTools: allowedTools,
-            webSearchEnabled: webSearchEnabled,
         };
 
         const result = await savePersona(

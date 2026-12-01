@@ -15,7 +15,7 @@ flowchart LR
     HTTP --> Backend
 ```
 
-Reusable components give both editions the same layout and controls. A shared cache handles backend data, while chat sessions let users move between views as a response streams.
+Reusable components give both editions the same layout and controls. A shared cache handles backend data, while chat sessions let users move between views as a response streams. The chat composer offers a session-local reasoning effort control for supported models; an explicit selection overrides the persona setting for that request. The agent menu loads model and thought-level choices advertised by the selected agent’s ACP session and refreshes thought levels after a model change.
 
 ## Run locally
 

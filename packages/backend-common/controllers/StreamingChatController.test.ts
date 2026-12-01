@@ -10,6 +10,7 @@ import type { AcpAgentRuntimeService } from '../services/AcpAgentRuntimeService'
 import { ChatStreamingService } from '../services/ChatStreamingService';
 import { WorkspaceExecutionLockService } from '../services/WorkspaceExecutionLockService';
 import { StreamingChatController } from './StreamingChatController';
+import { IPC_ARGS_SCHEMA_METADATA_KEY } from '../ipc/Decorators';
 
 const logger = vi.hoisted(() => {
     return {
@@ -186,6 +187,23 @@ function createControllerDependencies(
 }
 
 describe('StreamingChatController', () => {
+    it('validates reasoning effort and rejects unknown fields at the IPC boundary', () => {
+        const schema = Reflect.getMetadata(IPC_ARGS_SCHEMA_METADATA_KEY, StreamingChatController).sendMessage;
+        const args = {
+            chatId: 'chat',
+            streamChannel: 'stream',
+            messages: [] as ChatSendMessageArgs['messages'],
+            reasoningEffort: 'high',
+        };
+        expect(schema.safeParse([args]).success).toBe(true);
+        expect(schema.safeParse([{ ...args, reasoningEffort: null }]).success).toBe(true);
+        expect(schema.safeParse([{ ...args, reasoningEffort: 'invalid' }]).success).toBe(false);
+        expect(schema.safeParse([{ ...args, agentThoughtLevel: { id: 'thought', value: 'deep' } }]).success).toBe(true);
+        expect(schema.safeParse([{ ...args, agentThoughtLevel: { id: '', value: 'deep' } }]).success).toBe(false);
+        expect(schema.safeParse([{ ...args, agentModel: { id: 'model', value: 'two' } }]).success).toBe(true);
+        expect(schema.safeParse([{ ...args, agentModel: { id: 'model', value: '' } }]).success).toBe(false);
+        expect(schema.safeParse([{ ...args, unexpected: true }]).success).toBe(false);
+    });
     beforeEach(() => {
         vi.clearAllMocks();
         setCoreLogger(logger);

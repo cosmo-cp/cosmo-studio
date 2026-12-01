@@ -43,6 +43,12 @@ export class ModelProviderController implements Controller {
         return this.modelProviderService.deleteProvider(providerId);
     }
 
+    // Allow clients to remove specific configured models across providers.
+    @IpcHandler('deleteModels', z.tuple([z.array(z.string().uuid()).min(1).max(1000)]))
+    public async deleteModels(modelIds: string[]): Promise<void> {
+        return this.modelProviderService.deleteModels(modelIds);
+    }
+
     @IpcHandler('updateProvider', z.tuple([z.string().min(1), modelProviderUpdateSchema, newModelsSchema]))
     public async updateProvider(
         providerId: string,

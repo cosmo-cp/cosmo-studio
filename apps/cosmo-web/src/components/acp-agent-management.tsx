@@ -16,13 +16,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { WorkspaceSelector } from '@/components/workspace-selector';
-import {
-    getDistributionLabel,
-    isInstallable,
-    useAcpAgentPageState,
-} from '@/features/acp-agents/use-acp-agent-page-state';
+import { isInstallable, useAcpAgentPageState } from '@/features/acp-agents/use-acp-agent-page-state';
 import { useGetWorkspacesQuery } from '@/features/workspaces/workspaces-api';
-import { Download, Pencil, Plus, RefreshCw, TestTube2, Trash2, XCircle } from 'lucide-react';
+import { Download, LoaderCircle, Pencil, Plus, RefreshCw, TestTube2, Trash2, XCircle } from 'lucide-react';
 
 export function AcpAgentManagement() {
     const { data: workspaces = [] } = useGetWorkspacesQuery();
@@ -46,6 +42,7 @@ export function AcpAgentManagement() {
         updateAgent,
         toggleAgent,
         testAgent,
+        testingAgentIds,
         installRegistryAgent,
         uninstallRegistryAgent,
         deleteAgent,
@@ -84,7 +81,6 @@ export function AcpAgentManagement() {
                                 <TableRow>
                                     <TableHead className="w-12">On</TableHead>
                                     <TableHead>Name</TableHead>
-                                    <TableHead>Command</TableHead>
                                     <TableHead>Workspace</TableHead>
                                     <TableHead className="w-48 text-right">Actions</TableHead>
                                 </TableRow>
@@ -106,25 +102,12 @@ export function AcpAgentManagement() {
                                             <TableCell>
                                                 <div className="flex flex-col gap-1">
                                                     <span className="font-medium">{agent.name}</span>
-                                                    <div className="flex flex-wrap gap-1">
-                                                        <Badge variant="outline">{agent.source}</Badge>
-                                                        <Badge
-                                                            variant={
-                                                                agent.installStatus === 'installed'
-                                                                    ? 'secondary'
-                                                                    : 'outline'
-                                                            }
-                                                        >
-                                                            {agent.installStatus}
-                                                        </Badge>
-                                                        {agent.authMethodId ? (
+                                                    {agent.authMethodId ? (
+                                                        <div className="flex flex-wrap gap-1">
                                                             <Badge variant="outline">{agent.authMethodId}</Badge>
-                                                        ) : null}
-                                                    </div>
+                                                        </div>
+                                                    ) : null}
                                                 </div>
-                                            </TableCell>
-                                            <TableCell className="max-w-65 truncate font-mono text-xs">
-                                                {[agent.command, ...agent.args].join(' ')}
                                             </TableCell>
                                             <TableCell className="max-w-55 truncate text-xs text-muted-foreground">
                                                 {agent.defaultWorkspaceId
@@ -139,14 +122,20 @@ export function AcpAgentManagement() {
                                                 <Tooltip>
                                                     <TooltipTrigger asChild>
                                                         <Button
-                                                            aria-label={`Test ${agent.name}`}
+                                                            aria-label={`${testingAgentIds.has(agent.id) ? 'Testing' : 'Test'} ${agent.name}`}
+                                                            aria-busy={testingAgentIds.has(agent.id)}
+                                                            disabled={testingAgentIds.has(agent.id)}
                                                             size="icon"
                                                             variant="ghost"
                                                             onClick={() => {
                                                                 return void testAgent(agent);
                                                             }}
                                                         >
-                                                            <TestTube2 className="size-4" />
+                                                            {testingAgentIds.has(agent.id) ? (
+                                                                <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />
+                                                            ) : (
+                                                                <TestTube2 className="size-4" />
+                                                            )}
                                                         </Button>
                                                     </TooltipTrigger>
                                                     <TooltipContent side="top">Test connection</TooltipContent>
@@ -194,8 +183,7 @@ export function AcpAgentManagement() {
                         <DialogHeader>
                             <DialogTitle>Edit agent</DialogTitle>
                             <DialogDescription>
-                                Update the local command, workspace, auth, and environment replacement for this ACP
-                                agent.
+                                Update the workspace, auth, and environment replacement for this ACP agent.
                             </DialogDescription>
                         </DialogHeader>
                         <form
@@ -205,31 +193,17 @@ export function AcpAgentManagement() {
                             }}
                         >
                             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
-                                <div className="grid gap-3 sm:grid-cols-2">
-                                    <div className="space-y-2">
-                                        <label className="text-sm font-medium" htmlFor="edit-agent-name">
-                                            Name
-                                        </label>
-                                        <Input
-                                            id="edit-agent-name"
-                                            value={editForm.name}
-                                            onChange={(event) => {
-                                                return setEditForm({ ...editForm, name: event.target.value });
-                                            }}
-                                        />
-                                    </div>
-                                    <div className="space-y-2">
-                                        <label className="text-sm font-medium" htmlFor="edit-agent-command">
-                                            Command
-                                        </label>
-                                        <Input
-                                            id="edit-agent-command"
-                                            value={editForm.command}
-                                            onChange={(event) => {
-                                                return setEditForm({ ...editForm, command: event.target.value });
-                                            }}
-                                        />
-                                    </div>
+                                <div className="space-y-2">
+                                    <label className="text-sm font-medium" htmlFor="edit-agent-name">
+                                        Name
+                                    </label>
+                                    <Input
+                                        id="edit-agent-name"
+                                        value={editForm.name}
+                                        onChange={(event) => {
+                                            return setEditForm({ ...editForm, name: event.target.value });
+                                        }}
+                                    />
                                 </div>
                                 <div className="grid gap-3 sm:grid-cols-2">
                                     <div className="space-y-2">
@@ -345,7 +319,7 @@ export function AcpAgentManagement() {
                     </DialogContent>
                 </Dialog>
                 <Dialog open={registryDialogOpen} onOpenChange={setRegistryDialogOpen}>
-                    <DialogContent className="flex max-h-[85dvh] w-[calc(100vw-2rem)] max-w-[900px] min-w-0 flex-col overflow-hidden p-0">
+                    <DialogContent className="flex h-[85dvh] w-[calc(100vw-2rem)] min-w-0 flex-col overflow-hidden p-0 sm:max-w-[1000px]">
                         <DialogHeader className="shrink-0 px-6 pt-6 pr-12">
                             <DialogTitle>ACP Registry</DialogTitle>
                             <DialogDescription>
@@ -386,8 +360,7 @@ export function AcpAgentManagement() {
                                 <Table className="table-fixed">
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead className="w-[52%]">Name</TableHead>
-                                            <TableHead className="w-30">Distribution</TableHead>
+                                            <TableHead>Name</TableHead>
                                             <TableHead className="w-25">Version</TableHead>
                                             <TableHead className="w-32 text-right">Install</TableHead>
                                         </TableRow>
@@ -396,7 +369,7 @@ export function AcpAgentManagement() {
                                         {isRegistryLoading && visibleRegistryAgents.length === 0 ? (
                                             <TableRow>
                                                 <TableCell
-                                                    colSpan={4}
+                                                    colSpan={3}
                                                     className="h-24 text-center text-sm text-muted-foreground"
                                                 >
                                                     Loading registry...
@@ -406,7 +379,7 @@ export function AcpAgentManagement() {
                                         {!isRegistryLoading && visibleRegistryAgents.length === 0 ? (
                                             <TableRow>
                                                 <TableCell
-                                                    colSpan={4}
+                                                    colSpan={3}
                                                     className="h-24 text-center text-sm text-muted-foreground"
                                                 >
                                                     No registry agents found.
@@ -426,11 +399,6 @@ export function AcpAgentManagement() {
                                                                 {agent.description}
                                                             </span>
                                                         </div>
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        <Badge variant={installable ? 'secondary' : 'outline'}>
-                                                            {getDistributionLabel(agent)}
-                                                        </Badge>
                                                     </TableCell>
                                                     <TableCell>{agent.version}</TableCell>
                                                     <TableCell className="text-right">

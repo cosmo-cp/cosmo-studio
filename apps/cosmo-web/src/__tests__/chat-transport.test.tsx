@@ -62,7 +62,12 @@ describe('IpcChatTransport', () => {
             messageId: undefined,
             messages: [] as UIMessage[],
             abortSignal: undefined,
-            metadata: { modelId: 'openai:gpt-4o' },
+            metadata: {
+                modelId: 'openai:gpt-4o',
+                reasoningEffort: 'high',
+                agentThoughtLevel: { id: 'effort', value: 'max' },
+                agentModel: { id: 'model', value: 'two' },
+            },
         });
 
         expect(streaming.sendMessage).toHaveBeenCalledWith(
@@ -70,6 +75,9 @@ describe('IpcChatTransport', () => {
                 chatId: 'chat-2',
                 streamChannel: 'chat-stream-chat-2-00000000-0000-4000-8000-000000000000',
                 modelIdentifier: 'openai:gpt-4o',
+                reasoningEffort: 'high',
+                agentThoughtLevel: { id: 'effort', value: 'max' },
+                agentModel: { id: 'model', value: 'two' },
             }),
         );
 
@@ -164,6 +172,7 @@ describe('IpcChatTransport', () => {
                 runtime: 'agent',
                 agentId: 'agent-1',
                 workspaceId: 'ws-123',
+                mcpTools: [{ serverId: 's1', name: 'read' }],
             },
         });
 
@@ -173,6 +182,7 @@ describe('IpcChatTransport', () => {
                 runtime: 'agent',
                 agentId: 'agent-1',
                 workspaceId: 'ws-123',
+                mcpTools: [{ serverId: 's1', name: 'read' }],
             }),
         );
     });

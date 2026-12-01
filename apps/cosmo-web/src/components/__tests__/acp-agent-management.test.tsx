@@ -1,7 +1,7 @@
 import { StoreProvider } from '@/app/store-provider';
 import { AcpAgentManagement } from '@/components/acp-agent-management';
 import { createMockAppDataSource } from '@/test/mock-app-data-source';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AcpAgentInstallStatusEnum, AcpAgentSourceEnum } from 'core/database/schema/acpAgentSchema';
 import type { AcpAgentUpdateInput, AcpAgentView, AcpRegistryView } from 'core/dto';
@@ -106,6 +106,7 @@ describe('AcpAgentManagement', () => {
         );
 
         expect(await screen.findByText('Codex CLI')).toBeInTheDocument();
+        expect(screen.queryByRole('columnheader', { name: /command/i })).not.toBeInTheDocument();
         expect(screen.queryByRole('tab')).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /add agent/i })).not.toBeInTheDocument();
         expect(screen.queryByPlaceholderText('Args JSON')).not.toBeInTheDocument();
@@ -131,6 +132,39 @@ describe('AcpAgentManagement', () => {
         const testButton = await screen.findByRole('button', { name: /test codex cli/i });
         await user.hover(testButton);
         expect(await screen.findAllByText('Test connection')).not.toHaveLength(0);
+    });
+
+    it('shows a loader while an agent test is running and restores the test button', async () => {
+        const user = userEvent.setup();
+        let finish!: (result: { ok: boolean; message: string }) => void;
+        const test = vi.fn(() => {
+            return new Promise<{ ok: boolean; message: string }>((resolve) => {
+                finish = resolve;
+            });
+        });
+        render(
+            <StoreProvider
+                appDataSource={createMockAppDataSource({
+                    acpAgent: {
+                        getAll: async () => {
+                            return [buildInstalledAgent('codex-cli')];
+                        },
+                        test: test,
+                    },
+                })}
+            >
+                <AcpAgentManagement />
+            </StoreProvider>,
+        );
+        await user.click(await screen.findByRole('button', { name: 'Test Codex CLI' }));
+        const button = screen.getByRole('button', { name: 'Testing Codex CLI' });
+        expect(button).toBeDisabled();
+        expect(button).toHaveAttribute('aria-busy', 'true');
+        expect(button.querySelector('.animate-spin')).toBeInTheDocument();
+        await act(async () => {
+            finish({ ok: true, message: 'Connected' });
+        });
+        expect(await screen.findByRole('button', { name: 'Test Codex CLI' })).toBeEnabled();
     });
 
     it('shows a tooltip for deleting installed agents', async () => {
@@ -210,8 +244,7 @@ describe('AcpAgentManagement', () => {
 
         await user.clear(within(dialog).getByLabelText(/^name$/i));
         await user.type(within(dialog).getByLabelText(/^name$/i), 'Codex Edited');
-        await user.clear(within(dialog).getByLabelText(/^command$/i));
-        await user.type(within(dialog).getByLabelText(/^command$/i), 'uvx');
+        expect(within(dialog).queryByLabelText(/^command$/i)).not.toBeInTheDocument();
         await user.clear(within(dialog).getByLabelText(/^workspace path$/i));
         await user.type(within(dialog).getByLabelText(/^workspace path$/i), '/workspace');
         await user.clear(within(dialog).getByLabelText(/^auth method id$/i));
@@ -226,7 +259,6 @@ describe('AcpAgentManagement', () => {
                 'agent-1',
                 expect.objectContaining({
                     name: 'Codex Edited',
-                    command: 'uvx',
                     args: ['--acp', '--verbose'],
                     defaultCwd: '/workspace',
                     authMethodId: 'oauth-test',
@@ -234,6 +266,7 @@ describe('AcpAgentManagement', () => {
             );
         });
         expect(update.mock.calls[0][1]).not.toHaveProperty('env');
+        expect(update.mock.calls[0][1]).not.toHaveProperty('command');
     });
 
     it('allows updating defaultWorkspaceId from registered workspaces', async () => {
@@ -331,7 +364,7 @@ describe('AcpAgentManagement', () => {
         await user.click(screen.getByRole('button', { name: /registry/i }));
 
         const dialog = await screen.findByRole('dialog');
-        expect(dialog).toHaveClass('w-[calc(100vw-2rem)]', 'max-w-[900px]', 'overflow-hidden');
+        expect(dialog).toHaveClass('h-[85dvh]', 'w-[calc(100vw-2rem)]', 'sm:max-w-[1000px]', 'overflow-hidden');
         expect(await screen.findByRole('heading', { name: /acp registry/i })).toBeInTheDocument();
         await waitFor(() => {
             return expect(getRegistry).toHaveBeenCalledTimes(1);

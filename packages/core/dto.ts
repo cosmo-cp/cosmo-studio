@@ -132,11 +132,41 @@ export type ChatWithMessages = Chat & {
     workspace?: Workspace | null;
 };
 
+export interface McpToolSelection {
+    serverId: string;
+    name: string;
+}
+
+export interface AcpThoughtQuery {
+    chatId: string;
+    agentId: string;
+    workspaceId: string | null;
+    cwd: string | null;
+    personaId: string | null;
+    mcpTools?: McpToolSelection[];
+    agentModel?: { id: string; value: string };
+}
+
+export interface AcpThoughtOption {
+    id: string;
+    currentValue: string;
+    options: { value: string; name: string }[];
+}
+
+export interface AcpSessionOptions {
+    models: AcpThoughtOption[];
+    thoughts: AcpThoughtOption[];
+}
+
 export interface ChatSendMessageArgs {
     chatId: string;
     messages: UIMessage[];
     streamChannel: string;
+    mcpTools?: McpToolSelection[];
     modelIdentifier?: string;
+    reasoningEffort?: 'low' | 'medium' | 'high' | null;
+    agentThoughtLevel?: { id: string; value: string };
+    agentModel?: { id: string; value: string };
     personaId?: string;
     personaName?: string;
     runtime?: ChatRuntime;

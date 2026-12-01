@@ -16,6 +16,10 @@ const chatRequestSchema = z
         metadata: z
             .object({
                 modelId: z.string().optional(),
+                reasoningEffort: z.enum(['low', 'medium', 'high']).nullable().optional(),
+                agentThoughtLevel: z.strictObject({ id: z.string().min(1), value: z.string().min(1) }).optional(),
+                agentModel: z.strictObject({ id: z.string().min(1), value: z.string().min(1) }).optional(),
+                mcpTools: z.array(z.object({ serverId: z.string(), name: z.string() }).strict()).optional(),
                 runtime: z.enum(['model', 'agent']).optional(),
                 agentId: z.string().nullable().optional(),
                 agentCwd: z.string().nullable().optional(),
@@ -69,6 +73,10 @@ export class ChatHttpController {
             messages: parsed.messages,
             streamChannel: `http-chat-stream-${parsed.id}`,
             modelIdentifier: modelIdentifier ?? undefined,
+            reasoningEffort: parsed.metadata?.reasoningEffort,
+            agentThoughtLevel: parsed.metadata?.agentThoughtLevel,
+            agentModel: parsed.metadata?.agentModel,
+            mcpTools: parsed.metadata?.mcpTools,
             personaId: parsed.metadata?.personaId ?? undefined,
             personaName: parsed.metadata?.personaName,
             runtime: runtime,

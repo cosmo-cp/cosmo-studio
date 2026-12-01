@@ -128,6 +128,195 @@ describe('ChatStreamingService workspace coordination', () => {
         );
     });
 
+    it('uses persona model, instructions and selected MCP servers', async () => {
+        const languageModel = vi.fn().mockReturnValue('persona-model');
+        mockModelProviderService.getModelProviderRegistry = vi.fn().mockResolvedValue({ languageModel: languageModel });
+        mockPersonaService.getById = vi.fn().mockResolvedValue({
+            modelIdentifier: 'provider:model',
+            systemPrompt: 'Persona instructions',
+            toolAccessMode: 'custom',
+            allowedMcpServers: ['server-1'],
+        });
+        ai.streamText.mockReturnValue({ stream: 'mock-stream' });
+        await service.createMessageStream(
+            {
+                chatId: 'chat-1',
+                personaId: 'p',
+                runtime: 'model',
+                modelIdentifier: 'other:model',
+                messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+            } as ChatSendMessageArgs,
+            new AbortController().signal,
+        );
+        expect(languageModel).toHaveBeenCalledWith('provider:model');
+        expect(mockMcpClientManager.getAllTools).toHaveBeenCalledWith(['server-1']);
+        expect(ai.streamText).toHaveBeenCalledWith(expect.objectContaining({ instructions: 'Persona instructions' }));
+    });
+
+    it('passes a supported persona reasoning effort to the model provider', async () => {
+        mockModelProviderService.getModelProviderRegistry = vi
+            .fn()
+            .mockResolvedValue({ languageModel: vi.fn().mockReturnValue('model') });
+        mockModelProviderService.getProvidersWithModels = vi
+            .fn()
+            .mockResolvedValue([{ name: 'My OpenAI', type: 'openai', models: [{ modelId: 'o3', reasoning: true }] }]);
+        mockPersonaService.getById = vi
+            .fn()
+            .mockResolvedValue({ modelIdentifier: 'My OpenAI:o3', reasoningEffort: 'high', toolAccessMode: 'none' });
+        ai.streamText.mockReturnValue({ stream: 'mock-stream' });
+        await service.createMessageStream(
+            {
+                chatId: 'chat-1',
+                personaId: 'p',
+                messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+            } as ChatSendMessageArgs,
+            new AbortController().signal,
+        );
+        expect(ai.streamText).toHaveBeenCalledWith(expect.objectContaining({ reasoning: 'high' }));
+    });
+
+    it.each([
+        ['low', 'low'],
+        [null, undefined],
+    ] as const)('lets the chat effort %s override a persona', async (requested, expected) => {
+        mockModelProviderService.getModelProviderRegistry = vi
+            .fn()
+            .mockResolvedValue({ languageModel: vi.fn().mockReturnValue('model') });
+        mockModelProviderService.getProvidersWithModels = vi
+            .fn()
+            .mockResolvedValue([{ name: 'Provider', type: 'openai', models: [{ modelId: 'o3', reasoning: true }] }]);
+        mockPersonaService.getById = vi
+            .fn()
+            .mockResolvedValue({ modelIdentifier: 'Provider:o3', reasoningEffort: 'high', toolAccessMode: 'none' });
+        ai.streamText.mockReturnValue({ stream: 'mock-stream' });
+        await service.createMessageStream(
+            {
+                chatId: 'chat-1',
+                personaId: 'p',
+                reasoningEffort: requested,
+                messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+            } as ChatSendMessageArgs,
+            new AbortController().signal,
+        );
+        expect(ai.streamText).toHaveBeenCalledWith(expect.objectContaining({ reasoning: expected }));
+    });
+
+    it.each([
+        ['google', 'gemini-3-flash-preview', undefined],
+        ['huggingface', 'example/reasoning-model', { huggingface: { reasoningEffort: 'high' } }],
+    ])('sends the SDK reasoning setting for %s', async (type, modelId, providerOptions) => {
+        mockModelProviderService.getModelProviderRegistry = vi
+            .fn()
+            .mockResolvedValue({ languageModel: vi.fn().mockReturnValue('model') });
+        mockModelProviderService.getProvidersWithModels = vi
+            .fn()
+            .mockResolvedValue([{ name: 'Provider', type: type, models: [{ modelId: modelId, reasoning: true }] }]);
+        mockPersonaService.getById = vi.fn().mockResolvedValue({
+            modelIdentifier: `Provider:${modelId}`,
+            reasoningEffort: 'high',
+            toolAccessMode: 'none',
+        });
+        ai.streamText.mockReturnValue({ stream: 'mock-stream' });
+        await service.createMessageStream(
+            {
+                chatId: 'chat-1',
+                personaId: 'p',
+                messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+            } as ChatSendMessageArgs,
+            new AbortController().signal,
+        );
+        expect(ai.streamText).toHaveBeenCalledWith(
+            expect.objectContaining({ reasoning: 'high', providerOptions: providerOptions }),
+        );
+    });
+
+    it('discovers thought options using the chat session identity and releases the workspace', async () => {
+        const provider = { languageModel: vi.fn().mockReturnValue('agent'), tools: {}, cleanup: vi.fn() };
+        const options = [{ id: 'thought', currentValue: 'low', options: [{ value: 'low', name: 'Low' }] }];
+        mockAcpAgentRuntimeService.createProvider = vi.fn().mockResolvedValue(provider);
+        mockAcpAgentRuntimeService.getThoughtOptions = vi.fn().mockReturnValue(options);
+        mockPersonaService.getById = vi.fn().mockResolvedValue({ modelIdentifier: 'agent:a', toolAccessMode: 'none' });
+        expect(
+            await service.getAgentThoughtOptions({
+                chatId: 'chat-1',
+                agentId: 'a',
+                cwd: null,
+                workspaceId: 'ws-1',
+                personaId: 'p',
+                mcpTools: [],
+            }),
+        ).toEqual({ models: [], thoughts: options });
+        expect(mockAcpAgentRuntimeService.createProvider).toHaveBeenCalledWith(
+            'a',
+            '/canonical/workspace/dir',
+            'chat-1',
+            [],
+            [],
+        );
+        expect(provider.cleanup).toHaveBeenCalledOnce();
+        expect(workspaceLockService.isWorkspaceBusy('/canonical/workspace/dir')).toBe(false);
+    });
+
+    it('applies an agent thought choice before starting a chat stream', async () => {
+        const provider = { languageModel: vi.fn().mockReturnValue('agent'), tools: {}, cleanup: vi.fn() };
+        mockAcpAgentRuntimeService.createProvider = vi.fn().mockResolvedValue(provider);
+        mockAcpAgentRuntimeService.setModelOption = vi.fn().mockResolvedValue(undefined);
+        mockAcpAgentRuntimeService.setThoughtOption = vi.fn().mockResolvedValue(undefined);
+        mockAcpAgentRuntimeService.getThoughtOptions = vi.fn().mockReturnValue([]);
+        ai.streamText.mockReturnValue({ stream: 'mock-stream' });
+        await service.createMessageStream(
+            {
+                chatId: 'chat-1',
+                runtime: 'agent',
+                agentId: 'a',
+                agentThoughtLevel: { id: 'thought', value: 'max' },
+                agentModel: { id: 'model', value: 'model-b' },
+                messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+            } as ChatSendMessageArgs,
+            new AbortController().signal,
+        );
+        expect(mockAcpAgentRuntimeService.setThoughtOption).toHaveBeenCalledWith(provider, {
+            id: 'thought',
+            value: 'max',
+        });
+        expect(mockAcpAgentRuntimeService.setModelOption).toHaveBeenCalledWith(provider, {
+            id: 'model',
+            value: 'model-b',
+        });
+        expect(mockAcpAgentRuntimeService.setModelOption).toHaveBeenCalledBefore(
+            mockAcpAgentRuntimeService.setThoughtOption as ReturnType<typeof vi.fn>,
+        );
+        expect(mockAcpAgentRuntimeService.setThoughtOption).toHaveBeenCalledBefore(ai.streamText);
+    });
+
+    it('passes persona agent and MCP restrictions to the ACP session', async () => {
+        mockPersonaService.getById = vi.fn().mockResolvedValue({
+            modelIdentifier: 'agent:persona-agent',
+            systemPrompt: 'Instructions',
+            toolAccessMode: 'none',
+            allowedMcpServers: [],
+        });
+        ai.streamText.mockReturnValue({ stream: 'mock-stream' });
+        await service.createMessageStream(
+            {
+                chatId: 'chat-1',
+                personaId: 'p',
+                runtime: 'model',
+                modelIdentifier: 'other:model',
+                mcpTools: [{ serverId: 'forbidden', name: 'tool' }],
+                messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+            } as ChatSendMessageArgs,
+            new AbortController().signal,
+        );
+        expect(mockAcpAgentRuntimeService.createProvider).toHaveBeenCalledWith(
+            'persona-agent',
+            null,
+            'chat-1',
+            [],
+            [{ serverId: 'forbidden', name: 'tool' }],
+        );
+    });
+
     it('persists workspaceId to chat on first agent turn and acquires lock', async () => {
         ai.streamText.mockImplementation((opts: { onFinish?: (res: { text: string }) => void }) => {
             expect(workspaceLockService.isWorkspaceBusy('/canonical/workspace/dir')).toBe(true);
@@ -155,6 +344,8 @@ describe('ChatStreamingService workspace coordination', () => {
             'agent-1',
             '/canonical/workspace/dir',
             'chat-1',
+            undefined,
+            undefined,
         );
         // Lock should be released on finish
         expect(workspaceLockService.isWorkspaceBusy('/canonical/workspace/dir')).toBe(false);

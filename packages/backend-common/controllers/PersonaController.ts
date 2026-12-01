@@ -6,8 +6,24 @@ import { z } from 'zod';
 import { IpcController, IpcHandler } from '../ipc/Decorators';
 import { Controller } from './Controller';
 
-const newPersonaSchema = z.custom<NewPersona>();
-const personaUpdateSchema = z.custom<Partial<NewPersona>>();
+const personaFields = z.strictObject({
+    name: z.string().trim().min(1),
+    details: z.string().optional(),
+    systemPrompt: z.string().trim().min(1),
+    modelIdentifier: z
+        .string()
+        .trim()
+        .regex(/^[^:]+:.+$/),
+    reasoningEffort: z.enum(['low', 'medium', 'high']).nullable().optional(),
+    description: z.string().nullable().optional(),
+    avatarUrl: z.string().nullable().optional(),
+    skills: z.array(z.string()).optional(),
+    toolAccessMode: z.enum(['all', 'custom', 'none']).optional(),
+    allowedMcpServers: z.array(z.string()).optional(),
+    allowedTools: z.array(z.string()).optional(),
+});
+const newPersonaSchema = personaFields;
+const personaUpdateSchema = personaFields.partial();
 
 @injectable()
 @IpcController('persona')

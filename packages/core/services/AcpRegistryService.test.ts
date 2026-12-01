@@ -205,8 +205,14 @@ describe('AcpRegistryService', () => {
             args: ['acp'],
             env: {},
             directory: '/tmp/agent-install',
+            created: true,
         });
         await service.installFromRegistry({ registryId: 'binary-agent' });
+        expect(installAcpBinary).toHaveBeenCalledWith(
+            { url: 'https://example.com/agent.tgz' },
+            'Binary Agent',
+            '1.0.0',
+        );
         expect(acpAgentService.create).toHaveBeenCalledWith(
             expect.objectContaining({ command: '/tmp/agent', args: ['acp'] }),
         );

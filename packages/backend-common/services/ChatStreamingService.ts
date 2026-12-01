@@ -10,8 +10,9 @@ import {
     type ToolSet,
     type UIMessageChunk,
 } from 'ai';
-import type { ChatSendMessageArgs } from 'core/dto';
+import type { AcpSessionOptions, AcpThoughtOption, AcpThoughtQuery, ChatSendMessageArgs, Persona } from 'core/dto';
 import { getCoreLogger } from 'core/platform/CoreLogger';
+import { resolveReasoningEffort } from 'core/reasoningEffort';
 import { ChatService } from 'core/services/ChatService';
 import { GuardrailsService } from 'core/services/GuardrailsService';
 import { McpClientManager } from 'core/services/McpClientManager';
@@ -33,6 +34,10 @@ interface ChatStreamConfig {
     tools: ToolSet;
     hasTools: boolean;
     cleanup?: () => void;
+    reasoning?: 'low' | 'medium' | 'high';
+    providerOptions?: Record<string, Record<string, string>>;
+    thoughtOptions?: AcpThoughtOption[];
+    agentModelOptions?: AcpThoughtOption[];
 }
 
 @injectable()
@@ -70,13 +75,23 @@ export class ChatStreamingService {
         const existingChat = await this.chatService.getChatById(args.chatId);
         if (!existingChat) throw new Error('Chat does not exist');
         abortSignal.throwIfAborted();
-        const runtime = args.runtime ?? 'model';
-        if (runtime === 'model' && !args.modelIdentifier) {
+        const persona = args.personaId
+            ? await this.personaService.getById(args.personaId)
+            : args.personaName
+              ? await this.personaService.getByName(args.personaName)
+              : undefined;
+        const intelligence = persona?.modelIdentifier;
+        const runtime = intelligence
+            ? intelligence.startsWith('agent:')
+                ? 'agent'
+                : 'model'
+            : (args.runtime ?? 'model');
+        const agentId = intelligence?.startsWith('agent:') ? intelligence.slice(6) : args.agentId;
+        const modelIdentifier =
+            intelligence && !intelligence.startsWith('agent:') ? intelligence : args.modelIdentifier;
+        if (runtime === 'model' && !modelIdentifier)
             throw new Error('modelIdentifier is required but was not provided');
-        }
-        if (runtime === 'agent' && !args.agentId) {
-            throw new Error('agentId is required but was not provided');
-        }
+        if (runtime === 'agent' && !agentId) throw new Error('agentId is required but was not provided');
 
         const lastUserMsg = args.messages[args.messages.length - 1];
         const rawTxtMsg = lastUserMsg.parts.find((part) => {
@@ -85,7 +100,7 @@ export class ChatStreamingService {
         const rsnMsg = lastUserMsg.parts.find((part) => {
             return part.type === 'reasoning';
         })?.text;
-        const persistedModelIdentifier = runtime === 'agent' ? `agent:${args.agentId}` : args.modelIdentifier;
+        const persistedModelIdentifier = runtime === 'agent' ? `agent:${agentId}` : modelIdentifier;
 
         let sanitizedText = rawTxtMsg;
         if (rawTxtMsg) {
@@ -109,11 +124,6 @@ export class ChatStreamingService {
         const modelMessages: ModelMessage[] = await convertToModelMessages(messagesToConvert, {
             ignoreIncompleteToolCalls: true,
         });
-        const persona = args.personaId
-            ? await this.personaService.getById(args.personaId)
-            : args.personaName
-              ? await this.personaService.getByName(args.personaName)
-              : undefined;
 
         abortSignal.throwIfAborted();
         await this.messageService.createMessage({
@@ -139,13 +149,17 @@ export class ChatStreamingService {
         const streamConfig =
             runtime === 'agent'
                 ? await this.buildAcpAgentStreamConfig(
-                      args.agentId!,
+                      agentId!,
                       args.agentCwd,
                       targetWorkspaceId,
                       args.chatId,
                       abortSignal,
+                      persona,
+                      args.mcpTools,
+                      args.agentThoughtLevel,
+                      args.agentModel,
                   )
-                : await this.buildModelStreamConfig(args.modelIdentifier!);
+                : await this.buildModelStreamConfig(modelIdentifier!, persona, args.mcpTools, args.reasoningEffort);
 
         const guardedModel = wrapLanguageModel({
             // @ts-expect-error/type-does-not-exist
@@ -155,7 +169,9 @@ export class ChatStreamingService {
 
         const result = streamText({
             model: guardedModel,
-            instructions: persona?.details || undefined,
+            reasoning: streamConfig.reasoning,
+            providerOptions: streamConfig.providerOptions,
+            instructions: persona?.systemPrompt || persona?.details || undefined,
             messages: modelMessages,
             tools: streamConfig.tools,
             stopWhen: streamConfig.hasTools ? stepCountIs(5) : undefined,
@@ -211,14 +227,65 @@ export class ChatStreamingService {
         });
     }
 
-    private async buildModelStreamConfig(modelIdentifier: string): Promise<ChatStreamConfig> {
+    private async buildModelStreamConfig(
+        modelIdentifier: string,
+        persona?: Persona,
+        selectedTools?: ChatSendMessageArgs['mcpTools'],
+        requestedEffort?: ChatSendMessageArgs['reasoningEffort'],
+    ): Promise<ChatStreamConfig> {
         const modelProviderRegistry = await this.modelProviderService.getModelProviderRegistry();
-        const tools = await this.buildTools();
+        const tools = await this.buildTools(persona, selectedTools);
+        const [providerName, ...modelParts] = modelIdentifier.split(':');
+        const effort = requestedEffort === undefined ? persona?.reasoningEffort : requestedEffort;
+        const providers = effort ? await this.modelProviderService.getProvidersWithModels() : [];
+        const provider = providers.find((item) => {
+            return item.name === providerName;
+        });
+        const reasoning = provider
+            ? resolveReasoningEffort(
+                  provider.type,
+                  modelParts.join(':'),
+                  provider.models.some((model) => {
+                      return model.modelId === modelParts.join(':') && Boolean(model.reasoning);
+                  }),
+                  effort,
+              )
+            : undefined;
         return {
+            providerOptions:
+                provider?.type === 'huggingface' && reasoning
+                    ? { huggingface: { reasoningEffort: reasoning } }
+                    : undefined,
+            reasoning: reasoning,
             model: modelProviderRegistry.languageModel(modelIdentifier as `${string}:${string}`),
             tools: tools,
             hasTools: Object.keys(tools).length > 0,
         };
+    }
+
+    // Discover values on the same pooled session identity used by the next chat turn.
+    public async getAgentThoughtOptions(input: AcpThoughtQuery): Promise<AcpSessionOptions> {
+        const chat = await this.chatService.getChatById(input.chatId);
+        if (!chat) throw new Error('Chat does not exist');
+        const persona = input.personaId ? await this.personaService.getById(input.personaId) : undefined;
+        if (persona?.modelIdentifier && persona.modelIdentifier !== `agent:${input.agentId}`)
+            throw new Error('Persona agent does not match');
+        const config = await this.buildAcpAgentStreamConfig(
+            input.agentId,
+            input.cwd,
+            input.workspaceId ?? chat.workspaceId,
+            input.chatId,
+            new AbortController().signal,
+            persona,
+            input.mcpTools,
+            undefined,
+            input.agentModel,
+        );
+        try {
+            return { models: config.agentModelOptions ?? [], thoughts: config.thoughtOptions ?? [] };
+        } finally {
+            config.cleanup?.();
+        }
     }
 
     private async buildAcpAgentStreamConfig(
@@ -227,6 +294,10 @@ export class ChatStreamingService {
         workspaceId: string | null | undefined,
         chatId: string,
         abortSignal: AbortSignal,
+        persona?: Persona,
+        selectedTools?: ChatSendMessageArgs['mcpTools'],
+        thoughtLevel?: ChatSendMessageArgs['agentThoughtLevel'],
+        agentModel?: ChatSendMessageArgs['agentModel'],
     ): Promise<ChatStreamConfig> {
         let canonicalPath: string | null = null;
 
@@ -250,7 +321,23 @@ export class ChatStreamingService {
 
         let provider: Awaited<ReturnType<AcpAgentRuntimeService['createProvider']>> | undefined;
         try {
-            provider = await this.acpAgentRuntimeService.createProvider(agentId, canonicalPath, chatId);
+            provider = await this.acpAgentRuntimeService.createProvider(
+                agentId,
+                canonicalPath,
+                chatId,
+                persona
+                    ? persona.toolAccessMode === 'all'
+                        ? null
+                        : persona.toolAccessMode === 'custom'
+                          ? persona.allowedMcpServers
+                          : []
+                    : undefined,
+                selectedTools,
+            );
+            if (agentModel) await this.acpAgentRuntimeService.setModelOption(provider, agentModel);
+            if (thoughtLevel) await this.acpAgentRuntimeService.setThoughtOption(provider, thoughtLevel);
+            const agentModelOptions = (await this.acpAgentRuntimeService.getAvailableModels?.(provider)) ?? [];
+            const thoughtOptions = this.acpAgentRuntimeService.getThoughtOptions?.(provider) ?? [];
             const model = provider.languageModel();
             const tools = (provider.tools ?? {}) as ToolSet;
             const activeProvider = provider;
@@ -264,7 +351,14 @@ export class ChatStreamingService {
                 activeProvider.cleanup();
             };
 
-            return { model: model, tools: tools, hasTools: Object.keys(tools).length > 0, cleanup: cleanup };
+            return {
+                model: model,
+                tools: tools,
+                hasTools: Object.keys(tools).length > 0,
+                cleanup: cleanup,
+                thoughtOptions: thoughtOptions,
+                agentModelOptions: agentModelOptions,
+            };
         } catch (error) {
             if (canonicalPath) {
                 this.workspaceLockService.releaseLease(canonicalPath, chatId);
@@ -274,8 +368,14 @@ export class ChatStreamingService {
         }
     }
 
-    private async buildTools(): Promise<ToolSet> {
-        const tools = await this.mcpClientManager.getAllTools();
+    private async buildTools(persona?: Persona, selectedTools?: ChatSendMessageArgs['mcpTools']): Promise<ToolSet> {
+        if (persona?.toolAccessMode === 'none') return {};
+        const serverIds = persona?.toolAccessMode === 'custom' ? persona.allowedMcpServers : undefined;
+        const tools =
+            selectedTools === undefined
+                ? await this.mcpClientManager.getAllTools(serverIds)
+                : await this.mcpClientManager.getAllTools(serverIds, selectedTools);
+        if (persona) return tools;
         const exaConfig = await this.webSearchConfigService.getEnabledExaConfig();
 
         if (!exaConfig) {

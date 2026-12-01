@@ -43,12 +43,20 @@ describe('ChatHttpController run ownership', () => {
         mocks.get.mockReturnValueOnce(service).mockReturnValueOnce({ getChatById: vi.fn().mockResolvedValue(null) });
         mocks.pipe.mockReturnValue(pending);
         const controller = new ChatHttpController();
-        const body = { id: 'one', messages: [] as never[], metadata: { modelId: 'provider:model' } };
+        const body = {
+            id: 'one',
+            messages: [] as never[],
+            metadata: { modelId: 'provider:model', reasoningEffort: 'high' },
+        };
         const firstResponse = response();
         const first = controller.sendMessage(body, {} as Request, firstResponse as unknown as Response);
         await vi.waitFor(() => {
             return expect(mocks.pipe).toHaveBeenCalledTimes(1);
         });
+        expect(service.createMessageStream).toHaveBeenCalledWith(
+            expect.objectContaining({ reasoningEffort: 'high' }),
+            expect.any(AbortSignal),
+        );
         const secondResponse = response();
         await controller.sendMessage(body, {} as Request, secondResponse as unknown as Response);
         expect(secondResponse.status).toHaveBeenCalledWith(409);
@@ -58,6 +66,18 @@ describe('ChatHttpController run ownership', () => {
         finish();
         await first;
         expect(service.runs.start('one')).not.toBeNull();
+    });
+
+    it('rejects invalid reasoning effort at the HTTP boundary', async () => {
+        mocks.get.mockReturnValueOnce({ runs: new ChatRunRegistry() }).mockReturnValueOnce({ getChatById: vi.fn() });
+        const controller = new ChatHttpController();
+        await expect(
+            controller.sendMessage(
+                { id: 'one', messages: [], metadata: { modelId: 'provider:model', reasoningEffort: 'invalid' } },
+                {} as Request,
+                response() as unknown as Response,
+            ),
+        ).rejects.toThrow();
     });
 
     it('translates WorkspaceBusyError to 409 Conflict', async () => {
@@ -75,11 +95,25 @@ describe('ChatHttpController run ownership', () => {
             metadata: {
                 modelId: 'provider:model',
                 workspaceId: 'ws-123',
+                runtime: 'agent',
+                agentId: 'agent-1',
+                mcpTools: [{ serverId: 's1', name: 'read' }],
+                agentThoughtLevel: { id: 'effort', value: 'maximum' },
+                agentModel: { id: 'model', value: 'two' },
             },
         };
         const res = response();
         await controller.sendMessage(body, {} as Request, res as unknown as Response);
 
+        expect(service.createMessageStream).toHaveBeenCalledWith(
+            expect.objectContaining({
+                runtime: 'agent',
+                mcpTools: [{ serverId: 's1', name: 'read' }],
+                agentThoughtLevel: { id: 'effort', value: 'maximum' },
+                agentModel: { id: 'model', value: 'two' },
+            }),
+            expect.any(AbortSignal),
+        );
         expect(res.status).toHaveBeenCalledWith(409);
         expect(res.json).toHaveBeenCalledWith({ error: error.message });
     });

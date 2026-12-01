@@ -192,6 +192,11 @@ export class ModelProviderService {
         }
     }
 
+    // Remove selected model records while preserving their provider configurations.
+    public async deleteModels(modelIds: string[]): Promise<void> {
+        await this.repository.deleteModels(modelIds);
+    }
+
     public async updateProvider(
         providerId: string,
         updateObject: Partial<ModelProviderCreateInput>,
@@ -322,6 +327,9 @@ export class ModelProviderService {
                     });
                     if (res.ok) {
                         const data = await res.json();
+                        if (Array.isArray(data?.capabilities)) {
+                            m.reasoning = data.capabilities.includes('thinking');
+                        }
                         if (data && data.model_info) {
                             const ctxKey = Object.keys(data.model_info).find((k) => {
                                 return k.endsWith('.context_length');

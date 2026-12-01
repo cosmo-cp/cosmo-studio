@@ -28,6 +28,10 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
         const metadata = options?.metadata as
             | {
                   modelId?: string;
+                  reasoningEffort?: 'low' | 'medium' | 'high' | null;
+                  agentThoughtLevel?: { id: string; value: string };
+                  agentModel?: { id: string; value: string };
+                  mcpTools?: { serverId: string; name: string }[];
                   personaId?: string;
                   runtime?: 'model' | 'agent';
                   agentId?: string | null;
@@ -103,7 +107,11 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
                         messages: messages,
                         streamChannel: streamChannel,
                         modelIdentifier: modelId,
-                        personaId: personaId,
+                        reasoningEffort: metadata?.reasoningEffort,
+                        agentThoughtLevel: metadata?.agentThoughtLevel,
+                        agentModel: metadata?.agentModel,
+                        mcpTools: metadata?.mcpTools,
+                        personaId: personaId ?? undefined,
                         runtime: runtime,
                         agentId: agentId,
                         agentCwd: metadata?.agentCwd ?? null,

@@ -30,7 +30,6 @@ const emptyForm = {
 const emptyEditForm = {
     name: '',
     description: '',
-    command: '',
     argsJson: '[]',
     envJson: '',
     defaultCwd: '',
@@ -105,6 +104,9 @@ export function useAcpAgentPageState() {
     const [editingAgent, setEditingAgent] = useState<AcpAgentView | null>(null);
     const [registryDialogOpen, setRegistryDialogOpen] = useState(false);
     const [installingRegistryId, setInstallingRegistryId] = useState<string | null>(null);
+    const [testingAgentIds, setTestingAgentIds] = useState<Set<string>>(() => {
+        return new Set();
+    });
     const {
         data: registry,
         isLoading: isRegistryLoading,
@@ -184,7 +186,6 @@ export function useAcpAgentPageState() {
         setEditForm({
             name: agent.name,
             description: agent.description ?? '',
-            command: agent.command,
             argsJson: JSON.stringify(agent.args, null, 2),
             envJson: '',
             defaultCwd: agent.defaultCwd ?? '',
@@ -222,7 +223,6 @@ export function useAcpAgentPageState() {
         const input: AcpAgentUpdateInput = {
             name: editForm.name.trim(),
             description: editForm.description.trim() || null,
-            command: editForm.command.trim(),
             args: args,
             defaultCwd: editForm.defaultCwd.trim() || null,
             defaultWorkspaceId: editForm.defaultWorkspaceId ?? null,
@@ -244,17 +244,28 @@ export function useAcpAgentPageState() {
     };
 
     const testAgent = async (agent: AcpAgentView) => {
-        const result = await testAcpAgent({ agentId: agent.id });
-        if ('error' in result || !result.data) {
-            return;
-        }
+        setTestingAgentIds((ids) => {
+            return new Set(ids).add(agent.id);
+        });
+        try {
+            const result = await testAcpAgent({ agentId: agent.id });
+            if ('error' in result || !result.data) {
+                return;
+            }
 
-        if (result.data.ok) {
-            toast.success(result.data.message);
-            return;
-        }
+            if (result.data.ok) {
+                toast.success(result.data.message);
+                return;
+            }
 
-        toast.error(result.data.message);
+            toast.error(result.data.message);
+        } finally {
+            setTestingAgentIds((ids) => {
+                const next = new Set(ids);
+                next.delete(agent.id);
+                return next;
+            });
+        }
     };
 
     const installRegistryAgent = async (agent: AcpRegistryAgent) => {
@@ -308,6 +319,7 @@ export function useAcpAgentPageState() {
         updateAgent: updateAgent,
         toggleAgent: toggleAgent,
         testAgent: testAgent,
+        testingAgentIds: testingAgentIds,
         installRegistryAgent: installRegistryAgent,
         uninstallRegistryAgent: uninstallRegistryAgent,
         deleteAgent: deleteAgent,

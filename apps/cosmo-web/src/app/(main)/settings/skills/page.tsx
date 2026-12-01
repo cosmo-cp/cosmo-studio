@@ -1,6 +1,5 @@
 'use client';
 
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -148,7 +147,6 @@ export default function SkillsSettingsPage() {
                             <TableRow>
                                 <TableHead className="w-[180px]">Name</TableHead>
                                 <TableHead>Description</TableHead>
-                                <TableHead className="w-[125px] hidden sm:table-cell">Type</TableHead>
                                 <TableHead className="w-[180px] text-right">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
@@ -169,14 +167,6 @@ export default function SkillsSettingsPage() {
                                                 {skill.description || 'No description provided in frontmatter.'}
                                             </p>
                                         </TableCell>
-                                        <TableCell className="hidden sm:table-cell">
-                                            <Badge
-                                                variant={skill.isBuiltIn ? 'secondary' : 'outline'}
-                                                className="text-[10px] px-1.5 py-0"
-                                            >
-                                                {skill.isBuiltIn ? 'Built-in System' : 'Custom'}
-                                            </Badge>
-                                        </TableCell>
                                         <TableCell className="text-right">
                                             <div className="flex items-center justify-end gap-1.5">
                                                 <Button
@@ -191,21 +181,19 @@ export default function SkillsSettingsPage() {
                                                     <BookOpen className="h-3.5 w-3.5" />
                                                     <span>Inspect Manifest</span>
                                                 </Button>
-                                                {!skill.isBuiltIn && (
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                                                        title="Delete skill"
-                                                        aria-label={`Delete ${skill.name}`}
-                                                        onClick={() => {
-                                                            return handleDelete(skill.name);
-                                                        }}
-                                                    >
-                                                        <Trash2 className="h-3.5 w-3.5" />
-                                                    </Button>
-                                                )}
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                                                    title="Delete skill"
+                                                    aria-label={`Delete ${skill.name}`}
+                                                    onClick={() => {
+                                                        return handleDelete(skill.name);
+                                                    }}
+                                                >
+                                                    <Trash2 className="h-3.5 w-3.5" />
+                                                </Button>
                                             </div>
                                         </TableCell>
                                     </TableRow>

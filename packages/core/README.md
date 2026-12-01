@@ -24,4 +24,6 @@ flowchart LR
 
 The [shared backend](../backend-common/README.md) connects Core to app requests and coordinates live operations such as chat streams and task execution. Core owns the rules and records those operations depend on. The [Guardrails package](../guardrails/README.md) provides the text checks that Core configures for chat.
 
+Registry binary installations live under `~/.cosmo-studio/acp-agents/<agent_name>-<version>/`. Names are sanitized for portable paths, and an installation marker identifies the downloaded distribution for reuse and removal. Uninstall also recognizes the previous `agent-<random>` directory format when it is referenced by an agent record. The Electron and HTTP runtimes share this directory even though their databases are separate.
+
 For development conventions and verification commands, see the [Core development guide](AGENTS.md).

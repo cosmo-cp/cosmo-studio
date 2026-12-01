@@ -377,6 +377,34 @@ describe('ModelProviderService', () => {
         });
     });
 
+    it('records Ollama thinking capabilities from model discovery', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi
+                .fn()
+                .mockResolvedValueOnce({
+                    ok: true,
+                    json: async () => {
+                        return { models: [{ name: 'thinker', model: 'thinker', modified_at: 1 }] };
+                    },
+                })
+                .mockResolvedValueOnce({
+                    ok: true,
+                    json: async () => {
+                        return { capabilities: ['completion', 'thinking'], model_info: {} };
+                    },
+                }),
+        );
+        const service = new ModelProviderService(repository, secretStore);
+        const models = await service.getModelsForProviderUsingModelsDotDev({
+            name: 'Ollama',
+            apiKey: '',
+            type: ModelProviderTypeEnum.OLLAMA,
+            apiUrl: '',
+        });
+        expect(models[0].reasoning).toBe(true);
+    });
+
     it('returns voyage models for voyage provider', async () => {
         const service = new ModelProviderService(repository, secretStore);
         const result = await service.getModelsForProviderUsingModelsDotDev({

@@ -4,6 +4,7 @@ import type { ToolSet } from 'ai';
 import type {
     AcpAgentRuntimeConfig,
     AcpAgentTestResult,
+    AcpThoughtOption,
     HttpTransportConfig,
     McpServer,
     SseTransportConfig,
@@ -11,6 +12,8 @@ import type {
 } from 'core/dto';
 import { AcpAgentService } from 'core/services/AcpAgentService';
 import { ensureAcpNodeRuntime, nodeRuntimeEnv } from 'core/services/AcpNodeRuntime';
+import { McpClientManager } from 'core/services/McpClientManager';
+import { startAcpMcpProxy } from './AcpMcpProxy';
 import { McpServerService } from 'core/services/McpServerService';
 import { CORETYPES } from 'core/types/types';
 import { inject, injectable } from 'inversify';
@@ -20,6 +23,9 @@ interface ACPProvider {
     languageModel(modelId?: string, modeId?: string): LanguageModelV3;
     initSession(tools?: unknown): Promise<Record<string, unknown>>;
     authenticate(methodId?: string): Promise<void>;
+    getConfigOptions?(category?: string): unknown[];
+    setConfigOption?(id: string, value: string): Promise<unknown>;
+    setModel?(modelId: string): Promise<void>;
     cleanup(): void;
     readonly tools?: ToolSet;
 }
@@ -60,6 +66,7 @@ export class AcpAgentRuntimeService {
         private readonly acpAgentService: AcpAgentService,
         @inject(CORETYPES.McpServerService)
         private readonly mcpServerService: McpServerService,
+        @inject(CORETYPES.McpClientManager) private readonly mcpClientManager: McpClientManager,
     ) {}
 
     // Leases an initialized process exclusively until the caller releases it.
@@ -67,6 +74,8 @@ export class AcpAgentRuntimeService {
         agentId: string,
         cwdOverride?: string | null,
         conversationId?: string,
+        mcpServerIds?: string[] | null,
+        selectedTools?: { serverId: string; name: string }[],
     ): Promise<ACPProvider> {
         const generation = this.generations.get(agentId) ?? 0;
         const agent = await this.acpAgentService.getRuntimeConfig(agentId);
@@ -80,6 +89,14 @@ export class AcpAgentRuntimeService {
 
         const useNodeRuntime = agent.command === 'npx';
         const runtime = useNodeRuntime ? await ensureAcpNodeRuntime() : undefined;
+        const servers = await this.resolveMcpServers(agent, mcpServerIds);
+        const permitted = selectedTools?.filter((tool) => {
+            return servers.some((server) => {
+                return server.id === tool.serverId;
+            });
+        });
+        const proxy =
+            permitted && permitted.length > 0 ? await startAcpMcpProxy(this.mcpClientManager, permitted) : undefined;
         const settings: ACPProviderSettings = {
             command: runtime?.node ?? agent.command,
             persistSession: true,
@@ -88,14 +105,45 @@ export class AcpAgentRuntimeService {
             authMethodId: agent.authMethodId ?? undefined,
             session: {
                 cwd: cwd,
-                mcpServers: await this.buildMcpServers(agent),
+                mcpServers: permitted
+                    ? servers
+                          .filter((server) => {
+                              return permitted.some((tool) => {
+                                  return tool.serverId === server.id;
+                              });
+                          })
+                          .map((server) => {
+                              return {
+                                  type: 'http',
+                                  name: server.name,
+                                  url: proxy!.urlForServer(server.id),
+                                  headers: {},
+                              };
+                          })
+                    : servers.map((server) => {
+                          return this.mapMcpServer(server);
+                      }),
             },
         };
         if ((this.generations.get(agentId) ?? 0) !== generation) {
+            proxy?.close();
             throw new Error('ACP agent was removed while starting.');
         }
         // A conversation owns its session history; concurrent turns get separate processes.
-        const key = JSON.stringify([agentId, conversationId ?? null, settings]);
+        const key = JSON.stringify([
+            agentId,
+            conversationId ?? null,
+            {
+                ...settings,
+                session: {
+                    ...settings.session,
+                    mcpServers: servers.map((server) => {
+                        return this.mapMcpServer(server);
+                    }),
+                },
+            },
+            permitted,
+        ]);
         const idle = this.idleProviders.get(key);
         const entry = idle?.pop();
         if (idle?.length === 0) {
@@ -104,7 +152,52 @@ export class AcpAgentRuntimeService {
         if (entry) {
             clearTimeout(entry.timer);
         }
-        const provider = entry?.provider ?? this.createProcessProvider(settings);
+        let provider: ACPProvider;
+        try {
+            const raw = entry?.provider ?? this.createProcessProvider(settings);
+            if (entry) proxy?.close();
+            if (proxy && !entry) {
+                let closed = false;
+                provider = {
+                    languageModel: (modelId, modeId) => {
+                        return raw.languageModel(modelId, modeId);
+                    },
+                    initSession: (tools) => {
+                        return raw.initSession(tools);
+                    },
+                    authenticate: (methodId) => {
+                        return raw.authenticate(methodId);
+                    },
+                    setModel: async (modelId) => {
+                        if (!raw.setModel) throw new Error('Agent model selection is unavailable');
+                        await raw.setModel(modelId);
+                    },
+                    getConfigOptions: (category) => {
+                        return raw.getConfigOptions?.(category) ?? [];
+                    },
+                    setConfigOption: async (id, value) => {
+                        if (!raw.setConfigOption) throw new Error('Agent configuration is unavailable');
+                        return raw.setConfigOption(id, value);
+                    },
+                    get tools() {
+                        return raw.tools;
+                    },
+                    cleanup: () => {
+                        if (!closed) {
+                            closed = true;
+                            try {
+                                raw.cleanup();
+                            } finally {
+                                proxy.close();
+                            }
+                        }
+                    },
+                };
+            } else provider = raw;
+        } catch (error) {
+            proxy?.close();
+            throw error;
+        }
         this.providerCwds.set(provider, cwd);
         const active = this.activeProviders.get(agentId) ?? new Set<ACPProvider>();
         active.add(provider);
@@ -132,6 +225,17 @@ export class AcpAgentRuntimeService {
             authenticate: (methodId) => {
                 return provider.authenticate(methodId);
             },
+            setModel: async (modelId) => {
+                if (!provider.setModel) throw new Error('Agent model selection is unavailable');
+                await provider.setModel(modelId);
+            },
+            getConfigOptions: (category) => {
+                return provider.getConfigOptions?.(category) ?? [];
+            },
+            setConfigOption: async (id, value) => {
+                if (!provider.setConfigOption) throw new Error('Agent configuration is unavailable');
+                return provider.setConfigOption(id, value);
+            },
             get tools() {
                 return provider.tools;
             },
@@ -157,6 +261,98 @@ export class AcpAgentRuntimeService {
                 this.idleProviders.set(key, entries);
             },
         };
+    }
+
+    // Only expose the agent-advertised thought-level IDs and labels to the renderer.
+    public getThoughtOptions(provider: ACPProvider): AcpThoughtOption[] {
+        return this.getSessionOptions(provider, 'thought_level');
+    }
+
+    // Read model options using the same ACP select shape as thought levels.
+    public getModelOptions(provider: ACPProvider): AcpThoughtOption[] {
+        return this.getSessionOptions(provider, 'model');
+    }
+
+    private getSessionOptions(provider: ACPProvider, category: string): AcpThoughtOption[] {
+        const raw = provider.getConfigOptions?.(category) ?? [];
+        return raw.flatMap((item): AcpThoughtOption[] => {
+            if (!item || typeof item !== 'object') return [];
+            const option = item as { id?: unknown; type?: unknown; currentValue?: unknown; options?: unknown };
+            if (
+                typeof option.id !== 'string' ||
+                option.type !== 'select' ||
+                typeof option.currentValue !== 'string' ||
+                !Array.isArray(option.options)
+            )
+                return [];
+            const values = option.options.flatMap((entry: unknown) => {
+                if (!entry || typeof entry !== 'object') return [];
+                const group = entry as { value?: unknown; name?: unknown; options?: unknown };
+                const entries = Array.isArray(group.options) ? group.options : [group];
+                return entries.flatMap((value: unknown) => {
+                    if (!value || typeof value !== 'object') return [];
+                    const record = value as { value?: unknown; name?: unknown };
+                    return typeof record.value === 'string' && typeof record.name === 'string'
+                        ? [{ value: record.value, name: record.name }]
+                        : [];
+                });
+            });
+            return [{ id: option.id, currentValue: option.currentValue, options: values }];
+        });
+    }
+
+    // Legacy ACP agents expose models in the session response instead of config options.
+    public async getAvailableModels(provider: ACPProvider): Promise<AcpThoughtOption[]> {
+        const options = this.getModelOptions(provider);
+        if (options.length) return options;
+        const session = await provider.initSession();
+        const models = session.models as { currentModelId?: unknown; availableModels?: unknown } | undefined;
+        if (typeof models?.currentModelId !== 'string' || !Array.isArray(models.availableModels)) return [];
+        const values = models.availableModels.flatMap((entry: unknown) => {
+            if (!entry || typeof entry !== 'object') return [];
+            const model = entry as { modelId?: unknown; name?: unknown };
+            return typeof model.modelId === 'string' && typeof model.name === 'string'
+                ? [{ value: model.modelId, name: model.name }]
+                : [];
+        });
+        return [{ id: '__acp_legacy_model__', currentValue: models.currentModelId, options: values }];
+    }
+
+    // Validate the advertised model immediately before changing the session.
+    public async setModelOption(provider: ACPProvider, selection: { id: string; value: string }): Promise<void> {
+        const options = await this.getAvailableModels(provider);
+        const option = options.find((item) => {
+            return item.id === selection.id;
+        });
+        if (
+            !option?.options.some((item) => {
+                return item.value === selection.value;
+            })
+        )
+            throw new Error('Agent model option is no longer available');
+        if (selection.id !== '__acp_legacy_model__' && option.currentValue === selection.value) return;
+        if (selection.id === '__acp_legacy_model__') {
+            if (!provider.setModel) throw new Error('Agent model selection is unavailable');
+            await provider.setModel(selection.value);
+        } else {
+            if (!provider.setConfigOption) throw new Error('Agent model selection is unavailable');
+            await provider.setConfigOption(selection.id, selection.value);
+        }
+    }
+
+    // Apply only a value advertised by the active session.
+    public async setThoughtOption(provider: ACPProvider, selection: { id: string; value: string }): Promise<void> {
+        const option = this.getThoughtOptions(provider).find((item) => {
+            return item.id === selection.id;
+        });
+        if (
+            !option?.options.some((item) => {
+                return item.value === selection.value;
+            }) ||
+            !provider.setConfigOption
+        )
+            throw new Error('Agent effort option is no longer available');
+        await provider.setConfigOption(selection.id, selection.value);
     }
 
     // Stops every process for an agent before its installation is removed.
@@ -253,8 +449,14 @@ export class AcpAgentRuntimeService {
         return createACPProvider(settings);
     }
 
-    private async buildMcpServers(agent: AcpAgentRuntimeConfig): Promise<Record<string, unknown>[]> {
-        const serverIds = new Set(agent.mcpServerIds ?? []);
+    private async resolveMcpServers(agent: AcpAgentRuntimeConfig, override?: string[] | null): Promise<McpServer[]> {
+        const serverIds = new Set(
+            override === null
+                ? (await this.mcpServerService.getAllEnabled()).map((server) => {
+                      return server.id;
+                  })
+                : (override ?? agent.mcpServerIds ?? []),
+        );
         if (serverIds.size === 0) {
             return [];
         }
@@ -264,13 +466,9 @@ export class AcpAgentRuntimeService {
                 return this.mcpServerService.getById(id);
             }),
         );
-        return servers
-            .filter((server): server is McpServer => {
-                return Boolean(server?.enabled);
-            })
-            .map((server) => {
-                return this.mapMcpServer(server);
-            });
+        return servers.filter((server): server is McpServer => {
+            return Boolean(server?.enabled);
+        });
     }
 
     private mapMcpServer(server: McpServer): Record<string, unknown> {

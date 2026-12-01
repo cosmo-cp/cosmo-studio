@@ -153,6 +153,9 @@ export function createMockAppDataSource(overrides: AppDataSourceOverrides = {}):
             updateProvider: async () => {
                 throw new Error('modelProvider.updateProvider not mocked');
             },
+            deleteModels: async () => {
+                return undefined;
+            },
             deleteProvider: async () => {
                 return undefined;
             },
@@ -213,6 +216,9 @@ export function createMockAppDataSource(overrides: AppDataSourceOverrides = {}):
             ...overrides.mcpServer,
         },
         acpAgent: {
+            getThoughtOptions: async () => {
+                return { models: [], thoughts: [] };
+            },
             getAll: async () => {
                 return [];
             },

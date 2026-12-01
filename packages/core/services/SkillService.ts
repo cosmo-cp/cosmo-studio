@@ -22,26 +22,6 @@ function safeYamlLoad(content: string): unknown {
     return undefined;
 }
 
-function findBundledSkillsDir(startDir: string): string | null {
-    let current = path.resolve(startDir);
-    while (true) {
-        const candidate = path.join(current, 'skills');
-        try {
-            if (fs.existsSync(candidate) && fs.statSync(candidate).isDirectory()) {
-                return candidate;
-            }
-        } catch {
-            // Ignore inaccessible directories
-        }
-        const parent = path.dirname(current);
-        if (parent === current) {
-            break;
-        }
-        current = parent;
-    }
-    return null;
-}
-
 export interface RawSkillFrontmatter {
     name?: string;
     description?: string;
@@ -56,7 +36,6 @@ export interface RawSkillFrontmatter {
 export class SkillService {
     constructor() {
         this.ensureSkillsDirectory();
-        this.seedBuiltInSkills();
     }
 
     /**
@@ -79,42 +58,6 @@ export class SkillService {
             getCoreLogger().warn(`Failed to create skills directory at ${skillsDir}`, error);
         }
         return skillsDir;
-    }
-
-    /**
-     * Seeds built-in skills from the application bundle into ~/.cosmo-studio/skills if not present.
-     */
-    public seedBuiltInSkills(): void {
-        const targetDir = this.ensureSkillsDirectory();
-        const candidates = [
-            path.resolve(__dirname, '../../../skills'),
-            path.resolve(__dirname, '../../skills'),
-            path.resolve(process.cwd(), 'skills'),
-            findBundledSkillsDir(__dirname),
-            findBundledSkillsDir(process.cwd()),
-        ].filter(Boolean) as string[];
-
-        for (const candidate of candidates) {
-            try {
-                if (path.resolve(candidate) === path.resolve(targetDir)) {
-                    continue;
-                }
-                if (fs.existsSync(candidate) && fs.statSync(candidate).isDirectory()) {
-                    const entries = fs.readdirSync(candidate, { withFileTypes: true });
-                    for (const entry of entries) {
-                        if (entry.isDirectory() && !entry.name.startsWith('.') && entry.name !== 'node_modules') {
-                            const dest = path.join(targetDir, entry.name);
-                            if (!fs.existsSync(dest)) {
-                                fs.cpSync(path.join(candidate, entry.name), dest, { recursive: true });
-                            }
-                        }
-                    }
-                    break;
-                }
-            } catch {
-                // Ignore seed errors
-            }
-        }
     }
 
     /**
@@ -177,11 +120,6 @@ export class SkillService {
             const dirName = path.basename(skillDir || '');
             const skillName = frontmatter.name?.trim() || dirName || 'unknown-skill';
 
-            const isBuiltIn =
-                Boolean(frontmatter.metadata?.namespace === 'system') ||
-                skillDir.includes(`${path.sep}system${path.sep}`) ||
-                skillDir.endsWith(`${path.sep}system`);
-
             return {
                 name: skillName,
                 description: frontmatter.description?.trim() || '',
@@ -191,7 +129,7 @@ export class SkillService {
                     frontmatter['disable-model-invocation'] ?? frontmatter.disableModelInvocation ?? false,
                 metadata: frontmatter.metadata,
                 content: body,
-                isBuiltIn: isBuiltIn,
+                isBuiltIn: false,
             };
         } catch (error) {
             getCoreLogger().warn('Failed to parse skill content', error);
@@ -352,14 +290,17 @@ export class SkillService {
      * Deletes a skill folder from ~/.cosmo-studio/skills/.
      */
     public async deleteSkill(name: string): Promise<boolean> {
-        const skillsDir = this.ensureSkillsDirectory();
-        const safeName = name.replace(/[^a-zA-Z0-9_-]/g, '-');
-        const targetDir = path.join(skillsDir, safeName);
-
-        if (fs.existsSync(targetDir) && fs.statSync(targetDir).isDirectory()) {
-            fs.rmSync(targetDir, { recursive: true, force: true });
-            return true;
+        const skill = await this.getSkillByName(name);
+        if (!skill) {
+            return false;
         }
-        return false;
+        const skillsDir = fs.realpathSync(this.ensureSkillsDirectory());
+        const targetDir = fs.realpathSync(skill.path);
+        const relative = path.relative(skillsDir, targetDir);
+        if (!relative || relative.startsWith(`..${path.sep}`) || relative === '..' || path.isAbsolute(relative)) {
+            return false;
+        }
+        fs.rmSync(targetDir, { recursive: true, force: true });
+        return true;
     }
 }

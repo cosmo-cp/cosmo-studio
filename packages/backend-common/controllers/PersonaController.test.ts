@@ -40,3 +40,16 @@ describe('PersonaController', () => {
         expect(service.delete).toHaveBeenCalledWith('p');
     });
 });
+
+describe('persona input validation', () => {
+    it('requires nonblank instructions and intelligence and rejects unknown fields', async () => {
+        const { IPC_ARGS_SCHEMA_METADATA_KEY } = await import('../ipc/Decorators');
+        const schemas = Reflect.getMetadata(IPC_ARGS_SCHEMA_METADATA_KEY, PersonaController);
+        const valid = { name: 'Analyst', systemPrompt: 'Be precise', modelIdentifier: 'agent:123' };
+        expect(schemas.create.safeParse([valid]).success).toBe(true);
+        expect(schemas.create.safeParse([{ ...valid, systemPrompt: '  ' }]).success).toBe(false);
+        expect(schemas.create.safeParse([{ ...valid, modelIdentifier: '' }]).success).toBe(false);
+        expect(schemas.create.safeParse([{ ...valid, unexpected: true }]).success).toBe(false);
+        expect(schemas.update.safeParse(['id', { systemPrompt: '' }]).success).toBe(false);
+    });
+});

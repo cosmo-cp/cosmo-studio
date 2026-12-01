@@ -1,6 +1,8 @@
 'use client';
 
-import { ModelSelectorLogo } from '@/components/provider-logo';
+import { McpToolsSelector } from '@/components/mcp-tools-selector';
+import { useGetMcpToolCatalogQuery } from '@/features/mcp-servers/mcp-servers-api';
+import { IntelligenceSelector } from '@/components/intelligence-selector';
 import {
     Attachment,
     AttachmentAction,
@@ -10,7 +12,6 @@ import {
     AttachmentTitle,
 } from '@/components/ui/attachment';
 import { Button } from '@/components/ui/button';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -19,12 +20,11 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from '@/components/ui/input-group';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { WorkspaceSelector } from '@/components/workspace-selector';
-import { useGetAcpAgentsQuery } from '@/features/acp-agents/acp-agents-api';
+import { useAcpThoughtOptionsQuery, useGetAcpAgentsQuery } from '@/features/acp-agents/acp-agents-api';
 import { serializeChatAttachments, useChatAttachments } from '@/features/chat/use-chat-attachments';
 import { useExecuteCommandMutation } from '@/features/commands/commands-api';
 import { useGetPersonasQuery } from '@/features/personas/personas-api';
@@ -35,19 +35,8 @@ import { WEB_SEARCH_NONE_OPTION_ID, type WebSearchOption } from '@/lib/web-searc
 import type { UseChatHelpers } from '@ai-sdk/react';
 import type { FileUIPart, UIMessage } from 'ai';
 import type { AcpAgentView, Chat, ProviderWithModels } from 'core/dto';
-import {
-    ArrowUp,
-    BookOpen,
-    CheckIcon,
-    ChevronDown,
-    ChevronUp,
-    FileText,
-    Paperclip,
-    SlidersHorizontal,
-    Square,
-    X,
-    Zap,
-} from 'lucide-react';
+import { getReasoningEfforts, type ReasoningEffort } from 'core/reasoningEffort';
+import { ArrowUp, BookOpen, FileText, Paperclip, SlidersHorizontal, Square, X } from 'lucide-react';
 import type { FocusEvent, KeyboardEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -55,7 +44,6 @@ import { toast } from 'sonner';
 type PromptInputMessage = { text: string; files: FileUIPart[] };
 
 const PERSONA_NONE_VALUE = '__persona_none__';
-const AGENT_NONE_VALUE = '__agent_none__';
 
 const parsePersonaDirective = (text: string) => {
     const match = text.match(/^\s*@persona(?:\s*[:=])?\s*(?:"([^"]+)"|'([^']+)'|([^\s]+))\s*/i);
@@ -126,6 +114,36 @@ export function MultimodalInput({
     const { data: webSearchOptionsPayload } = useGetWebSearchOptionsQuery(parallelConfig);
     const [executeCommand] = useExecuteCommandMutation();
     const webSearchOptions = webSearchOptionsPayload?.options ?? [];
+    const [excludedMcpTools, setExcludedMcpTools] = useState<{ serverId: string; name: string }[]>([]);
+    const { data: mcpCatalog } = useGetMcpToolCatalogQuery();
+    const selectedPersona = personas.find((item) => {
+        return item.id === chat.selectedPersonaId;
+    });
+    const allowedServerIds =
+        selectedPersona?.toolAccessMode === 'none'
+            ? []
+            : selectedPersona?.toolAccessMode === 'custom'
+              ? selectedPersona.allowedMcpServers
+              : !hideAgentControls && !selectedPersona && chat.selectedRuntime === 'agent'
+                ? (agents.find((agent) => {
+                      return agent.id === chat.selectedAgentId;
+                  })?.mcpServerIds ?? [])
+                : undefined;
+    const selectedMcpTools =
+        mcpCatalog &&
+        Object.entries(mcpCatalog.toolsByServerId).flatMap(([serverId, tools]) => {
+            return !allowedServerIds || allowedServerIds.includes(serverId)
+                ? tools
+                      .filter((tool) => {
+                          return !excludedMcpTools.some((item) => {
+                              return item.serverId === serverId && item.name === tool.name;
+                          });
+                      })
+                      .map((tool) => {
+                          return { serverId: serverId, name: tool.name };
+                      })
+                : [];
+        });
     const [input, setInput] = useState<string>('');
     const [agentCwd, setAgentCwd] = useState<string>('');
     const [internalWorkspaceId, setInternalWorkspaceId] = useState<string | null>(null);
@@ -138,7 +156,85 @@ export function MultimodalInput({
         },
         [onWorkspaceChange],
     );
+    const [agentMenuOpen, setAgentMenuOpen] = useState(false);
+    const [choosingAgent, setChoosingAgent] = useState(false);
+    const [agentModelSelections, setAgentModelSelections] = useState<Record<string, { id: string; value: string }>>({});
+    const [agentModelOptionsBySession, setAgentModelOptionsBySession] = useState<
+        Record<string, import('core/dto').AcpThoughtOption | undefined>
+    >({});
+    const [agentThoughtSelections, setAgentThoughtSelections] = useState<Record<string, { id: string; value: string }>>(
+        {},
+    );
+    const personaAgentId = selectedPersona?.modelIdentifier?.startsWith('agent:')
+        ? selectedPersona.modelIdentifier.slice(6)
+        : null;
+    const effectiveAgentId = personaAgentId ?? (chat.selectedRuntime === 'agent' ? chat.selectedAgentId : null);
+    const activeAgentForOptions = agents.find((agent) => {
+        return agent.id === effectiveAgentId;
+    });
+    const optionsWorkspaceId =
+        activeWorkspaceId || chat.workspaceId || activeAgentForOptions?.defaultWorkspaceId || null;
+    const optionsCwd = agentCwd.trim() || activeAgentForOptions?.defaultCwd || null;
+    const agentNeedsWorkspace = Boolean(effectiveAgentId && !optionsWorkspaceId && !optionsCwd);
+    const sessionInput =
+        effectiveAgentId && (optionsWorkspaceId || optionsCwd) && (excludedMcpTools.length === 0 || selectedMcpTools)
+            ? {
+                  chatId: chat.id,
+                  agentId: effectiveAgentId,
+                  workspaceId: optionsWorkspaceId,
+                  cwd: optionsCwd,
+                  personaId: chat.selectedPersonaId ?? null,
+                  ...(excludedMcpTools.length > 0 && selectedMcpTools ? { mcpTools: selectedMcpTools } : {}),
+              }
+            : null;
+    const sessionKey = JSON.stringify(sessionInput);
+    const chosenAgentModel = agentModelSelections[sessionKey];
+    const thoughtInput =
+        sessionInput && chosenAgentModel ? { ...sessionInput, agentModel: chosenAgentModel } : sessionInput;
+    const thoughtQuery = useAcpThoughtOptionsQuery(thoughtInput, !agentMenuOpen || choosingAgent);
+    const discoveredModelOption = thoughtQuery.data?.models[0];
+    useEffect(() => {
+        if (!sessionInput || !discoveredModelOption) return;
+        setAgentModelOptionsBySession((current) => {
+            if (current[sessionKey] === discoveredModelOption) return current;
+            return { ...current, [sessionKey]: discoveredModelOption };
+        });
+    }, [discoveredModelOption, sessionInput, sessionKey]);
+    const modelOption = discoveredModelOption ?? (sessionInput ? agentModelOptionsBySession[sessionKey] : undefined);
+    const thoughtOption = thoughtQuery.data?.thoughts[0];
+    const thoughtKey = JSON.stringify(thoughtInput);
+    const thoughtValue = agentThoughtSelections[thoughtKey]?.value ?? thoughtOption?.currentValue;
+    const chosenThought = agentThoughtSelections[thoughtKey];
     const [modelSelectorOpen, setModelSelectorOpen] = useState(false);
+    const [effortSelections, setEffortSelections] = useState<Record<string, ReasoningEffort | null>>({});
+    const effectiveIdentifier =
+        selectedPersona?.modelIdentifier ??
+        (chat.selectedProvider && chat.selectedModelId ? `${chat.selectedProvider}:${chat.selectedModelId}` : null);
+    const effectiveIsAgent =
+        selectedPersona?.modelIdentifier?.startsWith('agent:') ??
+        (!hideAgentControls && chat.selectedRuntime === 'agent');
+    const [effortProviderName, ...effortModelParts] = (effectiveIdentifier ?? '').split(':');
+    const effortModelId = effortModelParts.join(':');
+    const effortProvider = providers.find((provider) => {
+        return provider.name === effortProviderName;
+    });
+    const effortModel = effortProvider?.models.find((model) => {
+        return model.modelId === effortModelId;
+    });
+    const availableEfforts =
+        !effectiveIsAgent && effortProvider
+            ? getReasoningEfforts(effortProvider.type, effortModelId, effortModel?.reasoning ?? false)
+            : [];
+    const effortKey = `${chat.id}:${chat.selectedPersonaId ?? ''}:${effectiveIdentifier ?? ''}`;
+    const personaEffort =
+        availableEfforts.find((effort) => {
+            return effort === selectedPersona?.reasoningEffort;
+        }) ?? null;
+    const selectedEffort = Object.hasOwn(effortSelections, effortKey) ? effortSelections[effortKey] : personaEffort;
+    const effectiveEffort =
+        availableEfforts.find((effort) => {
+            return effort === selectedEffort;
+        }) ?? null;
     const selectedRuntime = hideAgentControls ? 'model' : (chat.selectedRuntime ?? 'model');
     const selectedAgentId = hideAgentControls ? null : (chat.selectedAgentId ?? null);
     const resolvedWebSearchOptions =
@@ -178,6 +274,18 @@ export function MultimodalInput({
                 chat.selectedProvider && chat.selectedModelId
                     ? chat.selectedProvider + ':' + chat.selectedModelId
                     : undefined;
+            const persona = personas.find((item) => {
+                return item.id === chat.selectedPersonaId;
+            });
+            if (persona?.modelIdentifier) {
+                if (persona.modelIdentifier.startsWith('agent:')) {
+                    runtime = 'agent';
+                    resolvedAgentId = persona.modelIdentifier.slice(6);
+                } else {
+                    runtime = 'model';
+                    modelId = persona.modelIdentifier;
+                }
+            }
             const { text: cleanedText } = parsePersonaDirective(message.text);
             const agentDirective = hideAgentControls
                 ? { text: cleanedText, agentName: undefined }
@@ -228,6 +336,11 @@ export function MultimodalInput({
                 modelId = undefined;
             }
 
+            if (excludedMcpTools.length > 0 && !selectedMcpTools) {
+                toast.error('MCP tools are still loading. Please try again.');
+                return;
+            }
+            setInput('');
             sendMessage(
                 {
                     text: resolvedText,
@@ -236,6 +349,16 @@ export function MultimodalInput({
                 {
                     metadata: {
                         modelId: modelId,
+                        ...(runtime === 'agent' && resolvedAgentId === effectiveAgentId && chosenAgentModel
+                            ? { agentModel: chosenAgentModel }
+                            : {}),
+                        ...(runtime === 'agent' && resolvedAgentId === effectiveAgentId && chosenThought
+                            ? { agentThoughtLevel: chosenThought }
+                            : {}),
+                        ...(runtime === 'model' && Object.hasOwn(effortSelections, effortKey)
+                            ? { reasoningEffort: effectiveEffort }
+                            : {}),
+                        ...(excludedMcpTools.length > 0 && selectedMcpTools ? { mcpTools: selectedMcpTools } : {}),
                         runtime: runtime,
                         agentId: runtime === 'agent' ? resolvedAgentId : null,
                         agentCwd: runtime === 'agent' ? agentCwd.trim() || activeAgent?.defaultCwd || null : null,
@@ -247,24 +370,28 @@ export function MultimodalInput({
                                 : selectedWebSearchOptionId,
                     },
                 },
-            )
-                .catch((error) => {
-                    const message = error instanceof Error ? error.message : String(error);
-                    if (
-                        message.toLowerCase().includes('busy') ||
-                        message.toLowerCase().includes('workspace') ||
-                        message.includes('409')
-                    ) {
-                        toast.error(message || 'Workspace is currently busy in another task or session.');
-                    } else {
-                        toast.error(message);
-                    }
-                })
-                .finally(() => {
-                    setInput('');
-                });
+            ).catch((error) => {
+                const message = error instanceof Error ? error.message : String(error);
+                if (
+                    message.toLowerCase().includes('busy') ||
+                    message.toLowerCase().includes('workspace') ||
+                    message.includes('409')
+                ) {
+                    toast.error(message || 'Workspace is currently busy in another task or session.');
+                } else {
+                    toast.error(message);
+                }
+            });
         },
         [
+            selectedMcpTools,
+            excludedMcpTools,
+            effectiveEffort,
+            chosenThought,
+            chosenAgentModel,
+            effectiveAgentId,
+            effortSelections,
+            effortKey,
             chat.selectedModelId,
             chat.selectedPersonaId,
             chat.selectedProvider,
@@ -273,6 +400,7 @@ export function MultimodalInput({
             agents,
             agentCwd,
             executeCommand,
+            personas,
             hideAgentControls,
             hideWebSearchControls,
             selectedAgentId,
@@ -305,6 +433,54 @@ export function MultimodalInput({
     return (
         <PromptInputContent
             chat={chat}
+            agentModelOption={modelOption}
+            agentModelValue={chosenAgentModel?.value ?? modelOption?.currentValue}
+            onAgentModelChange={(value) => {
+                if (modelOption)
+                    setAgentModelSelections((current) => {
+                        return { ...current, [sessionKey]: { id: modelOption.id, value: value } };
+                    });
+            }}
+            agentNeedsWorkspace={agentNeedsWorkspace}
+            agentThoughtOption={thoughtOption}
+            agentThoughtValue={thoughtValue}
+            agentThoughtLoading={
+                thoughtQuery.isLoading || Boolean(effectiveAgentId && !agentNeedsWorkspace && !sessionInput)
+            }
+            agentThoughtError={Boolean(thoughtQuery.error)}
+            agentMenuOpen={agentMenuOpen}
+            onAgentMenuOpenChange={setAgentMenuOpen}
+            onAgentChoosingChange={setChoosingAgent}
+            onAgentThoughtChange={(value) => {
+                if (thoughtOption)
+                    setAgentThoughtSelections((current) => {
+                        return { ...current, [thoughtKey]: { id: thoughtOption.id, value: value } };
+                    });
+            }}
+            availableEfforts={availableEfforts}
+            selectedEffort={effectiveEffort}
+            onEffortChange={(effort) => {
+                return setEffortSelections((current) => {
+                    return { ...current, [effortKey]: effort };
+                });
+            }}
+            mcpSelector={
+                <McpToolsSelector
+                    excluded={excludedMcpTools}
+                    allowedServerIds={allowedServerIds}
+                    onToggle={(serverId, name) => {
+                        return setExcludedMcpTools((current) => {
+                            return current.some((item) => {
+                                return item.serverId === serverId && item.name === name;
+                            })
+                                ? current.filter((item) => {
+                                      return item.serverId !== serverId || item.name !== name;
+                                  })
+                                : [...current, { serverId: serverId, name: name }];
+                        });
+                    }}
+                />
+            }
             handlePersonaSelection={handlePersonaSelection}
             agents={agents}
             agentCwd={agentCwd}
@@ -314,6 +490,11 @@ export function MultimodalInput({
             onAgentChange={onAgentChange}
             onAgentCwdChange={setAgentCwd}
             personaOptions={personaOptions}
+            personaIntelligence={
+                personas.find((persona) => {
+                    return persona.id === chat.selectedPersonaId;
+                })?.modelIdentifier ?? null
+            }
             providers={providers}
             selectedRuntime={selectedRuntime}
             selectedAgentId={selectedAgentId}
@@ -338,6 +519,22 @@ export function MultimodalInput({
 // Keep composer interactions isolated from the page-level chat configuration.
 function PromptInputContent({
     chat,
+    agentNeedsWorkspace,
+    agentModelOption,
+    agentModelValue,
+    onAgentModelChange,
+    agentThoughtOption,
+    agentThoughtValue,
+    agentThoughtLoading,
+    agentThoughtError,
+    agentMenuOpen,
+    onAgentMenuOpenChange,
+    onAgentChoosingChange,
+    onAgentThoughtChange,
+    availableEfforts,
+    selectedEffort,
+    onEffortChange,
+    mcpSelector,
     handlePersonaSelection,
     agents,
     agentCwd,
@@ -350,6 +547,7 @@ function PromptInputContent({
     onModelChange,
     onWebSearchChange,
     personaOptions,
+    personaIntelligence,
     providers,
     selectedRuntime,
     selectedAgentId,
@@ -366,6 +564,22 @@ function PromptInputContent({
     stop,
 }: {
     chat: Chat;
+    agentNeedsWorkspace: boolean;
+    agentModelOption?: import('core/dto').AcpThoughtOption;
+    agentModelValue?: string;
+    onAgentModelChange: (value: string) => void;
+    agentThoughtOption?: import('core/dto').AcpThoughtOption;
+    agentThoughtValue?: string;
+    agentThoughtLoading: boolean;
+    agentThoughtError: boolean;
+    agentMenuOpen: boolean;
+    onAgentMenuOpenChange: (open: boolean) => void;
+    onAgentChoosingChange: (choosing: boolean) => void;
+    onAgentThoughtChange: (value: string) => void;
+    availableEfforts: readonly ReasoningEffort[];
+    selectedEffort: ReasoningEffort | null;
+    onEffortChange: (effort: ReasoningEffort | null) => void;
+    mcpSelector: React.ReactNode;
     handlePersonaSelection: (personaId: string | null) => void;
     agents: AcpAgentView[];
     agentCwd: string;
@@ -378,6 +592,7 @@ function PromptInputContent({
     onModelChange: (providerName: string, modelId: string) => void;
     onWebSearchChange: (optionId: string) => void;
     personaOptions: { id: string; name: string }[];
+    personaIntelligence: string | null;
     providers: ProviderWithModels[];
     selectedRuntime: 'model' | 'agent';
     selectedAgentId: string | null;
@@ -396,11 +611,16 @@ function PromptInputContent({
     const attachments = useChatAttachments();
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [personaSelectorOpen, setPersonaSelectorOpen] = useState(false);
+    const [personaMode, setPersonaMode] = useState(Boolean(selectedPersonaId));
     const [webSearchSelectorOpen, setWebSearchSelectorOpen] = useState(false);
-    const [agentSelectorOpen, setAgentSelectorOpen] = useState(false);
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
     const personaTriggerRef = useRef<HTMLButtonElement | null>(null);
     const personaSelectorTriggeredByShortcutRef = useRef(false);
+    const restorePersonaFocusRef = useRef(false);
+
+    useEffect(() => {
+        setPersonaMode(Boolean(selectedPersonaId));
+    }, [selectedPersonaId]);
 
     const selectedPersonaValue = useMemo(() => {
         if (!selectedPersonaId) {
@@ -431,17 +651,6 @@ function PromptInputContent({
             : WEB_SEARCH_NONE_OPTION_ID;
     }, [selectedWebSearchOptionId, webSearchOptions]);
 
-    const selectedAgentValue = useMemo(() => {
-        if (!selectedAgentId) {
-            return AGENT_NONE_VALUE;
-        }
-        return agents.some((agent) => {
-            return agent.id === selectedAgentId;
-        })
-            ? selectedAgentId
-            : AGENT_NONE_VALUE;
-    }, [agents, selectedAgentId]);
-
     const selectedAgent = useMemo(() => {
         return selectedAgentId
             ? agents.find((agent) => {
@@ -449,6 +658,37 @@ function PromptInputContent({
               })
             : undefined;
     }, [agents, selectedAgentId]);
+    const effectiveRuntime = personaIntelligence
+        ? personaIntelligence.startsWith('agent:')
+            ? 'agent'
+            : 'model'
+        : selectedRuntime;
+    const effectiveAgent = personaIntelligence?.startsWith('agent:')
+        ? agents.find((agent) => {
+              return agent.id === personaIntelligence.slice(6);
+          })
+        : selectedAgent;
+    const displayIdentifier =
+        personaIntelligence && !personaIntelligence.startsWith('agent:')
+            ? personaIntelligence
+            : `${chat.selectedProvider ?? ''}:${chat.selectedModelId ?? ''}`;
+    const [displayProvider, ...displayModelParts] = displayIdentifier.split(':');
+    const displayModelId = displayModelParts.join(':');
+    const selectedModelLabel =
+        providers
+            .find((provider) => {
+                return provider.name === displayProvider;
+            })
+            ?.models.find((model) => {
+                return model.modelId === displayModelId;
+            })?.name ?? displayModelId;
+    const selectedChoiceLabel = personaMode
+        ? selectedPersonaValue === PERSONA_NONE_VALUE
+            ? 'Select persona'
+            : selectedPersonaLabel
+        : selectedRuntime === 'agent'
+          ? (selectedAgent?.name ?? 'Select agent')
+          : selectedModelLabel || 'Select model';
     const hasPersonaOptions = personaOptions.length > 0;
 
     const focusTextarea = useCallback(() => {
@@ -459,22 +699,51 @@ function PromptInputContent({
 
     const handlePersonaValueChange = useCallback(
         (value: string) => {
+            setPersonaMode(value !== PERSONA_NONE_VALUE);
+            onAgentChange(null, 'model');
             handlePersonaSelection(value === PERSONA_NONE_VALUE ? null : value);
             personaSelectorTriggeredByShortcutRef.current = false;
             focusTextarea();
         },
-        [focusTextarea, handlePersonaSelection],
+        [focusTextarea, handlePersonaSelection, onAgentChange],
     );
+
+    // Select persona mode and dismiss sibling popovers so mode switches happen on the first click.
+    const activatePersonaMode = useCallback(() => {
+        setModelSelectorOpen(false);
+        onAgentMenuOpenChange(false);
+        setPersonaMode(true);
+        onAgentChange(null, 'model');
+    }, [onAgentChange, onAgentMenuOpenChange, setModelSelectorOpen]);
 
     const handlePersonaSelectorOpenChange = useCallback(
         (open: boolean) => {
             setPersonaSelectorOpen(open);
-            if (!open && personaSelectorTriggeredByShortcutRef.current) {
+            if (open) {
+                if (!hideAgentControls && !personaSelectorTriggeredByShortcutRef.current) {
+                    activatePersonaMode();
+                } else {
+                    setModelSelectorOpen(false);
+                    onAgentMenuOpenChange(false);
+                }
+                return;
+            }
+            if (!selectedPersonaId && !hideAgentControls) {
+                setPersonaMode(false);
+            }
+            if (personaSelectorTriggeredByShortcutRef.current) {
                 personaSelectorTriggeredByShortcutRef.current = false;
                 focusTextarea();
             }
         },
-        [focusTextarea],
+        [
+            activatePersonaMode,
+            focusTextarea,
+            hideAgentControls,
+            onAgentMenuOpenChange,
+            selectedPersonaId,
+            setModelSelectorOpen,
+        ],
     );
 
     const handleWebSearchValueChange = useCallback(
@@ -485,13 +754,13 @@ function PromptInputContent({
         [focusTextarea, onWebSearchChange],
     );
 
-    // Ignore empty form-sync events so only the explicit None option clears the agent.
+    // Ignore empty form-sync events when selecting an agent, and keep the popover open for model/effort steps.
     const handleAgentValueChange = useCallback(
         (value: string) => {
             if (value === '') {
                 return;
             }
-            onAgentChange(value === AGENT_NONE_VALUE ? null : value, 'agent');
+            onAgentChange(value, 'agent');
             const nextAgent = agents.find((agent) => {
                 return agent.id === value;
             });
@@ -499,9 +768,8 @@ function PromptInputContent({
             if (!isWorkspaceLocked) {
                 onWorkspaceChange?.(nextAgent?.defaultWorkspaceId ?? null);
             }
-            focusTextarea();
         },
-        [agents, focusTextarea, isWorkspaceLocked, onAgentChange, onAgentCwdChange, onWorkspaceChange],
+        [agents, isWorkspaceLocked, onAgentChange, onAgentCwdChange, onWorkspaceChange],
     );
 
     const handleTextareaFocus = useCallback((event: FocusEvent<HTMLTextAreaElement>) => {
@@ -636,139 +904,177 @@ function PromptInputContent({
                 </div>
                 <InputGroupAddon align="block-end" className="justify-between gap-1">
                     <div className="flex min-w-0 items-center gap-1">
-                        {!hideAgentControls ? (
-                            <div className="flex h-8 items-center gap-0.5 rounded-lg border bg-muted/40 p-0.5">
-                                <button
-                                    aria-pressed={selectedRuntime === 'model'}
-                                    className={
-                                        selectedRuntime === 'model'
-                                            ? 'h-7 rounded-md bg-background px-2.5 text-xs font-medium text-foreground shadow-xs flex items-center gap-1 cursor-pointer transition-colors'
-                                            : 'h-7 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer transition-colors'
-                                    }
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground cursor-pointer rounded-lg"
                                     onClick={() => {
+                                        return fileInputRef.current?.click();
+                                    }}
+                                    aria-label="Add attachments"
+                                >
+                                    <Paperclip className="h-4 w-4" />
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                <p>Attach file</p>
+                            </TooltipContent>
+                        </Tooltip>
+
+                        <div className="flex h-8 items-center gap-0.5 rounded-lg border bg-muted/40 p-0.5">
+                            <IntelligenceSelector
+                                providers={providers}
+                                agents={agents}
+                                agentLabel={effectiveAgent?.name ?? 'Select agent'}
+                                agentThought={{
+                                    agentSelected: Boolean(effectiveAgent),
+                                    needsWorkspace: agentNeedsWorkspace,
+                                    option: agentThoughtOption,
+                                    value: agentThoughtValue,
+                                    modelOption: agentModelOption,
+                                    modelValue: agentModelValue,
+                                    onModelChange: onAgentModelChange,
+                                    loading: agentThoughtLoading,
+                                    error: agentThoughtError,
+                                    onOpenChange: onAgentMenuOpenChange,
+                                    onChoosingAgentChange: onAgentChoosingChange,
+                                    onChange: onAgentThoughtChange,
+                                }}
+                                reasoning={{
+                                    modelLabel: selectedModelLabel || 'Select model',
+                                    efforts: availableEfforts,
+                                    selected: selectedEffort,
+                                    onChange: onEffortChange,
+                                }}
+                                activeRuntime={personaMode ? null : selectedRuntime}
+                                value={
+                                    personaMode
+                                        ? null
+                                        : selectedRuntime === 'agent'
+                                          ? selectedAgentId
+                                              ? `agent:${selectedAgentId}`
+                                              : null
+                                          : chat.selectedProvider && chat.selectedModelId
+                                            ? `${chat.selectedProvider}:${chat.selectedModelId}`
+                                            : null
+                                }
+                                hideAgents={hideAgentControls}
+                                modelOpen={modelSelectorOpen}
+                                onModelOpenChange={(open) => {
+                                    if (open) {
+                                        onAgentMenuOpenChange(false);
+                                        setPersonaSelectorOpen(false);
+                                    }
+                                    setModelSelectorOpen(open);
+                                }}
+                                agentOpen={agentMenuOpen}
+                                onAgentOpenChange={(open) => {
+                                    if (open) {
+                                        setModelSelectorOpen(false);
+                                        setPersonaSelectorOpen(false);
+                                    }
+                                    onAgentMenuOpenChange(open);
+                                }}
+                                onActivate={(runtime) => {
+                                    setPersonaSelectorOpen(false);
+                                    setPersonaMode(false);
+                                    handlePersonaSelection(null);
+                                    if (runtime === 'agent') {
+                                        setModelSelectorOpen(false);
+                                        onAgentChange(selectedAgentId, 'agent');
+                                    } else {
+                                        onAgentMenuOpenChange(false);
                                         onAgentChange(null, 'model');
-                                        setModelSelectorOpen(true);
-                                    }}
-                                    type="button"
-                                >
-                                    Model
-                                    {selectedRuntime === 'model' && modelSelectorOpen ? (
-                                        <ChevronUp className="h-3 w-3" />
-                                    ) : (
-                                        <ChevronDown className="h-3 w-3" />
-                                    )}
-                                </button>
-                                <button
-                                    aria-pressed={selectedRuntime === 'agent'}
-                                    className={
-                                        selectedRuntime === 'agent'
-                                            ? 'h-7 rounded-md bg-background px-2.5 text-xs font-medium text-foreground shadow-xs flex items-center gap-1 cursor-pointer transition-colors'
-                                            : 'h-7 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer transition-colors'
                                     }
-                                    onClick={() => {
-                                        return onAgentChange(selectedAgentId, 'agent');
-                                    }}
-                                    type="button"
-                                >
-                                    <Zap className="h-3 w-3 text-amber-500 fill-amber-500" />
-                                    Agent
-                                </button>
-                            </div>
-                        ) : null}
-                        {selectedRuntime === 'model' ? (
-                            <Popover onOpenChange={setModelSelectorOpen} open={modelSelectorOpen}>
-                                <PopoverTrigger asChild>
-                                    <button
-                                        type="button"
-                                        className="flex h-8 items-center gap-1.5 rounded-lg border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-accent/60 cursor-pointer transition-colors shadow-2xs"
+                                }}
+                                onChange={(value) => {
+                                    if (value.startsWith('agent:')) {
+                                        setPersonaMode(false);
+                                        handlePersonaSelection(null);
+                                        handleAgentValueChange(value.slice(6));
+                                    } else {
+                                        const separator = value.indexOf(':');
+                                        setPersonaMode(false);
+                                        handlePersonaSelection(null);
+                                        onAgentChange(null, 'model');
+                                        onModelChange(value.slice(0, separator), value.slice(separator + 1));
+                                    }
+                                }}
+                            />
+                            {!hideAgentControls ? (
+                                <>
+                                    <DropdownMenu
+                                        modal={false}
+                                        onOpenChange={handlePersonaSelectorOpenChange}
+                                        open={personaSelectorOpen}
                                     >
-                                        <ModelSelectorLogo provider={chat.selectedProvider ?? 'google'} />
-                                        <span className="max-w-[130px] truncate">
-                                            {chat.selectedModelId ?? 'Select Model'}
-                                        </span>
-                                        <ChevronDown className="h-3 w-3 text-muted-foreground" />
-                                    </button>
-                                </PopoverTrigger>
-                                <PopoverContent
-                                    align="start"
-                                    side="top"
-                                    sideOffset={8}
-                                    className="w-72 overflow-hidden rounded-xl border bg-popover p-0 text-popover-foreground shadow-xl"
-                                >
-                                    <Command>
-                                        <CommandInput placeholder="Search models..." />
-                                        <CommandList>
-                                            <CommandEmpty>No models found.</CommandEmpty>
-                                            {providers.map((provider) => {
-                                                return (
-                                                    <CommandGroup heading={provider.name} key={provider.name}>
-                                                        {provider.models.map((m) => {
-                                                            return (
-                                                                <CommandItem
-                                                                    key={m.modelId}
-                                                                    onSelect={() => {
-                                                                        setModelSelectorOpen(false);
-                                                                        onModelChange(provider.name, m.modelId);
-                                                                    }}
-                                                                    value={m.modelId}
-                                                                >
-                                                                    <ModelSelectorLogo
-                                                                        provider={provider.type.toString()}
-                                                                    />
-                                                                    <span>{m.name}</span>
-                                                                    {chat.selectedProvider === provider.name &&
-                                                                    chat.selectedModelId === m.modelId ? (
-                                                                        <CheckIcon className="ml-auto size-4 text-[#0B6E99]" />
-                                                                    ) : null}
-                                                                </CommandItem>
-                                                            );
-                                                        })}
-                                                    </CommandGroup>
-                                                );
-                                            })}
-                                        </CommandList>
-                                    </Command>
-                                </PopoverContent>
-                            </Popover>
-                        ) : (
-                            <>
-                                <Select
-                                    onOpenChange={setAgentSelectorOpen}
-                                    onValueChange={handleAgentValueChange}
-                                    open={agentSelectorOpen}
-                                    value={selectedAgentValue}
-                                >
-                                    <SelectTrigger className="w-max">
-                                        <SelectValue placeholder="Agent" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value={AGENT_NONE_VALUE}>None</SelectItem>
-                                        {agents.map((agent) => {
-                                            return (
-                                                <SelectItem disabled={!agent.enabled} key={agent.id} value={agent.id}>
-                                                    {agent.name}
-                                                </SelectItem>
-                                            );
-                                        })}
-                                    </SelectContent>
-                                </Select>
-                                <WorkspaceSelector
-                                    aria-label="Agent workspace"
-                                    className="h-8 max-w-48 text-xs"
-                                    disabled={status === 'submitted' || status === 'streaming'}
-                                    locked={isWorkspaceLocked}
-                                    lockedReason="Workspace is locked while agent execution is in progress."
-                                    onChange={onWorkspaceChange}
-                                    placeholder={selectedAgent?.defaultCwd ? 'Default Workspace' : 'Select Workspace'}
-                                    value={
-                                        activeWorkspaceId ||
-                                        chat.workspaceId ||
-                                        selectedAgent?.defaultWorkspaceId ||
-                                        null
-                                    }
-                                />
-                            </>
-                        )}
+                                        <DropdownMenuTrigger asChild>
+                                            <button
+                                                aria-pressed={personaMode}
+                                                className={
+                                                    personaMode
+                                                        ? 'h-7 rounded-md bg-background px-2.5 text-xs font-medium text-foreground shadow-xs'
+                                                        : 'h-7 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground'
+                                                }
+                                                ref={personaTriggerRef}
+                                                type="button"
+                                            >
+                                                Persona
+                                            </button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent
+                                            align="start"
+                                            onEscapeKeyDown={() => {
+                                                restorePersonaFocusRef.current =
+                                                    !personaSelectorTriggeredByShortcutRef.current;
+                                            }}
+                                            onCloseAutoFocus={(event) => {
+                                                if (!restorePersonaFocusRef.current) {
+                                                    event.preventDefault();
+                                                }
+                                                restorePersonaFocusRef.current = false;
+                                            }}
+                                        >
+                                            <DropdownMenuRadioGroup
+                                                onValueChange={handlePersonaValueChange}
+                                                value={selectedPersonaValue}
+                                            >
+                                                {personaOptions.length === 0 ? (
+                                                    <DropdownMenuRadioItem disabled value="__empty__">
+                                                        No personas available
+                                                    </DropdownMenuRadioItem>
+                                                ) : null}
+                                                {personaOptions.map((persona) => {
+                                                    return (
+                                                        <DropdownMenuRadioItem key={persona.id} value={persona.id}>
+                                                            {persona.name}
+                                                        </DropdownMenuRadioItem>
+                                                    );
+                                                })}
+                                            </DropdownMenuRadioGroup>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                </>
+                            ) : null}
+                        </div>
+                        {effectiveRuntime === 'agent' && !hideAgentControls ? (
+                            <WorkspaceSelector
+                                aria-label="Agent workspace"
+                                className="h-8 max-w-48 text-xs"
+                                disabled={status === 'submitted' || status === 'streaming'}
+                                locked={isWorkspaceLocked}
+                                lockedReason="Workspace is locked while agent execution is in progress."
+                                onChange={onWorkspaceChange}
+                                placeholder={effectiveAgent?.defaultCwd ? 'Default Workspace' : 'Select Workspace'}
+                                value={
+                                    activeWorkspaceId || chat.workspaceId || effectiveAgent?.defaultWorkspaceId || null
+                                }
+                            />
+                        ) : null}
+                        {mcpSelector}
                         {!hideWebSearchControls ? (
                             <Select
                                 onOpenChange={setWebSearchSelectorOpen}
@@ -795,8 +1101,12 @@ function PromptInputContent({
                                 </SelectContent>
                             </Select>
                         ) : null}
-                        {hasPersonaOptions ? (
-                            <DropdownMenu onOpenChange={handlePersonaSelectorOpenChange} open={personaSelectorOpen}>
+                        {hideAgentControls && hasPersonaOptions ? (
+                            <DropdownMenu
+                                modal={false}
+                                onOpenChange={handlePersonaSelectorOpenChange}
+                                open={personaSelectorOpen}
+                            >
                                 <DropdownMenuTrigger asChild>
                                     <button
                                         aria-label="Persona"
@@ -837,27 +1147,7 @@ function PromptInputContent({
                     </div>
 
                     {/* Right actions toolbar */}
-                    <div className="flex items-center gap-1 shrink-0 ml-auto">
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-8 w-8 text-muted-foreground hover:text-foreground cursor-pointer rounded-lg"
-                                    onClick={() => {
-                                        return fileInputRef.current?.click();
-                                    }}
-                                    aria-label="Add attachments"
-                                >
-                                    <Paperclip className="h-4 w-4" />
-                                </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <p>Attach file</p>
-                            </TooltipContent>
-                        </Tooltip>
-
+                    <div className="flex items-center gap-2 shrink-0 ml-auto">
                         <Tooltip>
                             <TooltipTrigger asChild>
                                 <Button
@@ -894,6 +1184,13 @@ function PromptInputContent({
                             </TooltipContent>
                         </Tooltip>
 
+                        <span
+                            className="min-w-0 max-w-32 truncate text-xs text-muted-foreground"
+                            title={selectedChoiceLabel}
+                        >
+                            {selectedChoiceLabel}
+                        </span>
+
                         <InputGroupButton
                             aria-label={status === 'submitted' || status === 'streaming' ? 'Stop' : 'Submit'}
                             type={status === 'submitted' || status === 'streaming' ? 'button' : 'submit'}
@@ -901,15 +1198,15 @@ function PromptInputContent({
                             size="icon-sm"
                             variant="default"
                             disabled={
-                                (selectedRuntime === 'model' && !chat.selectedModelId) ||
-                                (selectedRuntime === 'agent' &&
-                                    (!selectedAgentId ||
-                                        !selectedAgent?.enabled ||
+                                (effectiveRuntime === 'model' && !personaIntelligence && !chat.selectedModelId) ||
+                                (effectiveRuntime === 'agent' &&
+                                    (!effectiveAgent ||
+                                        !effectiveAgent.enabled ||
                                         (!activeWorkspaceId &&
                                             !chat.workspaceId &&
-                                            !selectedAgent?.defaultWorkspaceId &&
+                                            !effectiveAgent?.defaultWorkspaceId &&
                                             !agentCwd.trim() &&
-                                            !selectedAgent.defaultCwd))) ||
+                                            !effectiveAgent?.defaultCwd))) ||
                                 (!input && status !== 'submitted' && status !== 'streaming')
                             }
                         >

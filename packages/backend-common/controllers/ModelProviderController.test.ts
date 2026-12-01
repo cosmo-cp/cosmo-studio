@@ -44,6 +44,7 @@ describe('ModelProviderController', () => {
     it('delegates deletes, updates, and model listing', async () => {
         const service = {
             deleteProvider: vi.fn().mockResolvedValue(undefined),
+            deleteModels: vi.fn().mockResolvedValue(undefined),
             updateProvider: vi.fn().mockResolvedValue({ id: 'provider-id' } as ProviderWithModels),
             getModelsForProviderUsingModelsDotDev: vi.fn().mockResolvedValue([]),
         } as unknown as ModelProviderService;
@@ -51,6 +52,9 @@ describe('ModelProviderController', () => {
 
         await controller.deleteProvider('provider-id');
         expect(service.deleteProvider).toHaveBeenCalledWith('provider-id');
+
+        await controller.deleteModels(['model-id']);
+        expect(service.deleteModels).toHaveBeenCalledWith(['model-id']);
 
         await controller.updateProvider('provider-id', { name: 'Updated' } as ModelProviderCreateInput, []);
         expect(service.updateProvider).toHaveBeenCalledWith('provider-id', { name: 'Updated' }, []);

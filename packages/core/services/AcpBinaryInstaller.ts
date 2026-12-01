@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { chmod, lstat, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, lstat, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -32,25 +32,44 @@ export async function uninstallAcpBinary(command: string): Promise<void> {
     const root = path.join(homedir(), '.cosmo-studio', 'acp-agents');
     const relative = path.relative(root, command);
     const parts = relative.split(path.sep);
-    if (
-        path.isAbsolute(relative) ||
-        parts.length < 3 ||
-        !/^agent-[a-zA-Z0-9]+$/.test(parts[0]) ||
-        parts[1] !== 'contents' ||
-        parts.includes('..')
-    )
-        return;
+    if (path.isAbsolute(relative) || parts.length < 3 || parts[1] !== 'contents' || parts.includes('..')) return;
     const directory = path.join(root, parts[0]);
     try {
         if (!(await lstat(directory)).isDirectory()) return;
+        if (!/^agent-[a-zA-Z0-9]+$/.test(parts[0])) {
+            const marker = JSON.parse(await readFile(path.join(directory, '.cosmo-install'), 'utf8')) as {
+                name?: unknown;
+                version?: unknown;
+            };
+            if (
+                typeof marker.name !== 'string' ||
+                typeof marker.version !== 'string' ||
+                binaryDirectoryName(marker.name, marker.version) !== parts[0]
+            )
+                return;
+        }
         await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
 }
 
+// Keep registry-controlled names within one portable directory component.
+function binaryDirectoryName(name: string, version: string): string {
+    const sanitize = (value: string) => {
+        return value
+            .trim()
+            .replace(/[^a-zA-Z0-9._-]+/g, '_')
+            .replace(/^\.+|\.+$/g, '');
+    };
+    const safeName = sanitize(name);
+    const safeVersion = sanitize(version);
+    if (!safeName || !safeVersion) throw new Error('Invalid ACP binary name or version.');
+    return `${safeName}-${safeVersion}`;
+}
+
 // Download and unpack one platform distribution without starting the agent.
-export async function installAcpBinary(distributions: Record<string, unknown>) {
+export async function installAcpBinary(distributions: Record<string, unknown>, name: string, version: string) {
     const platform = process.platform === 'win32' ? 'windows' : process.platform;
     const arch = process.arch === 'arm64' ? 'aarch64' : process.arch === 'x64' ? 'x86_64' : process.arch;
     const target = `${platform}-${arch}`;
@@ -64,7 +83,34 @@ export async function installAcpBinary(distributions: Record<string, unknown>) {
     }
     const root = path.join(homedir(), '.cosmo-studio', 'acp-agents');
     await mkdir(root, { recursive: true });
-    const directory = await mkdtemp(path.join(root, 'agent-'));
+    const directory = path.join(root, binaryDirectoryName(name, version));
+    const identity = JSON.stringify({
+        name: name,
+        version: version,
+        archive: binary.archive,
+        sha256: binary.sha256,
+        cmd: binary.cmd,
+    });
+    const command = path.resolve(directory, 'contents', binary.cmd);
+    try {
+        if (
+            (await lstat(directory)).isDirectory() &&
+            (await readFile(path.join(directory, '.cosmo-install'), 'utf8')) === identity &&
+            (await stat(command)).isFile()
+        ) {
+            return { command: command, args: binary.args, env: binary.env, directory: directory, created: false };
+        }
+        throw new Error('ACP binary installation directory already exists with different contents.');
+    } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        try {
+            await lstat(directory);
+            throw new Error('ACP binary installation directory is incomplete.');
+        } catch (missing) {
+            if ((missing as NodeJS.ErrnoException).code !== 'ENOENT') throw missing;
+        }
+    }
+    const temporary = await mkdtemp(path.join(root, '.install-'));
     try {
         const response = await fetch(binary.archive);
         if (!response.ok) {
@@ -78,8 +124,8 @@ export async function installAcpBinary(distributions: Record<string, unknown>) {
         if (/\.(dmg|pkg|deb|rpm|msi|appimage)$/.test(name)) {
             throw new Error('Unsupported ACP binary installer format.');
         }
-        const archive = path.join(directory, '.download');
-        const contents = path.join(directory, 'contents');
+        const archive = path.join(temporary, '.download');
+        const contents = path.join(temporary, 'contents');
         await mkdir(contents);
         await writeFile(archive, bytes);
         if (name.endsWith('.zip')) {
@@ -89,7 +135,8 @@ export async function installAcpBinary(distributions: Record<string, unknown>) {
                     throw new Error('Unsafe ACP archive entry.');
                 }
             }
-            zip.extractAllTo(contents, true);
+            // Bundled helper executables need the permissions recorded in the archive.
+            zip.extractAllTo(contents, true, true);
         } else if (/\.(tar\.gz|tgz|tar\.bz2|tbz2)$/.test(name)) {
             const extractor = tar.x({
                 cwd: contents,
@@ -117,15 +164,17 @@ export async function installAcpBinary(distributions: Record<string, unknown>) {
             await mkdir(path.dirname(destination), { recursive: true });
             await writeFile(destination, await readFile(archive));
         }
-        const command = path.resolve(contents, binary.cmd);
-        if (!(await stat(command)).isFile()) {
+        const extractedCommand = path.resolve(contents, binary.cmd);
+        if (!(await stat(extractedCommand)).isFile()) {
             throw new Error('ACP binary command is not a file.');
         }
-        await chmod(command, 0o755);
+        await chmod(extractedCommand, 0o755);
         await rm(archive);
-        return { command: command, args: binary.args, env: binary.env, directory: directory };
+        await writeFile(path.join(temporary, '.cosmo-install'), identity);
+        await rename(temporary, directory);
+        return { command: command, args: binary.args, env: binary.env, directory: directory, created: true };
     } catch (error) {
-        await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+        await rm(temporary, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
         throw error;
     }
 }

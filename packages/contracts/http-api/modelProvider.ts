@@ -18,6 +18,9 @@ export const modelProviderHttpApi: ModelProviderApi = {
     deleteProvider: (providerId: string) => {
         return callRpc<void>('modelProvider', 'deleteProvider', [providerId]);
     },
+    deleteModels: (modelIds: string[]) => {
+        return callRpc<void>('modelProvider', 'deleteModels', [modelIds]);
+    },
     updateProvider: (providerId: string, updateObject: Partial<ModelProviderCreateInput>, modelsData: NewModel[]) => {
         return callRpc<ProviderWithModels>('modelProvider', 'updateProvider', [providerId, updateObject, modelsData]);
     },

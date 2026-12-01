@@ -23,7 +23,7 @@ const mockSkill2: SkillManifest = {
 };
 
 describe('SkillsSettingsPage', () => {
-    it('renders discovered skills and distinguishes built-in vs custom skills', async () => {
+    it('renders all skills with a delete action', async () => {
         const appDataSource = createMockAppDataSource({
             skill: {
                 getAll: async () => {
@@ -41,8 +41,8 @@ describe('SkillsSettingsPage', () => {
         expect(await screen.findByText('egm-bootstrap')).toBeInTheDocument();
         expect(screen.getByText('run-workflow')).toBeInTheDocument();
         expect(screen.getByText('egm-bootstrap').closest('td')?.querySelector('svg')).toBeNull();
-        expect(screen.getByText('Custom')).toBeInTheDocument();
-        expect(screen.getByText('Built-in System')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Delete egm-bootstrap' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Delete run-workflow' })).toBeInTheDocument();
         expect(screen.queryByText('Centralized Skill Storage')).not.toBeInTheDocument();
         expect(screen.queryByRole('columnheader', { name: /location/i })).not.toBeInTheDocument();
         expect(screen.queryByText(/\.cosmo-studio\/skills/i)).not.toBeInTheDocument();
@@ -142,5 +142,43 @@ describe('SkillsSettingsPage', () => {
         await waitFor(() => {
             expect(deletedName).toBe('egm-bootstrap');
         });
+    });
+    it('removes a deleted skill from the list', async () => {
+        vi.spyOn(window, 'confirm').mockReturnValue(true);
+        let skills = [mockSkill1, mockSkill2];
+        const appDataSource = createMockAppDataSource({
+            skill: {
+                getAll: async () => skills,
+                delete: async (name) => {
+                    skills = skills.filter((skill) => skill.name !== name);
+                    return true;
+                },
+            },
+        });
+        render(
+            <StoreProvider appDataSource={appDataSource}>
+                <SkillsSettingsPage />
+            </StoreProvider>,
+        );
+        fireEvent.click(await screen.findByRole('button', { name: 'Delete run-workflow' }));
+        await waitFor(() => expect(screen.queryByText('run-workflow')).not.toBeInTheDocument());
+        expect(screen.getByText('egm-bootstrap')).toBeInTheDocument();
+    });
+
+    it('keeps a skill visible when the backend cannot delete it', async () => {
+        vi.spyOn(window, 'confirm').mockReturnValue(true);
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const appDataSource = createMockAppDataSource({
+            skill: { getAll: async () => [mockSkill2], delete: async () => false },
+        });
+        render(
+            <StoreProvider appDataSource={appDataSource}>
+                <SkillsSettingsPage />
+            </StoreProvider>,
+        );
+        fireEvent.click(await screen.findByRole('button', { name: 'Delete run-workflow' }));
+        await waitFor(() => expect(error).toHaveBeenCalled());
+        expect(screen.getByText('run-workflow')).toBeInTheDocument();
+        error.mockRestore();
     });
 });

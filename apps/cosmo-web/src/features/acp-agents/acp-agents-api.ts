@@ -1,6 +1,12 @@
 import type { BackendCacheHelpers } from '@/lib/store/backend-hooks';
 import { useBackendMutation, useBackendQuery } from '@/lib/store/backend-hooks';
-import type { AcpAgentCreateInput, AcpAgentUpdateInput, AcpAgentView, AcpRegistryInstallInput } from 'core/dto';
+import type {
+    AcpAgentCreateInput,
+    AcpAgentUpdateInput,
+    AcpAgentView,
+    AcpRegistryInstallInput,
+    AcpThoughtQuery,
+} from 'core/dto';
 
 const acpAgentKeys = {
     list: ['acp-agents', 'list'] as const,
@@ -119,4 +125,15 @@ export function useTestAcpAgentMutation() {
             return appDataSource.acpAgent.test(agentId, cwd ?? null);
         },
     });
+}
+
+// Load only while the agent menu is open because discovery starts an ACP session.
+export function useAcpThoughtOptionsQuery(input: AcpThoughtQuery | null, skip: boolean) {
+    return useBackendQuery(
+        input ? ['acp-thought-options', input] : null,
+        (source) => {
+            return source.acpAgent.getThoughtOptions(input!);
+        },
+        { skip: skip || !input, revalidateOnMount: true },
+    );
 }

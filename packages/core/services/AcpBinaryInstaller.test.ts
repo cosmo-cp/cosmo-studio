@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import AdmZip from 'adm-zip';
@@ -24,15 +24,38 @@ describe('installAcpBinary', () => {
     });
     it('downloads a raw executable and checks its digest', async () => {
         const sha256 = createHash('sha256').update('binary contents').digest('hex');
-        const installed = await installAcpBinary({
-            [target]: { archive: 'https://example.com/agent', cmd: './bin/agent', sha256: sha256, args: ['acp'] },
-        });
+        const installed = await installAcpBinary(
+            {
+                [target]: { archive: 'https://example.com/agent', cmd: './bin/agent', sha256: sha256, args: ['acp'] },
+            },
+            'Google Antigravity',
+            '1.5.2',
+        );
         expect(await readFile(installed.command, 'utf8')).toBe('binary contents');
         expect(installed.args).toEqual(['acp']);
+        expect(installed.directory).toBe(path.join(home, '.cosmo-studio', 'acp-agents', 'Google_Antigravity-1.5.2'));
+        const reused = await installAcpBinary(
+            { [target]: { archive: 'https://example.com/agent', cmd: './bin/agent', sha256: sha256, args: ['acp'] } },
+            'Google Antigravity',
+            '1.5.2',
+        );
+        expect(reused.created).toBe(false);
+        expect(fetch).toHaveBeenCalledTimes(1);
+        await expect(
+            installAcpBinary(
+                { [target]: { archive: 'https://example.com/other', cmd: 'agent' } },
+                'Google Antigravity',
+                '1.5.2',
+            ),
+        ).rejects.toThrow('different contents');
     });
 
     it('removes only the installed agent directory', async () => {
-        const installed = await installAcpBinary({ [target]: { archive: 'https://example.com/agent', cmd: 'agent' } });
+        const installed = await installAcpBinary(
+            { [target]: { archive: 'https://example.com/agent', cmd: 'agent' } },
+            'Agent',
+            '1.0',
+        );
         await uninstallAcpBinary(path.join(home, 'outside'));
         expect(await readFile(installed.command, 'utf8')).toBe('binary contents');
         await uninstallAcpBinary(installed.command);
@@ -40,12 +63,16 @@ describe('installAcpBinary', () => {
         await expect(uninstallAcpBinary(installed.command)).resolves.toBeUndefined();
     });
     it('rejects invalid platform, unsafe command, and checksum mismatch', async () => {
-        await expect(installAcpBinary({})).rejects.toThrow('No valid ACP binary');
+        await expect(installAcpBinary({}, 'Agent', '1.0')).rejects.toThrow('No valid ACP binary');
         await expect(
-            installAcpBinary({ [target]: { archive: 'https://example.com/a', cmd: '../agent' } }),
+            installAcpBinary({ [target]: { archive: 'https://example.com/a', cmd: '../agent' } }, 'Agent', '1.0'),
         ).rejects.toThrow('Invalid ACP binary');
         await expect(
-            installAcpBinary({ [target]: { archive: 'https://example.com/a', cmd: 'agent', sha256: '0'.repeat(64) } }),
+            installAcpBinary(
+                { [target]: { archive: 'https://example.com/a', cmd: 'agent', sha256: '0'.repeat(64) } },
+                'Agent',
+                '1.0',
+            ),
         ).rejects.toThrow('checksum mismatch');
     });
 
@@ -57,9 +84,13 @@ describe('installAcpBinary', () => {
         const archive = path.join(home, 'agent.tar.gz');
         await tar.c({ cwd: source, gzip: true, file: archive }, ['agent', 'config']);
         vi.mocked(fetch).mockResolvedValue(new Response(await readFile(archive)));
-        const installed = await installAcpBinary({
-            [target]: { archive: 'https://example.com/agent.tar.gz', cmd: './agent' },
-        });
+        const installed = await installAcpBinary(
+            {
+                [target]: { archive: 'https://example.com/agent.tar.gz', cmd: './agent' },
+            },
+            'Agent',
+            '1.0',
+        );
         expect(await readFile(installed.command, 'utf8')).toBe('executable');
         expect(await readFile(path.join(path.dirname(installed.command), 'config'), 'utf8')).toBe('support');
     });
@@ -75,10 +106,29 @@ describe('installAcpBinary', () => {
         ],
     ])('extracts %s distributions', async (extension, fixture) => {
         vi.mocked(fetch).mockResolvedValue(new Response(Buffer.from(fixture, 'base64')));
-        const installed = await installAcpBinary({
-            [target]: { archive: `https://example.com/agent.${extension}`, cmd: './agent' },
-        });
+        const installed = await installAcpBinary(
+            {
+                [target]: { archive: `https://example.com/agent.${extension}`, cmd: './agent' },
+            },
+            'Agent',
+            '1.0',
+        );
         expect(await readFile(installed.command, 'utf8')).toBe('binary');
+    });
+
+    it('preserves executable permissions on ZIP helpers without making data executable', async () => {
+        const zip = new AdmZip();
+        zip.addFile('agent', Buffer.from('agent'), '', 0o755);
+        zip.addFile('helper', Buffer.from('helper'), '', 0o755);
+        zip.addFile('data', Buffer.from('data'), '', 0o644);
+        vi.mocked(fetch).mockResolvedValue(new Response(Uint8Array.from(zip.toBuffer())));
+        const installed = await installAcpBinary(
+            { [target]: { archive: 'https://example.com/agent.zip', cmd: 'agent' } },
+            'Agent',
+            '1.0',
+        );
+        expect((await stat(path.join(installed.directory, 'contents', 'helper'))).mode & 0o111).toBe(0o111);
+        expect((await stat(path.join(installed.directory, 'contents', 'data'))).mode & 0o111).toBe(0);
     });
 
     it.each(['traversal', 'symlink'])('rejects a ZIP containing %s entries', async (kind) => {
@@ -90,7 +140,7 @@ describe('installAcpBinary', () => {
             bytes = Buffer.from(bytes.toString('latin1').replaceAll('xx/agent', '../agent'), 'latin1');
         vi.mocked(fetch).mockResolvedValue(new Response(Uint8Array.from(bytes)));
         await expect(
-            installAcpBinary({ [target]: { archive: 'https://example.com/agent.zip', cmd: 'agent' } }),
+            installAcpBinary({ [target]: { archive: 'https://example.com/agent.zip', cmd: 'agent' } }, 'Agent', '1.0'),
         ).rejects.toThrow('Unsafe ACP archive entry.');
     });
 });

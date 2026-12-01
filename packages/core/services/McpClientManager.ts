@@ -129,13 +129,24 @@ export class McpClientManager {
     /**
      * Get all tools from all active clients, applying per-tool needsApproval settings
      */
-    public async getAllTools(): Promise<ToolSet> {
+    public async getAllTools(
+        serverIds?: string[],
+        selectedTools?: { serverId: string; name: string }[],
+    ): Promise<ToolSet> {
         const allTools: ToolSet = {};
 
         for (const instance of this.clients.values()) {
+            if (serverIds && !serverIds.includes(instance.serverId)) continue;
             try {
                 const tools = await instance.client.tools();
                 for (const [name, tool] of Object.entries(tools)) {
+                    if (
+                        selectedTools &&
+                        !selectedTools.some((item) => {
+                            return item.serverId === instance.serverId && item.name === name;
+                        })
+                    )
+                        continue;
                     const needsApproval = instance.toolApprovals[name] ?? true;
                     allTools[name] = { ...tool, needsApproval: needsApproval };
                 }

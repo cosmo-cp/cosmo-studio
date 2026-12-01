@@ -1,6 +1,14 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProviderManagement } from '../provider-management';
+
+const state = vi.hoisted(() => {
+    return {
+        providers: [] as import('core/dto').ProviderWithModels[],
+        error: null as Error | null,
+        deleteModels: vi.fn().mockResolvedValue({ data: undefined }),
+    };
+});
 
 vi.mock('core/providerCatalog', async (importOriginal) => {
     const catalog = await importOriginal<typeof import('core/providerCatalog')>();
@@ -15,13 +23,16 @@ vi.mock('core/providerCatalog', async (importOriginal) => {
 vi.mock('@/features/providers/providers-api', () => {
     return {
         useGetProvidersQuery: () => {
-            return { data: [], isLoading: false, error: new Error('Provider service unavailable') };
+            return { data: state.providers, isLoading: false, error: state.error };
         },
         useGetAvailableModelsForProviderMutation: () => {
             return [vi.fn()];
         },
         useSaveProviderMutation: () => {
             return [vi.fn()];
+        },
+        useDeleteModelsMutation: () => {
+            return [state.deleteModels];
         },
         useDeleteProviderMutation: () => {
             return [vi.fn()];
@@ -31,6 +42,9 @@ vi.mock('@/features/providers/providers-api', () => {
 
 describe('ProviderManagement', () => {
     afterEach(() => {
+        state.providers = [];
+        state.error = null;
+        state.deleteModels.mockClear();
         return vi.unstubAllGlobals();
     });
 
@@ -56,7 +70,55 @@ describe('ProviderManagement', () => {
         expect(screen.getByText('No providers match your search.')).toBeInTheDocument();
     });
 
+    it('groups model rows by provider or model name and filters individual models', () => {
+        state.providers = [
+            {
+                id: 'a',
+                name: 'First',
+                type: 'openai',
+                models: [
+                    { id: '1', name: 'Shared', modelId: 'shared' },
+                    { id: '2', name: 'Other', modelId: 'other' },
+                ],
+            },
+            { id: 'b', name: 'Second', type: 'openai', models: [{ id: '3', name: 'Shared', modelId: 'shared' }] },
+        ] as unknown as import('core/dto').ProviderWithModels[];
+        render(<ProviderManagement />);
+        expect(screen.getByLabelText('Group by')).toHaveValue('none');
+        expect(screen.getAllByRole('row')[1]).toHaveTextContent('Other');
+        fireEvent.change(screen.getByLabelText('Group by'), { target: { value: 'type' } });
+        expect(screen.getByRole('heading', { name: 'OpenAI' })).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText('Group by'), { target: { value: 'provider' } });
+        expect(screen.getByRole('heading', { name: 'First' })).toBeInTheDocument();
+        expect(screen.getAllByText('Shared')).toHaveLength(2);
+        fireEvent.change(screen.getByLabelText('Group by'), { target: { value: 'model' } });
+        expect(screen.getByRole('heading', { name: 'Shared' })).toBeInTheDocument();
+        expect(screen.getAllByText('Second').length).toBeGreaterThan(0);
+        fireEvent.change(screen.getByLabelText('Search providers or models'), { target: { value: 'other' } });
+        expect(screen.getByRole('heading', { name: 'Other' })).toBeInTheDocument();
+        expect(screen.queryByRole('heading', { name: 'Shared' })).not.toBeInTheDocument();
+    });
+
+    it('selects models and confirms their deletion', async () => {
+        state.providers = [
+            { id: 'a', name: 'First', type: 'openai', models: [{ id: '1', name: 'Alpha', modelId: 'alpha' }] },
+        ] as unknown as import('core/dto').ProviderWithModels[];
+        render(<ProviderManagement />);
+        expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Select Alpha from First' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Delete (1)' }));
+        expect(screen.getByRole('alertdialog')).toHaveTextContent('Delete 1 selected model');
+        fireEvent.click(screen.getByRole('button', { name: 'Delete models' }));
+        await waitFor(() => {
+            return expect(state.deleteModels).toHaveBeenCalledWith(['1']);
+        });
+        await waitFor(() => {
+            return expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
+        });
+    });
+
     it('shows a provider loading error without rendering the Error object or an empty state', () => {
+        state.error = new Error('Provider service unavailable');
         render(<ProviderManagement />);
 
         expect(screen.getByRole('alert')).toHaveTextContent('Provider service unavailable');

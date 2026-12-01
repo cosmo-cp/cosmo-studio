@@ -8,7 +8,22 @@ import { ChatStreamingService } from '../services/ChatStreamingService';
 import { TYPES } from '../types';
 import { Controller } from './Controller';
 
-const chatSendMessageArgsSchema = z.custom<ChatSendMessageArgs>();
+const chatSendMessageArgsSchema = z.strictObject({
+    chatId: z.string().min(1),
+    messages: z.array(z.custom<ChatSendMessageArgs['messages'][number]>()),
+    streamChannel: z.string().min(1),
+    modelIdentifier: z.string().optional(),
+    reasoningEffort: z.enum(['low', 'medium', 'high']).nullable().optional(),
+    agentThoughtLevel: z.strictObject({ id: z.string().min(1), value: z.string().min(1) }).optional(),
+    agentModel: z.strictObject({ id: z.string().min(1), value: z.string().min(1) }).optional(),
+    mcpTools: z.array(z.strictObject({ serverId: z.string(), name: z.string() })).optional(),
+    personaId: z.string().optional(),
+    personaName: z.string().optional(),
+    runtime: z.enum(['model', 'agent']).optional(),
+    agentId: z.string().nullable().optional(),
+    agentCwd: z.string().nullable().optional(),
+    workspaceId: z.string().nullable().optional(),
+});
 const chatAbortArgsSchema = z.custom<ChatAbortArgs>();
 
 @injectable()
