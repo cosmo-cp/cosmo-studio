@@ -13,6 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import type { AcpAgentView, AcpThoughtOption, ProviderWithModels } from 'core/dto';
 import type { ReasoningEffort } from 'core/reasoningEffort';
 import { ArrowLeft, CheckIcon, ChevronRight } from 'lucide-react';
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 // Offers the same configured intelligence choices wherever a model or agent is selected.
@@ -24,6 +25,8 @@ export function IntelligenceSelector({
     onActivate,
     activeRuntime,
     hideAgents = false,
+    showAddProvider = false,
+    showAddAgent = false,
     modelOpen,
     onModelOpenChange,
     agentOpen,
@@ -39,6 +42,8 @@ export function IntelligenceSelector({
     onActivate?: (runtime: 'model' | 'agent') => void;
     activeRuntime?: 'model' | 'agent' | null;
     hideAgents?: boolean;
+    showAddProvider?: boolean;
+    showAddAgent?: boolean;
     modelOpen?: boolean;
     onModelOpenChange?: (open: boolean) => void;
     agentOpen?: boolean;
@@ -153,7 +158,7 @@ export function IntelligenceSelector({
                     }}
                     className="w-72 overflow-hidden rounded-xl border bg-popover p-0 text-popover-foreground shadow-xl"
                 >
-                    {reasoning && !choosingModel ? (
+                    {reasoning && !choosingModel && !(showAddProvider && providers.length === 0) ? (
                         <div className="space-y-4 p-4">
                             <button
                                 type="button"
@@ -203,7 +208,7 @@ export function IntelligenceSelector({
                         </div>
                     ) : (
                         <Command>
-                            {reasoning && (
+                            {reasoning && !(showAddProvider && providers.length === 0) && (
                                 <button
                                     type="button"
                                     className="flex items-center gap-2 px-3 pt-3 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -216,7 +221,24 @@ export function IntelligenceSelector({
                             )}
                             <CommandInput placeholder="Search models..." />
                             <CommandList>
-                                <CommandEmpty>No models found.</CommandEmpty>
+                                <CommandEmpty>
+                                    {showAddProvider && providers.length === 0 ? (
+                                        <div className="space-y-2">
+                                            <p>No providers added yet.</p>
+                                            <Link
+                                                href="/settings/provider"
+                                                className="inline-flex rounded-md border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                onClick={() => {
+                                                    setModelOpen(false);
+                                                }}
+                                            >
+                                                Add provider
+                                            </Link>
+                                        </div>
+                                    ) : (
+                                        'No models found.'
+                                    )}
+                                </CommandEmpty>
                                 {providers.map((provider) => {
                                     return (
                                         <CommandGroup heading={provider.name} key={provider.name}>
@@ -297,7 +319,24 @@ export function IntelligenceSelector({
                                 )}
                                 <CommandInput placeholder="Search agents..." />
                                 <CommandList>
-                                    <CommandEmpty>No agents found.</CommandEmpty>
+                                    <CommandEmpty>
+                                        {showAddAgent && agents.length === 0 ? (
+                                            <div className="space-y-2">
+                                                <p>No agents added yet.</p>
+                                                <Link
+                                                    href="/settings/agents/"
+                                                    className="inline-flex rounded-md border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                    onClick={() => {
+                                                        setAgentOpen(false);
+                                                    }}
+                                                >
+                                                    Add agent
+                                                </Link>
+                                            </div>
+                                        ) : (
+                                            'No agents found.'
+                                        )}
+                                    </CommandEmpty>
                                     {agents.map((agent) => {
                                         return (
                                             <CommandItem

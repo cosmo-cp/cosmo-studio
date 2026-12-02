@@ -119,6 +119,104 @@ describe('MultimodalInput', () => {
         HTMLElement.prototype.scrollIntoView = vi.fn();
     });
 
+    it('offers to add a persona when none have been created', async () => {
+        const user = userEvent.setup();
+        const getAll = vi.fn().mockResolvedValue([]);
+        render(
+            <TooltipProvider>
+                <StoreProvider appDataSource={createMockAppDataSource({ persona: { getAll: getAll } })}>
+                    <MultimodalInput
+                        chat={buildChat()}
+                        messages={[]}
+                        status="ready"
+                        sendMessage={vi.fn()}
+                        onModelChange={vi.fn()}
+                        onAgentChange={vi.fn()}
+                        onPersonaChange={vi.fn()}
+                        onWebSearchChange={vi.fn()}
+                        selectedWebSearchOptionId={WEB_SEARCH_NONE_OPTION_ID}
+                    />
+                </StoreProvider>
+            </TooltipProvider>,
+        );
+        await waitFor(() => {
+            return expect(getAll).toHaveBeenCalled();
+        });
+        await user.click(screen.getByRole('button', { name: 'Persona' }));
+        expect(await screen.findByRole('menuitem', { name: 'Add persona' })).toHaveAttribute(
+            'href',
+            '/settings/persona',
+        );
+        expect(screen.getByText('No personas available.')).toBeInTheDocument();
+    });
+
+    it('offers to add a provider when none have been configured', async () => {
+        const user = userEvent.setup();
+        const getProvidersWithModels = vi.fn().mockResolvedValue([]);
+        render(
+            <TooltipProvider>
+                <StoreProvider
+                    appDataSource={createMockAppDataSource({
+                        modelProvider: { getProvidersWithModels: getProvidersWithModels },
+                    })}
+                >
+                    <MultimodalInput
+                        chat={buildChat({ selectedProvider: null, selectedModelId: null })}
+                        messages={[]}
+                        status="ready"
+                        sendMessage={vi.fn()}
+                        onModelChange={vi.fn()}
+                        onAgentChange={vi.fn()}
+                        onPersonaChange={vi.fn()}
+                        onWebSearchChange={vi.fn()}
+                        selectedWebSearchOptionId={WEB_SEARCH_NONE_OPTION_ID}
+                    />
+                </StoreProvider>
+            </TooltipProvider>,
+        );
+        await waitFor(() => {
+            return expect(getProvidersWithModels).toHaveBeenCalled();
+        });
+        await user.click(screen.getByRole('button', { name: 'Model' }));
+        expect(await screen.findByText('No providers added yet.')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Add provider' })).toHaveAttribute('href', '/settings/provider');
+    });
+
+    it('shows No models found without Add provider when a provider exists but search has no match', async () => {
+        const user = userEvent.setup();
+        render(
+            <TooltipProvider>
+                <StoreProvider
+                    appDataSource={createMockAppDataSource({
+                        modelProvider: {
+                            getProvidersWithModels: async () => {
+                                return [buildProvider()];
+                            },
+                        },
+                    })}
+                >
+                    <MultimodalInput
+                        chat={buildChat()}
+                        messages={[]}
+                        status="ready"
+                        sendMessage={vi.fn()}
+                        onModelChange={vi.fn()}
+                        onAgentChange={vi.fn()}
+                        onPersonaChange={vi.fn()}
+                        onWebSearchChange={vi.fn()}
+                        selectedWebSearchOptionId={WEB_SEARCH_NONE_OPTION_ID}
+                    />
+                </StoreProvider>
+            </TooltipProvider>,
+        );
+        await screen.findByText('Model A');
+        await user.click(screen.getByRole('button', { name: 'Model' }));
+        await user.click(screen.getByRole('button', { name: 'Change model, Model A' }));
+        await user.type(screen.getByPlaceholderText('Search models...'), 'nonexistent-model');
+        expect(await screen.findByText('No models found.')).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'Add provider' })).not.toBeInTheDocument();
+    });
+
     it('lets a user set reasoning effort for the next chat request', async () => {
         const user = userEvent.setup();
         const sendMessage = vi.fn().mockResolvedValue(undefined);

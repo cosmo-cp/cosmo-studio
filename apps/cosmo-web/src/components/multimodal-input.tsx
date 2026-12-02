@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
+    DropdownMenuItem,
     DropdownMenuRadioGroup,
     DropdownMenuRadioItem,
     DropdownMenuTrigger,
@@ -37,6 +38,7 @@ import type { FileUIPart, UIMessage } from 'ai';
 import type { AcpAgentView, Chat, ProviderWithModels } from 'core/dto';
 import { getReasoningEfforts, type ReasoningEffort } from 'core/reasoningEffort';
 import { ArrowUp, BookOpen, FileText, Paperclip, SlidersHorizontal, Square, X } from 'lucide-react';
+import Link from 'next/link';
 import type { FocusEvent, KeyboardEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -70,6 +72,8 @@ const parseAgentDirective = (text: string) => {
         agentName: agentName,
     };
 };
+
+const EMPTY_PROVIDERS: ProviderWithModels[] = [];
 
 export function MultimodalInput({
     chat,
@@ -108,9 +112,12 @@ export function MultimodalInput({
     const parallelConfig = useAppStore((state) => {
         return state.parallelConfig;
     });
-    const { data: providers = [] } = useGetProvidersQuery();
-    const { data: personas = [] } = useGetPersonasQuery();
-    const { data: agents = [] } = useGetAcpAgentsQuery();
+    const { data: providerData } = useGetProvidersQuery();
+    const providers = providerData ?? EMPTY_PROVIDERS;
+    const { data: personaData } = useGetPersonasQuery();
+    const personas = personaData ?? [];
+    const { data: agentData } = useGetAcpAgentsQuery();
+    const agents = agentData ?? [];
     const { data: webSearchOptionsPayload } = useGetWebSearchOptionsQuery(parallelConfig);
     const [executeCommand] = useExecuteCommandMutation();
     const webSearchOptions = webSearchOptionsPayload?.options ?? [];
@@ -483,6 +490,7 @@ export function MultimodalInput({
             }
             handlePersonaSelection={handlePersonaSelection}
             agents={agents}
+            showAddAgent={agentData !== undefined && agentData.length === 0}
             agentCwd={agentCwd}
             input={input}
             modelSelectorOpen={modelSelectorOpen}
@@ -490,12 +498,14 @@ export function MultimodalInput({
             onAgentChange={onAgentChange}
             onAgentCwdChange={setAgentCwd}
             personaOptions={personaOptions}
+            showAddPersona={personaData !== undefined && personaData.length === 0}
             personaIntelligence={
                 personas.find((persona) => {
                     return persona.id === chat.selectedPersonaId;
                 })?.modelIdentifier ?? null
             }
             providers={providers}
+            showAddProvider={providerData !== undefined && providerData.length === 0}
             selectedRuntime={selectedRuntime}
             selectedAgentId={selectedAgentId}
             selectedPersonaId={chat.selectedPersonaId ?? null}
@@ -537,6 +547,7 @@ function PromptInputContent({
     mcpSelector,
     handlePersonaSelection,
     agents,
+    showAddAgent,
     agentCwd,
     input,
     modelSelectorOpen,
@@ -547,8 +558,10 @@ function PromptInputContent({
     onModelChange,
     onWebSearchChange,
     personaOptions,
+    showAddPersona,
     personaIntelligence,
     providers,
+    showAddProvider,
     selectedRuntime,
     selectedAgentId,
     selectedPersonaId,
@@ -582,6 +595,7 @@ function PromptInputContent({
     mcpSelector: React.ReactNode;
     handlePersonaSelection: (personaId: string | null) => void;
     agents: AcpAgentView[];
+    showAddAgent: boolean;
     agentCwd: string;
     input: string;
     modelSelectorOpen: boolean;
@@ -592,8 +606,10 @@ function PromptInputContent({
     onModelChange: (providerName: string, modelId: string) => void;
     onWebSearchChange: (optionId: string) => void;
     personaOptions: { id: string; name: string }[];
+    showAddPersona: boolean;
     personaIntelligence: string | null;
     providers: ProviderWithModels[];
+    showAddProvider: boolean;
     selectedRuntime: 'model' | 'agent';
     selectedAgentId: string | null;
     selectedPersonaId: string | null;
@@ -927,7 +943,9 @@ function PromptInputContent({
                         <div className="flex h-8 items-center gap-0.5 rounded-lg border bg-muted/40 p-0.5">
                             <IntelligenceSelector
                                 providers={providers}
+                                showAddProvider={showAddProvider}
                                 agents={agents}
+                                showAddAgent={showAddAgent}
                                 agentLabel={effectiveAgent?.name ?? 'Select agent'}
                                 agentThought={{
                                     agentSelected: Boolean(effectiveAgent),
@@ -1027,6 +1045,7 @@ function PromptInputContent({
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent
                                             align="start"
+                                            className={showAddPersona ? 'w-72' : undefined}
                                             onEscapeKeyDown={() => {
                                                 restorePersonaFocusRef.current =
                                                     !personaSelectorTriggeredByShortcutRef.current;
@@ -1042,7 +1061,7 @@ function PromptInputContent({
                                                 onValueChange={handlePersonaValueChange}
                                                 value={selectedPersonaValue}
                                             >
-                                                {personaOptions.length === 0 ? (
+                                                {personaOptions.length === 0 && !showAddPersona ? (
                                                     <DropdownMenuRadioItem disabled value="__empty__">
                                                         No personas available
                                                     </DropdownMenuRadioItem>
@@ -1055,6 +1074,17 @@ function PromptInputContent({
                                                     );
                                                 })}
                                             </DropdownMenuRadioGroup>
+                                            {showAddPersona && (
+                                                <div className="space-y-2 px-2 py-4 text-center text-sm">
+                                                    <p>No personas available.</p>
+                                                    <DropdownMenuItem
+                                                        asChild
+                                                        className="mx-auto w-fit rounded-md border px-3 py-1.5 font-medium"
+                                                    >
+                                                        <Link href="/settings/persona">Add persona</Link>
+                                                    </DropdownMenuItem>
+                                                </div>
+                                            )}
                                         </DropdownMenuContent>
                                     </DropdownMenu>
                                 </>
