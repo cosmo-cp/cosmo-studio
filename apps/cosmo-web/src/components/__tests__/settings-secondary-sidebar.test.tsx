@@ -50,7 +50,7 @@ describe('SettingsSecondarySidebar', () => {
         expect(screen.getByRole('link', { name: /mcp servers/i })).toBeInTheDocument();
         expect(screen.getByRole('link', { name: /persona/i })).toBeInTheDocument();
         expect(screen.getByRole('link', { name: /skills/i })).toBeInTheDocument();
-        expect(screen.getByRole('link', { name: /projects/i })).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: /projects/i })).not.toBeInTheDocument();
         expect(screen.getByRole('link', { name: /guardrails/i })).toBeInTheDocument();
 
         // Removed organization items
@@ -84,13 +84,6 @@ describe('SettingsSecondarySidebar', () => {
 
         const personaLink = screen.getByRole('link', { name: /persona/i });
         expect(personaLink).toHaveAttribute('data-active', 'true');
-    });
-
-    it('marks projects active when on /settings/projects', () => {
-        renderSidebar('/settings/projects');
-
-        const projectsLink = screen.getByRole('link', { name: /projects/i });
-        expect(projectsLink).toHaveAttribute('data-active', 'true');
     });
 
     it('marks guardrails active when on /settings/guardrails', () => {

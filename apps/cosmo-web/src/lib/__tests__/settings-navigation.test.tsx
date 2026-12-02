@@ -38,10 +38,10 @@ describe('settings navigation', () => {
             'mcp-server',
             'persona',
             'skills',
-            'projects',
             'guardrails',
         ]);
         expect(slugs).not.toContain('models');
         expect(slugs).not.toContain('general');
+        expect(slugs).not.toContain('projects');
     });
 });

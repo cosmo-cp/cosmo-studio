@@ -79,18 +79,19 @@ describe('NavUser', () => {
         await user.click(triggerButton);
 
         // Menu items should be visible
-        expect(await screen.findByText('Personalization')).toBeInTheDocument();
+        expect(await screen.findByText('Experimental')).toBeInTheDocument();
         expect(screen.getByText('Profile')).toBeInTheDocument();
         expect(screen.getByText('Help')).toBeInTheDocument();
 
-        // Removed items must not be present
+        // Removed / hidden items must not be present
+        expect(screen.queryByText('Personalization')).not.toBeInTheDocument();
         expect(screen.queryByText('Find workspaces')).not.toBeInTheDocument();
         expect(screen.queryByText('Log out')).not.toBeInTheDocument();
         expect(screen.queryByText('Plus')).not.toBeInTheDocument();
 
         // Links have proper destinations
-        const personalizationLink = screen.getByRole('menuitem', { name: /personalization/i });
-        expect(personalizationLink).toHaveAttribute('href', '/personalization/general');
+        const experimentalLink = screen.getByRole('menuitem', { name: /experimental/i });
+        expect(experimentalLink).toHaveAttribute('href', '/experimental');
 
         const profileLink = screen.getByRole('menuitem', { name: /profile/i });
         expect(profileLink).toHaveAttribute('href', '/profile');

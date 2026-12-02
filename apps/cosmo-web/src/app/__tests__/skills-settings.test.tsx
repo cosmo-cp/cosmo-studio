@@ -148,9 +148,13 @@ describe('SkillsSettingsPage', () => {
         let skills = [mockSkill1, mockSkill2];
         const appDataSource = createMockAppDataSource({
             skill: {
-                getAll: async () => skills,
+                getAll: async () => {
+                    return skills;
+                },
                 delete: async (name) => {
-                    skills = skills.filter((skill) => skill.name !== name);
+                    skills = skills.filter((skill) => {
+                        return skill.name !== name;
+                    });
                     return true;
                 },
             },
@@ -161,15 +165,26 @@ describe('SkillsSettingsPage', () => {
             </StoreProvider>,
         );
         fireEvent.click(await screen.findByRole('button', { name: 'Delete run-workflow' }));
-        await waitFor(() => expect(screen.queryByText('run-workflow')).not.toBeInTheDocument());
+        await waitFor(() => {
+            return expect(screen.queryByText('run-workflow')).not.toBeInTheDocument();
+        });
         expect(screen.getByText('egm-bootstrap')).toBeInTheDocument();
     });
 
     it('keeps a skill visible when the backend cannot delete it', async () => {
         vi.spyOn(window, 'confirm').mockReturnValue(true);
-        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {
+            /* suppress expected error log */
+        });
         const appDataSource = createMockAppDataSource({
-            skill: { getAll: async () => [mockSkill2], delete: async () => false },
+            skill: {
+                getAll: async () => {
+                    return [mockSkill2];
+                },
+                delete: async () => {
+                    return false;
+                },
+            },
         });
         render(
             <StoreProvider appDataSource={appDataSource}>
@@ -177,7 +192,9 @@ describe('SkillsSettingsPage', () => {
             </StoreProvider>,
         );
         fireEvent.click(await screen.findByRole('button', { name: 'Delete run-workflow' }));
-        await waitFor(() => expect(error).toHaveBeenCalled());
+        await waitFor(() => {
+            return expect(error).toHaveBeenCalled();
+        });
         expect(screen.getByText('run-workflow')).toBeInTheDocument();
         error.mockRestore();
     });

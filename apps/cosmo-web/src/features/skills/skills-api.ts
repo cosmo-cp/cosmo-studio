@@ -61,7 +61,9 @@ export function useDeleteSkillMutation() {
         },
         revalidate: async (name, _result, { revalidateKeys, setCachedValue }) => {
             await setCachedValue(skillKeys.list, (skills: SkillManifest[] | undefined) => {
-                return (skills ?? []).filter((skill) => skill.name !== name);
+                return (skills ?? []).filter((skill) => {
+                    return skill.name !== name;
+                });
             });
             await revalidateKeys([skillKeys.list, skillKeys.detail(name), skillKeys.content(name)]);
         },
