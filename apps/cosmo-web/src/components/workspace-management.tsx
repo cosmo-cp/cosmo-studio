@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogContent,
@@ -29,6 +30,8 @@ export function WorkspaceManagement() {
         setName,
         path,
         setPath,
+        allowConcurrentSessions,
+        setAllowConcurrentSessions,
         errorMessage,
         isSaving,
         isDeleting,
@@ -327,6 +330,26 @@ export function WorkspaceManagement() {
                                         }}
                                         className="text-xs"
                                     />
+                                </div>
+
+                                <div className="grid grid-cols-[1rem_minmax(0,1fr)] items-start gap-x-2 gap-y-1">
+                                    <Checkbox
+                                        id="workspace-concurrent"
+                                        checked={allowConcurrentSessions}
+                                        onCheckedChange={(checked) => {
+                                            setAllowConcurrentSessions(checked === true);
+                                        }}
+                                        aria-describedby="workspace-concurrent-description"
+                                    />
+                                    <label htmlFor="workspace-concurrent" className="text-xs font-medium leading-4">
+                                        Allow concurrent sessions
+                                    </label>
+                                    <p
+                                        id="workspace-concurrent-description"
+                                        className="col-start-2 text-xs text-muted-foreground"
+                                    >
+                                        Sessions may change the same files at the same time.
+                                    </p>
                                 </div>
 
                                 {errorMessage && (

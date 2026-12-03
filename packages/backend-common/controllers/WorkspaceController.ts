@@ -10,15 +10,21 @@ import { WorkspaceExecutionLockService } from '../services/WorkspaceExecutionLoc
 import { TYPES } from '../types';
 import { Controller } from './Controller';
 
-const workspaceCreateSchema = z.object({
-    name: z.string().optional(),
-    path: z.string().min(1),
-});
+const workspaceCreateSchema = z
+    .object({
+        name: z.string().optional(),
+        allowConcurrentSessions: z.boolean().optional(),
+        path: z.string().min(1),
+    })
+    .strict();
 
-const workspaceUpdateSchema = z.object({
-    name: z.string().min(1).optional(),
-    path: z.string().min(1).optional(),
-});
+const workspaceUpdateSchema = z
+    .object({
+        name: z.string().min(1).optional(),
+        allowConcurrentSessions: z.boolean().optional(),
+        path: z.string().min(1).optional(),
+    })
+    .strict();
 
 @injectable()
 @IpcController('workspace')
@@ -55,11 +61,15 @@ export class WorkspaceController implements Controller {
         if (!ws) {
             throw new Error(`Workspace not found: ${id}`);
         }
-        if (input.path && this.workspaceLockService.isWorkspaceBusy(ws.canonicalPath)) {
+        if (
+            input.path &&
+            input.path !== ws.canonicalPath &&
+            this.workspaceLockService.isWorkspaceBusy(ws.canonicalPath)
+        ) {
             throw new Error(`Cannot relocate workspace "${ws.name}": it is currently in use.`);
         }
         const updated = await this.workspaceService.update(id, input);
-        if (input.path) {
+        if (input.path && input.path !== ws.canonicalPath) {
             this.acpAgentRuntimeService.evictWorkspace(ws.canonicalPath);
         }
         return updated;

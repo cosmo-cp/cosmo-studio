@@ -25,6 +25,33 @@ describe('WorkspaceExecutionLockService', () => {
     });
 
     describe('WorkspaceExecutionLockService lease operations', () => {
+        it('tracks concurrent leases independently and protects overlapping paths', () => {
+            const locks = new WorkspaceExecutionLockService();
+            locks.acquireLease('/project', 'chat', 'one', undefined, true);
+            locks.acquireLease('/project', 'task', 'two', undefined, true);
+            expect(() => {
+                return locks.acquireLease('/project', 'chat', 'one', undefined, true);
+            }).toThrow(WorkspaceBusyError);
+            expect(() => {
+                return locks.acquireLease('/project/child', 'chat', 'three', undefined, true);
+            }).toThrow(WorkspaceBusyError);
+            expect(() => {
+                return locks.acquireLease('/project', 'chat', 'three');
+            }).toThrow(WorkspaceBusyError);
+            expect(locks.releaseLease('/project', 'one')).toBe(true);
+            expect(locks.isWorkspaceBusy('/project')).toBe(true);
+            expect(locks.releaseLease('/project', 'two')).toBe(true);
+            expect(locks.isWorkspaceBusy('/project')).toBe(false);
+        });
+
+        it('allows a new concurrent lease when concurrency is enabled during an existing run', () => {
+            const locks = new WorkspaceExecutionLockService();
+            locks.acquireLease('/project', 'chat', 'one');
+            locks.acquireLease('/project', 'chat', 'two', undefined, true);
+            expect(locks.releaseLease('/project', 'one')).toBe(true);
+            expect(locks.isWorkspaceBusy('/project')).toBe(true);
+        });
+
         it('acquires and releases lease cleanly', () => {
             const lockService = new WorkspaceExecutionLockService();
             const wsPath = '/my/test/repo';

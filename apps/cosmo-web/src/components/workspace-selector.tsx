@@ -153,7 +153,7 @@ export function WorkspaceSelector({
                             className ?? ''
                         }`}
                     >
-                        <Folder className="h-4 w-4 text-primary" />
+                        <Folder className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                         <span className="text-xs font-medium max-w-[150px] truncate">
                             {activeWorkspace?.name || placeholder}
                         </span>

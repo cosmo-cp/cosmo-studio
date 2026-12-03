@@ -57,7 +57,7 @@ export class WorkspaceRepository {
      */
     public async update(
         id: string,
-        data: Partial<Pick<Workspace, 'name' | 'canonicalPath' | 'rawPath'>>,
+        data: Partial<Pick<Workspace, 'name' | 'canonicalPath' | 'rawPath' | 'allowConcurrentSessions'>>,
     ): Promise<Workspace | undefined> {
         if (!isValidUuid(id)) {
             return undefined;

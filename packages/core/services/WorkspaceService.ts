@@ -53,6 +53,7 @@ export class WorkspaceService {
 
         return this.workspaceRepository.create({
             name: derivedName,
+            allowConcurrentSessions: input.allowConcurrentSessions ?? false,
             canonicalPath: validation.canonicalPath,
             rawPath: input.path.trim(),
         });
@@ -67,7 +68,11 @@ export class WorkspaceService {
             throw new Error(`Workspace not found: ${id}`);
         }
 
-        const updates: Partial<Pick<Workspace, 'name' | 'canonicalPath' | 'rawPath'>> = {};
+        const updates: Partial<Pick<Workspace, 'name' | 'canonicalPath' | 'rawPath' | 'allowConcurrentSessions'>> = {};
+
+        if (input.allowConcurrentSessions !== undefined) {
+            updates.allowConcurrentSessions = input.allowConcurrentSessions;
+        }
 
         if (input.name !== undefined) {
             const trimmedName = input.name.trim();

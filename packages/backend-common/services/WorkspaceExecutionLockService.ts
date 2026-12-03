@@ -19,6 +19,7 @@ export interface WorkspaceLease {
     ownerId: string;
     acquiredAt: Date;
     abortListener?: () => void;
+    abortSignal?: AbortSignal;
 }
 
 /**
@@ -40,19 +41,27 @@ export class WorkspaceExecutionLockService {
 
     /**
      * Attempts to acquire an execution lease on a workspace directory.
-     * Throws WorkspaceBusyError if the directory or any containing/nested directory is already leased.
+     * Shared executions may overlap at the exact same path; parent and child paths remain exclusive.
      */
     public acquireLease(
         canonicalPath: string,
         ownerType: 'task' | 'chat',
         ownerId: string,
         abortSignal?: AbortSignal,
+        allowConcurrent = false,
     ): void {
         const normalized = path.resolve(canonicalPath);
 
         // Check for hierarchical path overlap with existing leases
-        for (const [existingPath, lease] of this.activeLeases.entries()) {
-            if (isPathOverlapping(normalized, existingPath)) {
+        for (const lease of this.activeLeases.values()) {
+            if (
+                isPathOverlapping(normalized, lease.canonicalPath) &&
+                !(
+                    allowConcurrent &&
+                    normalized === lease.canonicalPath &&
+                    (lease.ownerType !== ownerType || lease.ownerId !== ownerId)
+                )
+            ) {
                 throw new WorkspaceBusyError(
                     normalized,
                     lease.ownerType,
@@ -73,12 +82,13 @@ export class WorkspaceExecutionLockService {
             abortSignal.addEventListener('abort', abortListener, { once: true });
         }
 
-        this.activeLeases.set(normalized, {
+        this.activeLeases.set(`${normalized}\0${ownerType}\0${ownerId}`, {
             canonicalPath: normalized,
             ownerType: ownerType,
             ownerId: ownerId,
             acquiredAt: new Date(),
             abortListener: abortListener,
+            abortSignal: abortSignal,
         });
     }
 
@@ -87,17 +97,16 @@ export class WorkspaceExecutionLockService {
      */
     public releaseLease(canonicalPath: string, ownerId: string): boolean {
         const normalized = path.resolve(canonicalPath);
-        const lease = this.activeLeases.get(normalized);
-        if (!lease) {
-            return false;
+        for (const [key, lease] of this.activeLeases) {
+            if (lease.canonicalPath === normalized && lease.ownerId === ownerId) {
+                if (lease.abortSignal && lease.abortListener) {
+                    lease.abortSignal.removeEventListener('abort', lease.abortListener);
+                }
+                this.activeLeases.delete(key);
+                return true;
+            }
         }
-
-        if (lease.ownerId !== ownerId) {
-            return false;
-        }
-
-        this.activeLeases.delete(normalized);
-        return true;
+        return false;
     }
 
     /**
@@ -105,8 +114,8 @@ export class WorkspaceExecutionLockService {
      */
     public getActiveLease(canonicalPath: string): WorkspaceLease | undefined {
         const normalized = path.resolve(canonicalPath);
-        for (const [existingPath, lease] of this.activeLeases.entries()) {
-            if (isPathOverlapping(normalized, existingPath)) {
+        for (const lease of this.activeLeases.values()) {
+            if (isPathOverlapping(normalized, lease.canonicalPath)) {
                 return lease;
             }
         }

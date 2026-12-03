@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { DatabaseManager } from '../database/DatabaseManager';
 import { workspace } from '../database/schema/schema';
+import { WorkspaceService } from '../services/WorkspaceService';
 import { createTestDb, type TestDb } from '../test-utils/testDb';
 import { WorkspaceRepository } from './WorkspaceRepository';
 
@@ -110,6 +111,20 @@ describe('WorkspaceRepository', () => {
         expect(updated).toBeDefined();
         expect(updated?.name).toBe('new-name');
         expect(updated?.canonicalPath).toBe('/path/new');
+    });
+
+    it('persists the concurrent sessions setting for an existing workspace', async () => {
+        const created = await repository.create({
+            name: 'agent',
+            canonicalPath: '/path/agent',
+            rawPath: '/path/agent',
+        });
+        expect(created.allowConcurrentSessions).toBe(false);
+        const service = new WorkspaceService(repository);
+        await service.update(created.id, { allowConcurrentSessions: true });
+        expect((await repository.getById(created.id))?.allowConcurrentSessions).toBe(true);
+        await service.update(created.id, { allowConcurrentSessions: false });
+        expect((await repository.findByCanonicalPath('/path/agent'))?.allowConcurrentSessions).toBe(false);
     });
 
     it('deletes a workspace by id', async () => {

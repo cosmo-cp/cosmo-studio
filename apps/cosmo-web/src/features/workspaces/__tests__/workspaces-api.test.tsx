@@ -20,6 +20,7 @@ const mockWorkspace: Workspace = {
     name: 'Test Project',
     canonicalPath: '/workspace/dir',
     rawPath: '/workspace/dir',
+    allowConcurrentSessions: false,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
 };

@@ -52,6 +52,7 @@ describe('WorkspaceService', () => {
                 userId: null,
                 canonicalPath: '/p1',
                 rawPath: '/p1',
+                allowConcurrentSessions: false,
                 createdAt: new Date(),
                 updatedAt: new Date(),
             },
@@ -71,6 +72,7 @@ describe('WorkspaceService', () => {
             userId: null,
             canonicalPath: '/p1',
             rawPath: '/p1',
+            allowConcurrentSessions: false,
             createdAt: new Date(),
             updatedAt: new Date(),
         };
@@ -99,6 +101,7 @@ describe('WorkspaceService', () => {
             name: path.basename(canonical),
             canonicalPath: canonical,
             rawPath: tempDir,
+            allowConcurrentSessions: false,
         });
         expect(created.id).toBe('new-id');
     });
@@ -121,6 +124,7 @@ describe('WorkspaceService', () => {
             name: 'My Custom Project',
             canonicalPath: canonical,
             rawPath: tempDir,
+            allowConcurrentSessions: false,
         });
     });
 
@@ -138,6 +142,7 @@ describe('WorkspaceService', () => {
             userId: null,
             canonicalPath: canonical,
             rawPath: tempDir,
+            allowConcurrentSessions: false,
             createdAt: new Date(),
             updatedAt: new Date(),
         });
@@ -154,6 +159,7 @@ describe('WorkspaceService', () => {
             userId: null,
             canonicalPath: canonical,
             rawPath: tempDir,
+            allowConcurrentSessions: false,
             createdAt: new Date(),
             updatedAt: new Date(),
         };
@@ -174,6 +180,7 @@ describe('WorkspaceService', () => {
             userId: null,
             canonicalPath: '/other/path',
             rawPath: '/other/path',
+            allowConcurrentSessions: false,
             createdAt: new Date(),
             updatedAt: new Date(),
         };
@@ -185,6 +192,7 @@ describe('WorkspaceService', () => {
             userId: null,
             canonicalPath: canonical,
             rawPath: tempDir,
+            allowConcurrentSessions: false,
             createdAt: new Date(),
             updatedAt: new Date(),
         });
@@ -211,6 +219,7 @@ describe('WorkspaceService', () => {
             userId: null,
             canonicalPath: '/old/path',
             rawPath: '/old/path',
+            allowConcurrentSessions: false,
             createdAt: new Date(),
             updatedAt: new Date(),
         };
@@ -222,6 +231,7 @@ describe('WorkspaceService', () => {
             userId: null,
             canonicalPath: canonical,
             rawPath: tempDir,
+            allowConcurrentSessions: false,
         });
 
         const relocated = await service.relocatePath('ws-1', tempDir);

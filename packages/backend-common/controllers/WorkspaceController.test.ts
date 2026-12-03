@@ -33,6 +33,7 @@ describe('WorkspaceController', () => {
         userId: null,
         canonicalPath: '/path/alpha',
         rawPath: '/path/alpha',
+        allowConcurrentSessions: false,
         createdAt: new Date(),
         updatedAt: new Date(),
     };

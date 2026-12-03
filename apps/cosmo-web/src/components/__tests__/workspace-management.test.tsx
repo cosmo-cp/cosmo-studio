@@ -13,6 +13,7 @@ const mockWorkspace: Workspace = {
     name: 'Frontend Web App',
     canonicalPath: '/Users/test/projects/frontend',
     rawPath: '~/projects/frontend',
+    allowConcurrentSessions: false,
     createdAt: new Date('2026-01-01T10:00:00Z'),
     updatedAt: new Date('2026-01-01T10:00:00Z'),
 };
@@ -72,6 +73,7 @@ describe('WorkspaceManagement', () => {
             name: 'Backend API',
             canonicalPath: '/Users/test/projects/backend',
             rawPath: '~/projects/backend',
+            allowConcurrentSessions: false,
             createdAt: new Date(),
             updatedAt: new Date(),
         });
@@ -107,12 +109,14 @@ describe('WorkspaceManagement', () => {
         fireEvent.change(pathInput, { target: { value: '/Users/test/projects/backend' } });
         fireEvent.change(nameInput, { target: { value: 'Backend API' } });
 
+        fireEvent.click(screen.getByLabelText('Allow concurrent sessions'));
         const submitBtn = within(screen.getByRole('dialog')).getByRole('button', { name: /^Add Workspace$/i });
         fireEvent.click(submitBtn);
 
         await waitFor(() => {
             expect(createMock).toHaveBeenCalledWith({
                 name: 'Backend API',
+                allowConcurrentSessions: true,
                 path: '/Users/test/projects/backend',
             });
         });
@@ -158,7 +162,39 @@ describe('WorkspaceManagement', () => {
         await waitFor(() => {
             expect(updateMock).toHaveBeenCalledWith(mockWorkspace.id, {
                 name: 'Renamed App',
-                path: '/Users/test/projects/frontend',
+                allowConcurrentSessions: false,
+                path: undefined,
+            });
+        });
+    });
+
+    it('saves the concurrency option when editing an existing workspace', async () => {
+        const updateMock = vi.fn().mockResolvedValue({ ...mockWorkspace, allowConcurrentSessions: true });
+        const appDataSource = createMockAppDataSource({
+            workspace: {
+                list: async () => {
+                    return [mockWorkspace];
+                },
+                update: updateMock,
+            },
+        });
+        render(
+            <StoreProvider appDataSource={appDataSource}>
+                <WorkspaceManagement />
+            </StoreProvider>,
+        );
+        await screen.findByText('Frontend Web App');
+        fireEvent.click(screen.getByLabelText('Edit Frontend Web App'));
+        const checkbox = await screen.findByRole('checkbox', { name: 'Allow concurrent sessions' });
+        expect(checkbox).not.toBeChecked();
+        fireEvent.click(checkbox);
+        expect(checkbox).toBeChecked();
+        fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Update$/i }));
+        await waitFor(() => {
+            return expect(updateMock).toHaveBeenCalledWith(mockWorkspace.id, {
+                name: mockWorkspace.name,
+                path: undefined,
+                allowConcurrentSessions: true,
             });
         });
     });

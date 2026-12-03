@@ -14,6 +14,7 @@ const sampleWorkspaces: Workspace[] = [
         name: 'Alpha Project',
         canonicalPath: '/repos/alpha',
         rawPath: '/repos/alpha',
+        allowConcurrentSessions: false,
         createdAt: new Date(),
         updatedAt: new Date(),
     },
@@ -24,6 +25,7 @@ const sampleWorkspaces: Workspace[] = [
         name: 'Beta Project',
         canonicalPath: '/repos/beta',
         rawPath: '/repos/beta',
+        allowConcurrentSessions: false,
         createdAt: new Date(),
         updatedAt: new Date(),
     },
@@ -90,6 +92,7 @@ describe('WorkspaceSelector', () => {
             name: 'New Project',
             canonicalPath: '/repos/new',
             rawPath: '/repos/new',
+            allowConcurrentSessions: false,
             createdAt: new Date(),
             updatedAt: new Date(),
         });

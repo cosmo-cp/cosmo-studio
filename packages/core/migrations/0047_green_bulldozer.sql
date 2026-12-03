@@ -1,0 +1,1 @@
+ALTER TABLE "Workspace" ADD COLUMN "allowConcurrentSessions" boolean DEFAULT false NOT NULL;

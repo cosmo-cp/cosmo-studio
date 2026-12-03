@@ -1,0 +1,1 @@
+ALTER TABLE "ModelProvider" ADD COLUMN "config" jsonb DEFAULT '{}'::jsonb NOT NULL;
