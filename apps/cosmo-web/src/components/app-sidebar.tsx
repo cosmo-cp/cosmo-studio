@@ -94,7 +94,7 @@ export function AppSidebar() {
                                                 className={cn(
                                                     'gap-3 rounded-lg',
                                                     active &&
-                                                        'bg-blue-100/70 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 font-semibold',
+                                                        '!bg-blue-100/70 !text-blue-700 dark:!bg-blue-900/40 dark:!text-blue-300 !font-semibold',
                                                 )}
                                             >
                                                 <Link href={item.href} prefetch={false}>
@@ -114,7 +114,7 @@ export function AppSidebar() {
                                     className={cn(
                                         'gap-3 rounded-lg',
                                         inSettingsSection &&
-                                            'bg-blue-100/70 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 font-semibold',
+                                            '!bg-blue-100/70 !text-blue-700 dark:!bg-blue-900/40 dark:!text-blue-300 !font-semibold',
                                     )}
                                 >
                                     <Link href={getDefaultSettingsHref()} prefetch={false}>

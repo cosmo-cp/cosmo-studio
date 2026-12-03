@@ -1,6 +1,6 @@
 import { createAnthropic } from '@ai-sdk/anthropic';
+import { createAmazonBedrock } from '@ai-sdk/amazon-bedrock';
 import { createBaseten } from '@ai-sdk/baseten';
-// import { createAmazonBedrock } from "@ai-sdk/amazon-bedrock";
 import { createCohere } from '@ai-sdk/cohere';
 import { createDeepSeek } from '@ai-sdk/deepseek';
 import { createFireworks } from '@ai-sdk/fireworks';
@@ -90,7 +90,12 @@ export class ModelProviderService {
             [ModelProviderTypeEnum.PERPLEXITY]: (provider) => {
                 return createPerplexity(this.createRemoteOptions(provider));
             },
-            // [ModelProviderTypeEnum.BEDROCK]: (provider) => createAmazonBedrock(this.createRemoteOptions(provider)),
+            [ModelProviderTypeEnum.BEDROCK]: (provider) => {
+                if (!provider.config?.region?.trim()) {
+                    throw new Error('AWS region is required for Amazon Bedrock.');
+                }
+                return createAmazonBedrock({ ...this.createRemoteOptions(provider), region: provider.config.region });
+            },
             [ModelProviderTypeEnum.COHERE]: (provider) => {
                 return createCohere(this.createRemoteOptions(provider));
             },
@@ -146,6 +151,8 @@ export class ModelProviderService {
             throw new Error('Provider name is required.');
         }
 
+        this.validateProviderConfig(providerData.type, providerData.config ?? {});
+
         // Note: Runtime validation (like checking if apiUrl is a valid URL or
         // if type is valid) must now be handled manually or by a different library.
 
@@ -159,6 +166,7 @@ export class ModelProviderService {
             name: providerData.name,
             apiKey: providerData.apiKey, // Key is plain text here
             type: providerData.type,
+            config: providerData.config ?? {},
             apiUrl:
                 providerData.type === ModelProviderTypeEnum.CUSTOM ? providerData.apiUrl : (providerData.apiUrl ?? ''),
         };
@@ -202,9 +210,33 @@ export class ModelProviderService {
         updateObject: Partial<ModelProviderCreateInput>,
         modelsData?: NewModel[],
     ): Promise<ProviderWithModels> {
+        const current = await this.repository.findProviderById(providerId);
+        if (!current) throw new Error('Provider not found.');
+        const type = updateObject.type ?? current.type;
+        this.validateProviderConfig(type, updateObject.config ?? current.config ?? {});
         const result = await this.repository.updateProvider(providerId, updateObject, modelsData);
         this.updateModelProviderRegistry();
         return result;
+    }
+
+    // Enforce the catalog's non-secret field definitions for every transport.
+    private validateProviderConfig(type: ModelProviderTypeEnum, config: Record<string, string>): void {
+        const entry = ProviderCatalogByType[type];
+        if (!entry) throw new Error('Unknown provider type.');
+        const fields = entry.fields ?? [];
+        for (const key of Object.keys(config)) {
+            if (
+                !fields.some((field) => {
+                    return field.key === key;
+                })
+            )
+                throw new Error(`Unknown provider field: ${key}`);
+            if (typeof config[key] !== 'string' || config[key].length > 256)
+                throw new Error(`Invalid provider field: ${key}`);
+        }
+        for (const field of fields) {
+            if (field.required && !config[field.key]?.trim()) throw new Error(`${field.label} is required.`);
+        }
     }
 
     public async getModelProviderRegistry(): Promise<ProviderRegistryProvider> {
@@ -532,6 +564,7 @@ export class ModelProviderService {
     }
 
     public async getModelsForProviderUsingModelsDotDev(provider: ModelProviderCreateInput): Promise<NewModel[]> {
+        this.validateProviderConfig(provider.type, provider.config ?? {});
         const result: NewModel[] = [];
         const catalogEntry = ProviderCatalogByType[provider.type];
         if (!catalogEntry) {

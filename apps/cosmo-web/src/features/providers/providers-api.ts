@@ -25,9 +25,11 @@ export function useSaveProviderMutation() {
         errorMessage: 'Failed to save provider',
         run: (
             appDataSource,
-            payload: { providerId?: string; providerData: ModelProviderCreateInput; models: NewModel[] },
+            payload:
+                | { providerId: string; providerData: Partial<ModelProviderCreateInput>; models: NewModel[] }
+                | { providerData: ModelProviderCreateInput; models: NewModel[] },
         ) => {
-            return payload.providerId
+            return 'providerId' in payload
                 ? appDataSource.modelProvider.updateProvider(payload.providerId, payload.providerData, payload.models)
                 : appDataSource.modelProvider.addProvider(payload.providerData, payload.models);
         },

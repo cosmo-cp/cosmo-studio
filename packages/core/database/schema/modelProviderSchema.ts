@@ -1,5 +1,5 @@
 import { relations } from 'drizzle-orm';
-import { boolean, index, integer, pgEnum, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, jsonb, pgEnum, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 
 // --- ENUM and Base Fields ---
 export enum ModelProviderTypeEnum {
@@ -13,7 +13,7 @@ export enum ModelProviderTypeEnum {
     OLLAMA = 'ollama',
     MOONSHOT = 'moonshotai',
     PERPLEXITY = 'perplexity',
-    // BEDROCK = 'amazon-bedrock',
+    BEDROCK = 'amazon-bedrock',
     COHERE = 'cohere',
     LMSTUDIO = 'lmstudio',
     HUGGINGFACE = 'huggingface',
@@ -47,6 +47,7 @@ export const modelProvider = pgTable(
 
         // Optional for Predefined, required for Custom
         apiUrl: text('apiUrl'),
+        config: jsonb('config').$type<Record<string, string>>().notNull().default({}),
     },
     (table) => {
         return {

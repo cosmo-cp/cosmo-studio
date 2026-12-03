@@ -43,6 +43,7 @@ export function ProviderManagement() {
         name,
         apiKey,
         apiUrl,
+        config,
         editingProvider,
         selectedModels,
         providerSearch,
@@ -52,12 +53,13 @@ export function ProviderManagement() {
         setName,
         setApiKey,
         setApiUrl,
+        setConfig,
         setProviderSearch,
         handleDialogOpenChange,
         openCreateDialog,
         closeDialog,
         changeProviderType,
-        loadModels,
+        advanceToModels,
         saveProviderDraft,
         editProvider,
         requestDeleteProvider,
@@ -426,16 +428,47 @@ export function ProviderManagement() {
                                             <label className="text-sm font-medium">API Key *</label>
                                             <input
                                                 type="password"
-                                                placeholder="Enter your API key"
+                                                placeholder={
+                                                    editingProvider
+                                                        ? 'Leave blank to keep the current key'
+                                                        : 'Enter your API key'
+                                                }
                                                 value={apiKey}
                                                 onChange={(e) => {
                                                     return setApiKey(e.target.value);
                                                 }}
-                                                required
+                                                required={!editingProvider}
                                                 className="w-full px-3 py-2 border rounded-md bg-background text-sm"
                                             />
                                         </div>
                                     )}
+
+                                    {(ProviderCatalogByType[selectedProviderType].fields ?? []).map((field) => {
+                                        return (
+                                            <div key={field.key} className="space-y-2">
+                                                <label
+                                                    htmlFor={`provider-field-${field.key}`}
+                                                    className="text-sm font-medium"
+                                                >
+                                                    {field.label}
+                                                    {field.required ? ' *' : ''}
+                                                </label>
+                                                <input
+                                                    id={`provider-field-${field.key}`}
+                                                    type="text"
+                                                    placeholder={field.placeholder}
+                                                    value={config[field.key] ?? ''}
+                                                    required={field.required}
+                                                    onChange={(event) => {
+                                                        return setConfig((current) => {
+                                                            return { ...current, [field.key]: event.target.value };
+                                                        });
+                                                    }}
+                                                    className="w-full px-3 py-2 border rounded-md bg-background text-sm"
+                                                />
+                                            </div>
+                                        );
+                                    })}
 
                                     {selectedProviderType === ModelProviderTypeEnum.CUSTOM && (
                                         <div className="space-y-2">
@@ -582,7 +615,8 @@ export function ProviderManagement() {
                                         disabled={stepper.current.id === 'step-1' && !selectedProviderType}
                                         onClick={() => {
                                             if (stepper.current.id === 'step-2') {
-                                                void loadModels();
+                                                advanceToModels();
+                                                return;
                                             }
                                             stepper.next();
                                         }}

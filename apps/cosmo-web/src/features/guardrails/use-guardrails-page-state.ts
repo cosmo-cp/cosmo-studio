@@ -51,6 +51,7 @@ export function useGuardrailsPageState() {
     const [evaluateTextMutation, { isLoading: isEvaluating }] = useEvaluateGuardrailsMutation();
 
     const [overrides, setOverrides] = useState<Partial<GuardrailsConfigSaveInput>>({});
+    const overridesRef = useRef<Partial<GuardrailsConfigSaveInput>>({});
     const [testText, setTestText] = useState(TEST_PRESETS[0].text);
     const [testResult, setTestResult] = useState<GuardrailsEvaluateResult | null>(null);
     const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -85,6 +86,7 @@ export function useGuardrailsPageState() {
         async (stateToSave: GuardrailsConfigSaveInput) => {
             const res = await saveConfigMutation(stateToSave);
             if ('data' in res && res.data) {
+                overridesRef.current = {};
                 setOverrides({});
             }
         },
@@ -97,33 +99,24 @@ export function useGuardrailsPageState() {
             value: GuardrailsConfigSaveInput[K],
             options?: { debounce?: boolean },
         ) => {
-            setOverrides((prev) => {
-                const nextState = {
-                    ...baseState,
-                    ...prev,
-                    [field]: value,
-                };
+            const nextOverrides = { ...overridesRef.current, [field]: value };
+            const nextState = { ...baseState, ...nextOverrides };
+            overridesRef.current = nextOverrides;
+            setOverrides(nextOverrides);
 
-                if (saveTimeoutRef.current) {
-                    clearTimeout(saveTimeoutRef.current);
-                }
+            if (saveTimeoutRef.current) {
+                clearTimeout(saveTimeoutRef.current);
+            }
 
-                const isSlider = field === 'injectionThreshold' || field === 'leakageThreshold';
-                const shouldDebounce = options?.debounce ?? isSlider;
-
-                if (shouldDebounce) {
-                    saveTimeoutRef.current = setTimeout(() => {
-                        void saveState(nextState);
-                    }, 350);
-                } else {
+            const isSlider = field === 'injectionThreshold' || field === 'leakageThreshold';
+            const shouldDebounce = options?.debounce ?? isSlider;
+            if (shouldDebounce) {
+                saveTimeoutRef.current = setTimeout(() => {
                     void saveState(nextState);
-                }
-
-                return {
-                    ...prev,
-                    [field]: value,
-                };
-            });
+                }, 350);
+            } else {
+                void saveState(nextState);
+            }
         },
         [baseState, saveState],
     );
@@ -144,6 +137,7 @@ export function useGuardrailsPageState() {
         if (saveTimeoutRef.current) {
             clearTimeout(saveTimeoutRef.current);
         }
+        overridesRef.current = {};
         setOverrides({});
     };
 

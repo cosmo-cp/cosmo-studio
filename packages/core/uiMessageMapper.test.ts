@@ -18,6 +18,7 @@ describe('toUiMessages', () => {
                 text: 'answer',
                 reasoning: 'steps',
                 modelIdentifier: 'openai:gpt-4o',
+                personaName: 'Researcher',
             },
         ] as Message[];
 
@@ -34,7 +35,7 @@ describe('toUiMessages', () => {
                     { type: 'text', text: 'answer' },
                     { type: 'reasoning', text: 'steps' },
                 ],
-                metadata: { modelId: 'openai:gpt-4o' },
+                metadata: { modelId: 'openai:gpt-4o', personaName: 'Researcher' },
             },
         ]);
     });

@@ -6,6 +6,7 @@ import type { Task } from 'core/dto';
 import { getCoreLogger } from 'core/platform/CoreLogger';
 import { McpClientManager } from 'core/services/McpClientManager';
 import { ModelProviderService } from 'core/services/ModelProviderService';
+import { SkillService } from 'core/services/SkillService';
 import { TaskCommentService } from 'core/services/TaskCommentService';
 import { TaskService } from 'core/services/TaskService';
 import { WorkspaceService } from 'core/services/WorkspaceService';
@@ -15,6 +16,7 @@ import { inject, injectable } from 'inversify';
 import { z } from 'zod';
 import { TYPES } from '../types';
 import { AcpAgentRuntimeService } from './AcpAgentRuntimeService';
+import { buildAgentSkillInstructions } from './agentSkillInstructions';
 import { WorkspaceBusyError, WorkspaceExecutionLockService } from './WorkspaceExecutionLockService';
 
 const MAX_UPSTREAM_CONTEXT_CHARS = 8000; // ~2,000 tokens per Section 4.9
@@ -22,7 +24,10 @@ const MAX_UPSTREAM_CONTEXT_CHARS = 8000; // ~2,000 tokens per Section 4.9
 @injectable()
 export class TaskExecutionService {
     // Canonical workspace path -> active { taskId, executionId }
-    private readonly activeWorkspaces = new Map<string, { taskId: string; executionId: string }>();
+    private readonly activeWorkspaces = new Map<
+        string,
+        { canonicalPath: string; taskId: string; executionId: string }
+    >();
     private readonly activeAbortControllers = new Map<string, { controller: AbortController; executionId: string }>();
 
     constructor(
@@ -40,6 +45,8 @@ export class TaskExecutionService {
         private readonly workspaceLockService: WorkspaceExecutionLockService,
         @inject(CORETYPES.WorkspaceService)
         private readonly workspaceService: WorkspaceService,
+        @inject(CORETYPES.SkillService)
+        private readonly skillService: SkillService,
     ) {}
 
     // Verify workspace existence, prevent forbidden root access, and acquire mutual exclusion.
@@ -48,6 +55,7 @@ export class TaskExecutionService {
         taskId: string,
         executionId: string = crypto.randomUUID(),
         abortSignal?: AbortSignal,
+        allowConcurrent = false,
     ): string {
         if (!fs.existsSync(workspacePath)) {
             throw new Error(`Workspace path does not exist: ${workspacePath}`);
@@ -74,7 +82,7 @@ export class TaskExecutionService {
         }
 
         try {
-            this.workspaceLockService.acquireLease(canonicalPath, 'task', taskId, abortSignal);
+            this.workspaceLockService.acquireLease(canonicalPath, 'task', taskId, abortSignal, allowConcurrent);
         } catch (err) {
             if (err instanceof WorkspaceBusyError) {
                 getCoreLogger().warn('Workspace collision rejected:', {
@@ -90,16 +98,16 @@ export class TaskExecutionService {
             throw err;
         }
 
-        this.activeWorkspaces.set(canonicalPath, { taskId: taskId, executionId: executionId });
+        this.activeWorkspaces.set(taskId, { canonicalPath: canonicalPath, taskId: taskId, executionId: executionId });
         return canonicalPath;
     }
 
     // Safely release workspace lock and abort controller only if executionId matches.
     private releaseLock(canonicalPath: string, taskId: string, executionId: string): void {
-        const activeLock = this.activeWorkspaces.get(canonicalPath);
+        const activeLock = this.activeWorkspaces.get(taskId);
         if (activeLock && activeLock.executionId === executionId) {
             this.workspaceLockService.releaseLease(canonicalPath, taskId);
-            this.activeWorkspaces.delete(canonicalPath);
+            this.activeWorkspaces.delete(taskId);
         }
 
         const activeAbort = this.activeAbortControllers.get(taskId);
@@ -129,10 +137,12 @@ export class TaskExecutionService {
         }
 
         let targetWorkspacePath = targetTask.workspacePath;
+        let allowConcurrent = false;
         if (targetTask.workspaceId) {
             const ws = await this.workspaceService.get(targetTask.workspaceId);
             if (ws) {
                 targetWorkspacePath = ws.canonicalPath;
+                allowConcurrent = ws.allowConcurrentSessions;
             }
         }
 
@@ -143,8 +153,15 @@ export class TaskExecutionService {
             taskId,
             executionId,
             abortController.signal,
+            allowConcurrent,
         );
-        const inProgressTask = await this.taskService.updateStatus(taskId, 'in_progress');
+        let inProgressTask: Task;
+        try {
+            inProgressTask = await this.taskService.updateStatus(taskId, 'in_progress');
+        } catch (error) {
+            this.releaseLock(canonicalPath, taskId, executionId);
+            throw error;
+        }
 
         this.activeAbortControllers.set(taskId, { controller: abortController, executionId: executionId });
 
@@ -172,10 +189,10 @@ export class TaskExecutionService {
         }
 
         // Immediately release workspace lock associated with this task execution
-        for (const [workspacePath, lockInfo] of this.activeWorkspaces.entries()) {
+        for (const [key, lockInfo] of this.activeWorkspaces.entries()) {
             if (lockInfo.taskId === taskId && (!active || lockInfo.executionId === active.executionId)) {
-                this.workspaceLockService.releaseLease(workspacePath, taskId);
-                this.activeWorkspaces.delete(workspacePath);
+                this.workspaceLockService.releaseLease(lockInfo.canonicalPath, taskId);
+                this.activeWorkspaces.delete(key);
                 break;
             }
         }
@@ -277,6 +294,7 @@ export class TaskExecutionService {
                 if (!currentTask.agentId) {
                     throw new Error(`ACP Agent ID is required for agent runtime.`);
                 }
+                const skills = await buildAgentSkillInstructions(this.skillService);
                 const provider = await this.acpAgentRuntimeService.createProvider(
                     currentTask.agentId,
                     canonicalPath,
@@ -286,7 +304,7 @@ export class TaskExecutionService {
                 try {
                     const result = await generateText({
                         model: provider.languageModel(),
-                        prompt: prompt,
+                        prompt: skills ? `${skills}\n\n${prompt}` : prompt,
                         tools: {
                             ...((provider.tools ?? {}) as ToolSet),
                             completeTask: completeTaskTool,

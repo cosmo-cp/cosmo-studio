@@ -45,6 +45,7 @@ export function useProviderPageState() {
     const [name, setName] = useState('');
     const [apiKey, setApiKey] = useState('');
     const [apiUrl, setApiUrl] = useState('');
+    const [config, setConfig] = useState<Record<string, string>>({});
     const [editingProvider, setEditingProvider] = useState<ProviderWithModels | null>(null);
     const [selectedModels, setSelectedModels] = useState<NewModel[]>([]);
     const [providerSearch, setProviderSearch] = useState('');
@@ -64,6 +65,7 @@ export function useProviderPageState() {
         setName('');
         setApiKey('');
         setApiUrl('');
+        setConfig({});
         setSelectedModels([]);
         setModels([]);
         setIsOpen(true);
@@ -94,11 +96,19 @@ export function useProviderPageState() {
         if (!trimmedName) {
             return 'Name is required.';
         }
-        if (!isLocalProvider && !trimmedApiKey) {
+        if (!isLocalProvider && !editingProvider && !trimmedApiKey) {
             return 'API key is required.';
         }
         if (selectedProviderType === ModelProviderTypeEnum.CUSTOM && !trimmedApiUrl) {
             return 'API URL is required for custom providers.';
+        }
+
+        const fields =
+            ProviderCatalog.find((provider) => {
+                return provider.type === selectedProviderType;
+            })?.fields ?? [];
+        for (const field of fields) {
+            if (field.required && !config[field.key]?.trim()) return `${field.label} is required.`;
         }
 
         if (trimmedApiUrl) {
@@ -116,6 +126,7 @@ export function useProviderPageState() {
         if (type !== selectedProviderType || !editingProvider) {
             setApiKey('');
             setApiUrl('');
+            setConfig({});
             setSelectedModels([]);
             setModels([]);
             setError(null);
@@ -144,6 +155,7 @@ export function useProviderPageState() {
             type: selectedProviderType,
             apiKey: apiKey,
             apiUrl: apiUrl,
+            config: config,
             name: name,
         });
 
@@ -160,6 +172,18 @@ export function useProviderPageState() {
 
             setIsLoadingModels(false);
         }
+    };
+
+    // Keep users on the configuration step until required fields are valid.
+    const advanceToModels = () => {
+        const validationError = validateProviderForm();
+        if (validationError) {
+            setError(validationError);
+            return;
+        }
+        setError(null);
+        void loadModels();
+        stepper.next();
     };
 
     const saveProviderDraft = async (event: FormEvent) => {
@@ -182,6 +206,11 @@ export function useProviderPageState() {
             type: selectedProviderType,
             name: name.trim(),
             apiKey: apiKey.trim(),
+            config: Object.fromEntries(
+                Object.entries(config).map(([key, value]) => {
+                    return [key, value.trim()];
+                }),
+            ),
             apiUrl: apiUrl.trim() || (isCustomProvider ? '' : undefined),
         } as const;
 
@@ -189,7 +218,7 @@ export function useProviderPageState() {
             editingProvider
                 ? {
                       providerId: editingProvider.id,
-                      providerData: providerData,
+                      providerData: { ...providerData, ...(apiKey.trim() ? {} : { apiKey: undefined }) },
                       models: selectedModels,
                   }
                 : {
@@ -214,6 +243,7 @@ export function useProviderPageState() {
         setName(provider.name ?? '');
         setApiKey(provider.apiKey ?? '');
         setApiUrl(provider.apiUrl ?? '');
+        setConfig(provider.config ?? {});
         setSelectedModels(provider.models ?? []);
         setIsOpen(true);
         setError(null);
@@ -297,6 +327,7 @@ export function useProviderPageState() {
         name: name,
         apiKey: apiKey,
         apiUrl: apiUrl,
+        config: config,
         editingProvider: editingProvider,
         selectedModels: selectedModels,
         providerSearch: providerSearch,
@@ -306,12 +337,13 @@ export function useProviderPageState() {
         setName: setName,
         setApiKey: setApiKey,
         setApiUrl: setApiUrl,
+        setConfig: setConfig,
         setProviderSearch: setProviderSearch,
         handleDialogOpenChange: handleDialogOpenChange,
         openCreateDialog: openCreateDialog,
         closeDialog: closeDialog,
         changeProviderType: changeProviderType,
-        loadModels: loadModels,
+        advanceToModels: advanceToModels,
         saveProviderDraft: saveProviderDraft,
         editProvider: editProvider,
         requestDeleteProvider: requestDeleteProvider,

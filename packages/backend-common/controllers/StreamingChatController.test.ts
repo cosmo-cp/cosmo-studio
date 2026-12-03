@@ -172,6 +172,7 @@ function createControllerDependencies(
             validateReachability: vi.fn().mockResolvedValue({ reachable: true, canonicalPath: '/tmp' }),
         } as never,
         guardrailsService as never,
+        { getAllSkills: vi.fn().mockResolvedValue([]) } as never,
     );
     const controller = new StreamingChatController(chatStreamingService);
 
@@ -356,6 +357,7 @@ describe('StreamingChatController', () => {
             chatId: 'chat-id',
             role: 'assistant',
             text: 'assistant',
+            personaName: null,
             reasoning: 'reasoning',
             modelIdentifier: 'provider:model',
         });

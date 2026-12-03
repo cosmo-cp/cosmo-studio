@@ -1,4 +1,5 @@
 import { createBaseten } from '@ai-sdk/baseten';
+import { createAmazonBedrock } from '@ai-sdk/amazon-bedrock';
 import { createFireworks } from '@ai-sdk/fireworks';
 import { createTogetherAI } from '@ai-sdk/togetherai';
 import { createVoyage } from '@ai-sdk/voyage';
@@ -27,6 +28,14 @@ const secretStore: SecretStore = {
         return 'decrypted-key';
     }),
 };
+
+vi.mock('@ai-sdk/amazon-bedrock', () => {
+    return {
+        createAmazonBedrock: vi.fn(() => {
+            return 'bedrock-provider';
+        }),
+    };
+});
 
 vi.mock('@ai-sdk/anthropic', () => {
     return {
@@ -127,6 +136,55 @@ describe('ModelProviderService', () => {
     afterEach(() => {
         vi.clearAllMocks();
         vi.unstubAllGlobals();
+    });
+
+    it('registers Bedrock with its decrypted API key and custom endpoint', async () => {
+        repository.findAll = vi.fn().mockResolvedValue([
+            {
+                type: ModelProviderTypeEnum.BEDROCK,
+                name: 'Bedrock',
+                apiKey: 'encrypted-key',
+                apiUrl: 'https://bedrock.example.com',
+                config: { region: 'us-east-1' },
+                createdAt: new Date(),
+                updatedAt: null,
+            },
+        ]);
+        new ModelProviderService(repository, secretStore);
+        await vi.waitFor(() => {
+            return expect(createAmazonBedrock).toHaveBeenCalledWith({
+                apiKey: 'decrypted-key',
+                baseURL: 'https://bedrock.example.com',
+                region: 'us-east-1',
+            });
+        });
+    });
+
+    it('requires Bedrock region and rejects unrecognized provider fields', async () => {
+        const service = new ModelProviderService(repository, secretStore);
+        const provider: ModelProviderCreateInput = {
+            name: 'Bedrock',
+            type: ModelProviderTypeEnum.BEDROCK,
+            apiKey: 'key',
+        };
+        await expect(service.addProvider(provider, [])).rejects.toThrow('AWS region is required');
+        await expect(
+            service.addProvider({ ...provider, config: { region: 'us-east-1', extra: 'x' } }, []),
+        ).rejects.toThrow('Unknown provider field');
+        expect(repository.addProvider).not.toHaveBeenCalled();
+    });
+
+    it('validates updates against stored configuration', async () => {
+        repository.findProviderById = vi
+            .fn()
+            .mockResolvedValue({ type: ModelProviderTypeEnum.BEDROCK, config: { region: 'us-east-1' } });
+        repository.updateProvider = vi.fn().mockResolvedValue({});
+        const service = new ModelProviderService(repository, secretStore);
+        await service.updateProvider('id', { name: 'New name' }, []);
+        expect(repository.updateProvider).toHaveBeenCalledWith('id', { name: 'New name' }, []);
+        await expect(service.updateProvider('id', { config: { region: ' ' } }, [])).rejects.toThrow(
+            'AWS region is required',
+        );
     });
 
     it('rejects duplicate provider entries', async () => {

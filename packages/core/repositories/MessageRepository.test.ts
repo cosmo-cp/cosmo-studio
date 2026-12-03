@@ -108,11 +108,13 @@ describe('MessageRepository', () => {
             text: null,
             reasoning: 'tool planning only',
             modelIdentifier: 'provider:model',
+            personaName: 'Researcher',
         } as unknown as NewMessage);
 
         expect(created.text).toBeNull();
         expect(created.reasoning).toBe('tool planning only');
         expect(created.modelIdentifier).toBe('provider:model');
+        expect((await repository.getMessagesByChatId(chatId))[1].personaName).toBe('Researcher');
 
         const [updatedChat] = await testDb.db.select().from(chat).where(eq(chat.id, chatId)).limit(1);
         expect(updatedChat.title).toBe('hello');

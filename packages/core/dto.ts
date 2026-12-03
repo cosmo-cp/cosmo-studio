@@ -42,7 +42,7 @@ export type ModelProviderInsert = InferInsertModel<typeof modelProvider>;
 export type ModelProviderCreateInput = Omit<ModelProviderInsert, 'id' | 'createdAt' | 'updatedAt' | TenantAuditFields>;
 
 // The safe model for sending to the renderer process (no API key).
-export type ModelProviderLite = Optional<ModelProvider, 'apiKey'>;
+export type ModelProviderLite = Optional<ModelProvider, 'apiKey' | 'config'>;
 export type ModelIdentifier = Pick<Chat, 'selectedProvider' | 'selectedModelId'>;
 export type PersonaIdentifier = Pick<Chat, 'selectedPersonaId'>;
 export type ChatRuntime = 'model' | 'agent';
@@ -335,10 +335,12 @@ export type TaskCommentInput = Omit<TaskCommentCreateInput, 'taskId'>;
 export type Workspace = InferSelectModel<typeof workspace>;
 export type WorkspaceInsert = InferInsertModel<typeof workspace>;
 export type WorkspaceCreateInput = {
+    allowConcurrentSessions?: boolean;
     name?: string;
     path: string;
 };
 export type WorkspaceUpdateInput = {
+    allowConcurrentSessions?: boolean;
     name?: string;
     path?: string;
 };

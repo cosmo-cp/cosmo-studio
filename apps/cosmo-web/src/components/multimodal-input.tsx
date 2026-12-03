@@ -122,6 +122,7 @@ export function MultimodalInput({
     const [executeCommand] = useExecuteCommandMutation();
     const webSearchOptions = webSearchOptionsPayload?.options ?? [];
     const [excludedMcpTools, setExcludedMcpTools] = useState<{ serverId: string; name: string }[]>([]);
+    const hasToolOverrides = !chat.selectedPersonaId && excludedMcpTools.length > 0;
     const { data: mcpCatalog } = useGetMcpToolCatalogQuery();
     const selectedPersona = personas.find((item) => {
         return item.id === chat.selectedPersonaId;
@@ -131,11 +132,7 @@ export function MultimodalInput({
             ? []
             : selectedPersona?.toolAccessMode === 'custom'
               ? selectedPersona.allowedMcpServers
-              : !hideAgentControls && !selectedPersona && chat.selectedRuntime === 'agent'
-                ? (agents.find((agent) => {
-                      return agent.id === chat.selectedAgentId;
-                  })?.mcpServerIds ?? [])
-                : undefined;
+              : undefined;
     const selectedMcpTools =
         mcpCatalog &&
         Object.entries(mcpCatalog.toolsByServerId).flatMap(([serverId, tools]) => {
@@ -175,7 +172,11 @@ export function MultimodalInput({
     const personaAgentId = selectedPersona?.modelIdentifier?.startsWith('agent:')
         ? selectedPersona.modelIdentifier.slice(6)
         : null;
-    const effectiveAgentId = personaAgentId ?? (chat.selectedRuntime === 'agent' ? chat.selectedAgentId : null);
+    const effectiveAgentId = selectedPersona?.modelIdentifier
+        ? personaAgentId
+        : chat.selectedRuntime === 'agent'
+          ? chat.selectedAgentId
+          : null;
     const activeAgentForOptions = agents.find((agent) => {
         return agent.id === effectiveAgentId;
     });
@@ -184,14 +185,14 @@ export function MultimodalInput({
     const optionsCwd = agentCwd.trim() || activeAgentForOptions?.defaultCwd || null;
     const agentNeedsWorkspace = Boolean(effectiveAgentId && !optionsWorkspaceId && !optionsCwd);
     const sessionInput =
-        effectiveAgentId && (optionsWorkspaceId || optionsCwd) && (excludedMcpTools.length === 0 || selectedMcpTools)
+        effectiveAgentId && (optionsWorkspaceId || optionsCwd) && (!hasToolOverrides || selectedMcpTools)
             ? {
                   chatId: chat.id,
                   agentId: effectiveAgentId,
                   workspaceId: optionsWorkspaceId,
                   cwd: optionsCwd,
                   personaId: chat.selectedPersonaId ?? null,
-                  ...(excludedMcpTools.length > 0 && selectedMcpTools ? { mcpTools: selectedMcpTools } : {}),
+                  ...(hasToolOverrides && selectedMcpTools ? { mcpTools: selectedMcpTools } : {}),
               }
             : null;
     const sessionKey = JSON.stringify(sessionInput);
@@ -343,7 +344,7 @@ export function MultimodalInput({
                 modelId = undefined;
             }
 
-            if (excludedMcpTools.length > 0 && !selectedMcpTools) {
+            if (hasToolOverrides && !selectedMcpTools) {
                 toast.error('MCP tools are still loading. Please try again.');
                 return;
             }
@@ -365,7 +366,7 @@ export function MultimodalInput({
                         ...(runtime === 'model' && Object.hasOwn(effortSelections, effortKey)
                             ? { reasoningEffort: effectiveEffort }
                             : {}),
-                        ...(excludedMcpTools.length > 0 && selectedMcpTools ? { mcpTools: selectedMcpTools } : {}),
+                        ...(hasToolOverrides && selectedMcpTools ? { mcpTools: selectedMcpTools } : {}),
                         runtime: runtime,
                         agentId: runtime === 'agent' ? resolvedAgentId : null,
                         agentCwd: runtime === 'agent' ? agentCwd.trim() || activeAgent?.defaultCwd || null : null,
@@ -392,7 +393,7 @@ export function MultimodalInput({
         },
         [
             selectedMcpTools,
-            excludedMcpTools,
+            hasToolOverrides,
             effectiveEffort,
             chosenThought,
             chosenAgentModel,
@@ -472,21 +473,23 @@ export function MultimodalInput({
                 });
             }}
             mcpSelector={
-                <McpToolsSelector
-                    excluded={excludedMcpTools}
-                    allowedServerIds={allowedServerIds}
-                    onToggle={(serverId, name) => {
-                        return setExcludedMcpTools((current) => {
-                            return current.some((item) => {
-                                return item.serverId === serverId && item.name === name;
-                            })
-                                ? current.filter((item) => {
-                                      return item.serverId !== serverId || item.name !== name;
-                                  })
-                                : [...current, { serverId: serverId, name: name }];
-                        });
-                    }}
-                />
+                !chat.selectedPersonaId && (
+                    <McpToolsSelector
+                        excluded={excludedMcpTools}
+                        allowedServerIds={allowedServerIds}
+                        onToggle={(serverId, name) => {
+                            return setExcludedMcpTools((current) => {
+                                return current.some((item) => {
+                                    return item.serverId === serverId && item.name === name;
+                                })
+                                    ? current.filter((item) => {
+                                          return item.serverId !== serverId || item.name !== name;
+                                      })
+                                    : [...current, { serverId: serverId, name: name }];
+                            });
+                        }}
+                    />
+                )
             }
             handlePersonaSelection={handlePersonaSelection}
             agents={agents}
@@ -781,11 +784,19 @@ function PromptInputContent({
                 return agent.id === value;
             });
             onAgentCwdChange(nextAgent?.defaultCwd ?? '');
-            if (!isWorkspaceLocked) {
-                onWorkspaceChange?.(nextAgent?.defaultWorkspaceId ?? null);
+            if (!isWorkspaceLocked && !activeWorkspaceId && !chat.workspaceId && nextAgent?.defaultWorkspaceId) {
+                onWorkspaceChange?.(nextAgent.defaultWorkspaceId);
             }
         },
-        [agents, isWorkspaceLocked, onAgentChange, onAgentCwdChange, onWorkspaceChange],
+        [
+            activeWorkspaceId,
+            agents,
+            chat.workspaceId,
+            isWorkspaceLocked,
+            onAgentChange,
+            onAgentCwdChange,
+            onWorkspaceChange,
+        ],
     );
 
     const handleTextareaFocus = useCallback((event: FocusEvent<HTMLTextAreaElement>) => {
@@ -1045,7 +1056,7 @@ function PromptInputContent({
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent
                                             align="start"
-                                            className={showAddPersona ? 'w-72' : undefined}
+                                            className="max-h-72 w-72 max-w-[calc(100vw-2rem)] overflow-y-auto p-1"
                                             onEscapeKeyDown={() => {
                                                 restorePersonaFocusRef.current =
                                                     !personaSelectorTriggeredByShortcutRef.current;
@@ -1068,8 +1079,12 @@ function PromptInputContent({
                                                 ) : null}
                                                 {personaOptions.map((persona) => {
                                                     return (
-                                                        <DropdownMenuRadioItem key={persona.id} value={persona.id}>
-                                                            {persona.name}
+                                                        <DropdownMenuRadioItem
+                                                            className="rounded-md focus:bg-transparent focus:underline"
+                                                            key={persona.id}
+                                                            value={persona.id}
+                                                        >
+                                                            <span className="min-w-0 truncate">{persona.name}</span>
                                                         </DropdownMenuRadioItem>
                                                     );
                                                 })}
@@ -1090,7 +1105,8 @@ function PromptInputContent({
                                 </>
                             ) : null}
                         </div>
-                        {effectiveRuntime === 'agent' && !hideAgentControls ? (
+                        {effectiveRuntime === 'agent' &&
+                        (!hideAgentControls || personaIntelligence?.startsWith('agent:')) ? (
                             <WorkspaceSelector
                                 aria-label="Agent workspace"
                                 className="h-8 max-w-48 text-xs"
@@ -1157,16 +1173,28 @@ function PromptInputContent({
                                         <span className="sr-only">Persona</span>
                                     </button>
                                 </DropdownMenuTrigger>
-                                <DropdownMenuContent align="start">
+                                <DropdownMenuContent
+                                    align="start"
+                                    className="max-h-72 w-72 max-w-[calc(100vw-2rem)] overflow-y-auto p-1"
+                                >
                                     <DropdownMenuRadioGroup
                                         onValueChange={handlePersonaValueChange}
                                         value={selectedPersonaValue}
                                     >
-                                        <DropdownMenuRadioItem value={PERSONA_NONE_VALUE}>None</DropdownMenuRadioItem>
+                                        <DropdownMenuRadioItem
+                                            className="rounded-md focus:bg-transparent focus:underline"
+                                            value={PERSONA_NONE_VALUE}
+                                        >
+                                            None
+                                        </DropdownMenuRadioItem>
                                         {personaOptions.map((persona) => {
                                             return (
-                                                <DropdownMenuRadioItem key={persona.id} value={persona.id}>
-                                                    {persona.name}
+                                                <DropdownMenuRadioItem
+                                                    className="rounded-md focus:bg-transparent focus:underline"
+                                                    key={persona.id}
+                                                    value={persona.id}
+                                                >
+                                                    <span className="min-w-0 truncate">{persona.name}</span>
                                                 </DropdownMenuRadioItem>
                                             );
                                         })}

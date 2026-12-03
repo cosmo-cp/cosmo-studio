@@ -13,7 +13,13 @@ export function toUiMessages(messages: Message[]): UIMessage[] {
             parts.push({ type: 'reasoning', text: message.reasoning });
         }
 
-        const metadata = message.modelIdentifier ? { modelId: message.modelIdentifier } : undefined;
+        const metadata =
+            message.modelIdentifier || message.personaName
+                ? {
+                      ...(message.modelIdentifier && { modelId: message.modelIdentifier }),
+                      ...(message.personaName && { personaName: message.personaName }),
+                  }
+                : undefined;
         const base: UIMessage = {
             id: message.id,
             role: message.role ?? 'user',

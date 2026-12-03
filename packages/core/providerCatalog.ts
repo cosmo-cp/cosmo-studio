@@ -6,6 +6,8 @@ export type ProviderCatalogEntry = {
     description: string;
     modelsSource: 'models-dev' | 'ollama' | 'lmstudio' | 'voyage' | 'none';
     modelsDevKey?: string;
+    /** Non-secret fields shown in the provider setup form. */
+    fields?: Array<{ key: string; label: string; placeholder?: string; required?: boolean }>;
     /** Hides this provider from the add-provider picker without disabling existing configurations. */
     hidden?: boolean;
 };
@@ -74,13 +76,14 @@ export const ProviderCatalog: ProviderCatalogEntry[] = [
         modelsSource: 'models-dev',
         modelsDevKey: 'perplexity',
     },
-    // {
-    //     type: ModelProviderTypeEnum.BEDROCK,
-    //     name: "Amazon Bedrock",
-    //     description: "Access foundation models via AWS Amazon Bedrock.",
-    //     modelsSource: "models-dev",
-    //     modelsDevKey: "amazon-bedrock"
-    // },
+    {
+        type: ModelProviderTypeEnum.BEDROCK,
+        name: 'Amazon Bedrock',
+        description: 'Access foundation models via Amazon Bedrock.',
+        modelsSource: 'models-dev',
+        modelsDevKey: 'amazon-bedrock',
+        fields: [{ key: 'region', label: 'AWS region', placeholder: 'us-east-1', required: true }],
+    },
     {
         type: ModelProviderTypeEnum.COHERE,
         name: 'Cohere',

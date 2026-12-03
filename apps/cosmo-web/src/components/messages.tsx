@@ -25,6 +25,7 @@ import {
     TraceLine,
     TraceTitle,
 } from '@/components/ui/trace';
+import { useGetAcpAgentsQuery } from '@/features/acp-agents/acp-agents-api';
 import { useGetProvidersQuery } from '@/features/providers/providers-api';
 import {
     groupMessageParts,
@@ -165,6 +166,7 @@ const MODEL_NAME_COLORS = [
 
 type MessageMetadata = {
     modelId?: string;
+    personaName?: string;
 };
 
 // Normalize a model identifier into provider/model parts for display.
@@ -736,6 +738,7 @@ function PureMessages({
     addToolApprovalResponse,
 }: MessagesProps) {
     const { data: providers = [] } = useGetProvidersQuery();
+    const { data: agents = [] } = useGetAcpAgentsQuery();
     const { resolvedTheme } = useTheme();
     const prevMatchIndexRef = useRef<number | null>(null);
 
@@ -805,7 +808,14 @@ function PureMessages({
             if (!modelIdentifier) return;
             const { providerName, modelId } = splitModelIdentifier(modelIdentifier);
             const provider = providerName ? providersByName.get(providerName) : undefined;
-            const label = modelId ?? modelIdentifier;
+            const personaName = (message.metadata as MessageMetadata | undefined)?.personaName;
+            const label =
+                personaName ||
+                (providerName === 'agent'
+                    ? (agents.find((agent) => {
+                          return agent.id === modelId;
+                      })?.name ?? 'Agent')
+                    : (modelId ?? modelIdentifier));
             map.set(message.id, {
                 identifier: modelIdentifier,
                 label: label,
@@ -813,7 +823,7 @@ function PureMessages({
             });
         });
         return map;
-    }, [messages, providersByName]);
+    }, [messages, providersByName, agents]);
 
     useEffect(() => {
         let highlightTimer: number | undefined;

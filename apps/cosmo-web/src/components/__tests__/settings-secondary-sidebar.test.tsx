@@ -65,6 +65,14 @@ describe('SettingsSecondarySidebar', () => {
         expect(providersLink).toHaveAttribute('data-active', 'true');
     });
 
+    it.each(['/settings', '/settings/', '/settings/provider/', '/settings/provider/details'])(
+        'marks providers active on %s',
+        (pathname) => {
+            renderSidebar(pathname);
+            expect(screen.getByRole('link', { name: /providers/i })).toHaveAttribute('data-active', 'true');
+        },
+    );
+
     it('marks workspaces active when on /settings/workspaces', () => {
         renderSidebar('/settings/workspaces');
 

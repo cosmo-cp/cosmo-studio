@@ -4,7 +4,7 @@ Cosmo Studio is a local-first AI workspace and chat application for Windows, mac
 
 ## What You Can Do
 
-- **Use Your Favorite AI Models:** Connect API keys from OpenAI, Anthropic, Google (Gemini), xAI, Groq, Mistral AI, DeepSeek, Moonshot, Perplexity, Cohere, HuggingFace, Together AI, Fireworks AI, Baseten, or any custom OpenAI-compatible endpoint—or run models offline with Ollama and LM Studio.
+- **Use Your Favorite AI Models:** Connect API keys from OpenAI, Anthropic, Amazon Bedrock, Google (Gemini), xAI, Groq, Mistral AI, DeepSeek, Moonshot, Perplexity, Cohere, HuggingFace, Together AI, Fireworks AI, Baseten, or any custom OpenAI-compatible endpoint—or run models offline with Ollama and LM Studio.
 - **Chat with Rich Formatting:** Enjoy a clean chat interface with Markdown, syntax-highlighted code blocks, math equations, diagrams, and quick slash commands. Your chat history stays saved locally on your device.
 - **Work with Your Folders:** Link local workspaces so AI assistants can work alongside your projects and files.
 - **Customize Personas & Skills:** Shape how your assistant responds using custom personas and reusable skills.
@@ -17,6 +17,8 @@ Cosmo Studio is a local-first AI workspace and chat application for Windows, mac
 ## Development setup
 
 After installing dependencies with `pnpm install`, follow the [desktop setup](apps/cosmo-desktop/README.md#run-and-package) or [HTTP setup](apps/cosmo-http/README.md#run-locally) for app-specific environment configuration and launch commands. Configure model provider credentials in the app.
+
+For Amazon Bedrock, configure a Bedrock API key and AWS region in the app. The AWS account must have access to the selected models in that region.
 
 ## Download & Resources
 

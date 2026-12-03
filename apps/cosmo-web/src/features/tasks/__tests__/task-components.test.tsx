@@ -483,6 +483,7 @@ describe('CreateTaskDialog', () => {
             name: 'Repo Workspace',
             canonicalPath: '/canonical/repo',
             rawPath: '/canonical/repo',
+            allowConcurrentSessions: false,
             createdAt: new Date(),
             updatedAt: new Date(),
         };

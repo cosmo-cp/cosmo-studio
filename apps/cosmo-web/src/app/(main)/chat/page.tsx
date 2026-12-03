@@ -1,16 +1,20 @@
 'use client';
 
 import { ChatConversationPane } from '@/components/chat-conversation-pane';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { HistoryPanel } from '@/components/history-panel';
 import { PageEmptyState } from '@/components/page-empty-state';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { useChatPageState } from '@/features/chat/use-chat-page-state';
 import { formatHistoryTimestamp } from '@/lib/utils';
-import { MessageCirclePlus, Pin, Plus } from 'lucide-react';
-import { JSX, useCallback } from 'react';
+import { MessageCirclePlus, Pin, PinOff, Plus, Trash } from 'lucide-react';
+import { JSX, useCallback, useState } from 'react';
+import type { Chat } from 'core/dto';
 
 function MainChatPage(): JSX.Element {
+    const [chatToDelete, setChatToDelete] = useState<Chat | null>(null);
     const {
         selectedChat,
         chatReady,
@@ -75,6 +79,31 @@ function MainChatPage(): JSX.Element {
                 }}
                 items={chatHistory}
                 onSearch={searchChatHistory}
+                wrapPreview={(chat, preview) => {
+                    return (
+                        <ContextMenu>
+                            <ContextMenuTrigger>{preview}</ContextMenuTrigger>
+                            <ContextMenuContent>
+                                <ContextMenuItem
+                                    onSelect={() => {
+                                        return togglePinnedState(chat);
+                                    }}
+                                >
+                                    {chat.pinned ? <PinOff /> : <Pin />}
+                                    {chat.pinned ? 'Unpin' : 'Pin'}
+                                </ContextMenuItem>
+                                <ContextMenuItem
+                                    variant="destructive"
+                                    onSelect={() => {
+                                        return setChatToDelete(chat);
+                                    }}
+                                >
+                                    <Trash /> Delete
+                                </ContextMenuItem>
+                            </ContextMenuContent>
+                        </ContextMenu>
+                    );
+                }}
                 renderPreview={(chat) => {
                     return {
                         className: 'items-center',
@@ -99,6 +128,20 @@ function MainChatPage(): JSX.Element {
                 searchAriaLabel="Search chats"
                 searchPlaceholder="Search conversations..."
                 title="Chat"
+            />
+            <ConfirmDialog
+                open={chatToDelete !== null}
+                onOpenChange={(open) => {
+                    if (!open) setChatToDelete(null);
+                }}
+                title="Delete Chat"
+                description="Are you sure you want to delete this chat? This action cannot be undone."
+                confirmText="Delete"
+                variant="destructive"
+                onConfirm={() => {
+                    if (chatToDelete) void deleteChatById(chatToDelete);
+                    setChatToDelete(null);
+                }}
             />
             <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
                 {selectedChat && chatReady ? (

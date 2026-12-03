@@ -287,6 +287,7 @@ describe('AcpAgentManagement', () => {
             name: 'Agent Default WS',
             canonicalPath: '/canonical/agent-ws',
             rawPath: '/canonical/agent-ws',
+            allowConcurrentSessions: false,
             createdAt: now,
             updatedAt: now,
         };

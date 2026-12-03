@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import {
     convertToModelMessages,
     ModelMessage,
@@ -19,12 +20,14 @@ import { McpClientManager } from 'core/services/McpClientManager';
 import { MessageService } from 'core/services/MessageService';
 import { ModelProviderService } from 'core/services/ModelProviderService';
 import { PersonaService } from 'core/services/PersonaService';
+import { SkillService } from 'core/services/SkillService';
 import { WebSearchConfigService } from 'core/services/WebSearchConfigService';
 import { WorkspaceService } from 'core/services/WorkspaceService';
 import { CORETYPES } from 'core/types/types';
 import { inject, injectable } from 'inversify';
 import { TYPES } from '../types';
 import { AcpAgentRuntimeService } from './AcpAgentRuntimeService';
+import { buildAgentSkillInstructions } from './agentSkillInstructions';
 import { ChatRunRegistry } from './ChatRunRegistry';
 import { createExaWebSearchTool } from './ExaWebSearchTool';
 import { WorkspaceExecutionLockService } from './WorkspaceExecutionLockService';
@@ -65,6 +68,8 @@ export class ChatStreamingService {
         private readonly workspaceService: WorkspaceService,
         @inject(CORETYPES.GuardrailsService)
         private readonly guardrailsService: GuardrailsService,
+        @inject(CORETYPES.SkillService)
+        private readonly skillService: SkillService,
     ) {}
 
     // Build the model response stream once so Electron IPC and HTTP can deliver it differently.
@@ -124,6 +129,27 @@ export class ChatStreamingService {
         const modelMessages: ModelMessage[] = await convertToModelMessages(messagesToConvert, {
             ignoreIncompleteToolCalls: true,
         });
+
+        // ACP retains only the latest user message in a reused session, so attach skills there.
+        if (runtime === 'agent') {
+            const selectedNames = persona
+                ? (persona.skills ?? [])
+                : args.personaId || args.personaName
+                  ? []
+                  : undefined;
+            const skills = await buildAgentSkillInstructions(this.skillService, selectedNames);
+            const lastMessage = modelMessages[modelMessages.length - 1];
+            if (skills && lastMessage?.role === 'user') {
+                const content =
+                    typeof lastMessage.content === 'string'
+                        ? [{ type: 'text' as const, text: lastMessage.content }]
+                        : lastMessage.content;
+                modelMessages[modelMessages.length - 1] = {
+                    ...lastMessage,
+                    content: [{ type: 'text', text: skills }, ...content],
+                };
+            }
+        }
 
         abortSignal.throwIfAborted();
         await this.messageService.createMessage({
@@ -195,6 +221,7 @@ export class ChatStreamingService {
                     text: assistantText,
                     reasoning: result.reasoningText ?? null,
                     modelIdentifier: persistedModelIdentifier ?? null,
+                    personaName: persona?.name ?? null,
                 });
             },
             onError: (error) => {
@@ -214,6 +241,7 @@ export class ChatStreamingService {
             messageMetadata: () => {
                 return {
                     modelId: persistedModelIdentifier,
+                    ...(persona?.name && { personaName: persona.name }),
                 };
             },
             onError: (error) => {
@@ -280,6 +308,7 @@ export class ChatStreamingService {
             input.mcpTools,
             undefined,
             input.agentModel,
+            `options:${randomUUID()}`,
         );
         try {
             return { models: config.agentModelOptions ?? [], thoughts: config.thoughtOptions ?? [] };
@@ -298,13 +327,16 @@ export class ChatStreamingService {
         selectedTools?: ChatSendMessageArgs['mcpTools'],
         thoughtLevel?: ChatSendMessageArgs['agentThoughtLevel'],
         agentModel?: ChatSendMessageArgs['agentModel'],
+        leaseOwnerId = chatId,
     ): Promise<ChatStreamConfig> {
         let canonicalPath: string | null = null;
+        let allowConcurrent = false;
 
         if (workspaceId) {
             const ws = await this.workspaceService.get(workspaceId);
             if (ws) {
                 canonicalPath = ws.canonicalPath;
+                allowConcurrent = ws.allowConcurrentSessions;
             }
         } else if (cwd) {
             canonicalPath = cwd;
@@ -316,7 +348,11 @@ export class ChatStreamingService {
                 throw new Error(reachability.error ?? `Workspace path is inaccessible: ${canonicalPath}`);
             }
             canonicalPath = reachability.canonicalPath!;
-            this.workspaceLockService.acquireLease(canonicalPath, 'chat', chatId, abortSignal);
+            if (!workspaceId) {
+                const workspace = await this.workspaceService.getByCanonicalPath(canonicalPath);
+                allowConcurrent = workspace?.allowConcurrentSessions ?? false;
+            }
+            this.workspaceLockService.acquireLease(canonicalPath, 'chat', leaseOwnerId, abortSignal, allowConcurrent);
         }
 
         let provider: Awaited<ReturnType<AcpAgentRuntimeService['createProvider']>> | undefined;
@@ -331,7 +367,7 @@ export class ChatStreamingService {
                         : persona.toolAccessMode === 'custom'
                           ? persona.allowedMcpServers
                           : []
-                    : undefined,
+                    : null,
                 selectedTools,
             );
             if (agentModel) await this.acpAgentRuntimeService.setModelOption(provider, agentModel);
@@ -346,7 +382,7 @@ export class ChatStreamingService {
                 if (cleanedUp) return;
                 cleanedUp = true;
                 if (canonicalPath) {
-                    this.workspaceLockService.releaseLease(canonicalPath, chatId);
+                    this.workspaceLockService.releaseLease(canonicalPath, leaseOwnerId);
                 }
                 activeProvider.cleanup();
             };
@@ -361,7 +397,7 @@ export class ChatStreamingService {
             };
         } catch (error) {
             if (canonicalPath) {
-                this.workspaceLockService.releaseLease(canonicalPath, chatId);
+                this.workspaceLockService.releaseLease(canonicalPath, leaseOwnerId);
             }
             provider?.cleanup();
             throw error;

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProviderManagement } from '../provider-management';
 
@@ -7,6 +7,8 @@ const state = vi.hoisted(() => {
         providers: [] as import('core/dto').ProviderWithModels[],
         error: null as Error | null,
         deleteModels: vi.fn().mockResolvedValue({ data: undefined }),
+        loadModels: vi.fn().mockResolvedValue({ data: [] }),
+        saveProvider: vi.fn().mockResolvedValue({ data: {} }),
     };
 });
 
@@ -26,10 +28,10 @@ vi.mock('@/features/providers/providers-api', () => {
             return { data: state.providers, isLoading: false, error: state.error };
         },
         useGetAvailableModelsForProviderMutation: () => {
-            return [vi.fn()];
+            return [state.loadModels];
         },
         useSaveProviderMutation: () => {
-            return [vi.fn()];
+            return [state.saveProvider];
         },
         useDeleteModelsMutation: () => {
             return [state.deleteModels];
@@ -45,6 +47,8 @@ describe('ProviderManagement', () => {
         state.providers = [];
         state.error = null;
         state.deleteModels.mockClear();
+        state.loadModels.mockClear();
+        state.saveProvider.mockClear();
         return vi.unstubAllGlobals();
     });
 
@@ -114,6 +118,42 @@ describe('ProviderManagement', () => {
         });
         await waitFor(() => {
             return expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
+        });
+    });
+
+    it('validates and saves provider-specific fields while editing', async () => {
+        state.providers = [
+            {
+                id: 'a',
+                name: 'Bedrock account',
+                type: 'amazon-bedrock',
+                config: { region: 'eu-west-1' },
+                models: [{ id: '1', name: 'Nova', modelId: 'nova' }],
+            },
+        ] as unknown as import('core/dto').ProviderWithModels[];
+        render(<ProviderManagement />);
+        fireEvent.click(screen.getByRole('button', { name: 'Edit Bedrock account' }));
+        await act(async () => {
+            await Promise.resolve();
+        });
+        expect(screen.getByLabelText('AWS region *')).toHaveValue('eu-west-1');
+        expect(screen.getByLabelText('AWS region *')).toBeRequired();
+        fireEvent.change(screen.getByLabelText('AWS region *'), { target: { value: '' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+        expect(screen.getByText('AWS region is required.')).toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText('AWS region *'), { target: { value: 'ap-south-1' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+        await waitFor(() => {
+            return expect(state.loadModels).toHaveBeenCalled();
+        });
+        fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
+        await waitFor(() => {
+            return expect(state.saveProvider).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    providerId: 'a',
+                    providerData: expect.objectContaining({ config: { region: 'ap-south-1' }, apiKey: undefined }),
+                }),
+            );
         });
     });
 

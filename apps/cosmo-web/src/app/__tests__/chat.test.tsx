@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { Chat } from 'core/dto';
 import { describe, expect, it, vi } from 'vitest';
 import ChatPage from '../(main)/chat/page';
@@ -47,8 +47,13 @@ function buildChat(overrides: Partial<Chat>): Chat {
 }
 
 describe('MainChatPage', () => {
-    it('shows a spinner loader instead of a Running label for active chats in chat history', () => {
-        const runningChat = buildChat({ id: 'chat-running', title: 'Active Agent Chat', pinned: true, selected: true });
+    it('shows running chats and deletes the chosen history item after confirmation', async () => {
+        const runningChat = buildChat({
+            id: 'chat-running',
+            title: 'Active Agent Chat',
+            pinned: false,
+            selected: true,
+        });
         const pinnedChat = buildChat({ id: 'chat-pinned', title: 'Idle Pinned Chat', pinned: true });
 
         useChatPageStateMock.mockReturnValue({
@@ -96,5 +101,19 @@ describe('MainChatPage', () => {
 
         const pinnedRow = screen.getByRole('button', { name: /idle pinned chat/i });
         expect(within(pinnedRow).queryByRole('status', { name: 'Running' })).not.toBeInTheDocument();
+
+        fireEvent.contextMenu(runningRow);
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Pin' }));
+        expect(useChatPageStateMock.mock.results.at(-1)?.value.togglePinnedState).toHaveBeenCalledWith(runningChat);
+
+        fireEvent.contextMenu(pinnedRow);
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Unpin' }));
+        expect(useChatPageStateMock.mock.results.at(-1)?.value.togglePinnedState).toHaveBeenCalledWith(pinnedChat);
+
+        fireEvent.contextMenu(pinnedRow);
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+        expect(useChatPageStateMock.mock.results.at(-1)?.value.deleteChatById).not.toHaveBeenCalled();
+        fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
+        expect(useChatPageStateMock.mock.results.at(-1)?.value.deleteChatById).toHaveBeenCalledWith(pinnedChat);
     });
 });

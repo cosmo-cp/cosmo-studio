@@ -38,6 +38,7 @@ export function useWorkspacePageState() {
 
     const [name, setName] = useState('');
     const [path, setPath] = useState('');
+    const [allowConcurrentSessions, setAllowConcurrentSessions] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [copiedWorkspaceId, setCopiedWorkspaceId] = useState<string | null>(null);
 
@@ -50,6 +51,7 @@ export function useWorkspacePageState() {
     const resetForm = useCallback(() => {
         setName('');
         setPath('');
+        setAllowConcurrentSessions(false);
         setErrorMessage(null);
         setEditingWorkspace(null);
     }, []);
@@ -63,6 +65,7 @@ export function useWorkspacePageState() {
         setEditingWorkspace(ws);
         setName(ws.name);
         setPath(ws.canonicalPath);
+        setAllowConcurrentSessions(ws.allowConcurrentSessions ?? false);
         setErrorMessage(null);
         setIsDialogOpen(true);
     }, []);
@@ -123,7 +126,8 @@ export function useWorkspacePageState() {
                 id: editingWorkspace.id,
                 input: {
                     name: name.trim() || undefined,
-                    path: path.trim() || undefined,
+                    path: path.trim() !== editingWorkspace.canonicalPath ? path.trim() : undefined,
+                    allowConcurrentSessions: allowConcurrentSessions,
                 },
             });
             if ('error' in res && res.error) {
@@ -137,6 +141,7 @@ export function useWorkspacePageState() {
             const res = await createWorkspace({
                 name: name.trim() || undefined,
                 path: path.trim(),
+                allowConcurrentSessions: allowConcurrentSessions,
             });
             if ('error' in res && res.error) {
                 setErrorMessage(res.error);
@@ -146,7 +151,7 @@ export function useWorkspacePageState() {
                 closeDialog();
             }
         }
-    }, [closeDialog, createWorkspace, editingWorkspace, name, path, updateWorkspace]);
+    }, [allowConcurrentSessions, closeDialog, createWorkspace, editingWorkspace, name, path, updateWorkspace]);
 
     const confirmDelete = useCallback(async () => {
         if (!deletingWorkspace) return;
@@ -217,6 +222,8 @@ export function useWorkspacePageState() {
         setName: setName,
         path: path,
         setPath: setPath,
+        allowConcurrentSessions: allowConcurrentSessions,
+        setAllowConcurrentSessions: setAllowConcurrentSessions,
         errorMessage: errorMessage,
         isSaving: isSaving,
         isDeleting: isDeleting,

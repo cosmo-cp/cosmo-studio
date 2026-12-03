@@ -153,8 +153,8 @@ export function getSettingsItemHref(slug: SettingsSectionSlug): string {
 }
 
 export function isSettingsItemActive(pathname: string, slug: string): boolean {
-    if (slug === 'provider') {
-        return pathname === '/settings/provider' || pathname === '/settings';
+    if (slug === 'provider' && (pathname === '/settings' || pathname === '/settings/')) {
+        return true;
     }
     return pathname === `/settings/${slug}` || pathname.startsWith(`/settings/${slug}/`);
 }

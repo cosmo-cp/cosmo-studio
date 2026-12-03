@@ -1,6 +1,5 @@
 'use client';
 
-import { ModelSelectorLogo } from '@/components/provider-logo';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import {
     DropdownMenu,
@@ -118,8 +117,8 @@ export function IntelligenceSelector({
 
     const buttonClass = (selected: boolean) => {
         return selected
-            ? 'h-7 rounded-md bg-background px-2.5 text-xs font-medium text-foreground shadow-xs'
-            : 'h-7 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground';
+            ? 'h-7 rounded-md bg-background px-2.5 text-xs font-medium text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+            : 'h-7 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
     };
     return (
         <>
@@ -248,14 +247,14 @@ export function IntelligenceSelector({
                                                     <CommandItem
                                                         key={model.modelId}
                                                         value={`${provider.name} ${model.name} ${model.modelId}`}
+                                                        className="rounded-md [&>svg:last-child]:hidden"
                                                         onSelect={() => {
                                                             onChange(id);
                                                             if (reasoning) setChoosingModel(false);
                                                             else setModelOpen(false);
                                                         }}
                                                     >
-                                                        <ModelSelectorLogo provider={provider.type.toString()} />
-                                                        <span>{model.name}</span>
+                                                        <span className="min-w-0 flex-1 truncate">{model.name}</span>
                                                         {value === id ? <CheckIcon className="ml-auto size-4" /> : null}
                                                     </CommandItem>
                                                 );
@@ -342,13 +341,14 @@ export function IntelligenceSelector({
                                             <CommandItem
                                                 key={agent.id}
                                                 value={agent.name}
+                                                className="mx-1 rounded-md [&>svg:last-child]:hidden"
                                                 disabled={!agent.enabled}
                                                 onSelect={() => {
                                                     onChange(`agent:${agent.id}`);
                                                     updateChoosingAgent(false);
                                                 }}
                                             >
-                                                <span>{agent.name}</span>
+                                                <span className="min-w-0 flex-1 truncate">{agent.name}</span>
                                                 {value === `agent:${agent.id}` && (
                                                     <CheckIcon className="ml-auto size-4" />
                                                 )}

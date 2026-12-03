@@ -13,6 +13,7 @@ const mockWorkspace1: Workspace = {
     name: 'Workspace Alpha',
     canonicalPath: '/path/to/alpha',
     rawPath: '~/alpha',
+    allowConcurrentSessions: false,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
 };
@@ -24,6 +25,7 @@ const mockWorkspace2: Workspace = {
     name: 'Workspace Beta',
     canonicalPath: '/path/to/beta',
     rawPath: '/path/to/beta',
+    allowConcurrentSessions: false,
     createdAt: new Date('2026-01-02'),
     updatedAt: new Date('2026-01-02'),
 };
@@ -76,6 +78,7 @@ describe('useWorkspacePageState', () => {
                         name: input.name ?? 'test',
                         canonicalPath: input.path,
                         rawPath: input.path,
+                        allowConcurrentSessions: false,
                         createdAt: new Date(),
                         updatedAt: new Date(),
                     };
@@ -114,6 +117,7 @@ describe('useWorkspacePageState', () => {
 
         expect(createdInput).toEqual({
             name: 'My Project',
+            allowConcurrentSessions: false,
             path: '/Users/dev/project',
         });
         expect(result.current.isDialogOpen).toBe(false);
@@ -169,7 +173,8 @@ describe('useWorkspacePageState', () => {
             id: mockWorkspace1.id,
             input: {
                 name: 'Updated Alpha',
-                path: '/path/to/alpha',
+                allowConcurrentSessions: false,
+                path: undefined,
             },
         });
         expect(result.current.isDialogOpen).toBe(false);

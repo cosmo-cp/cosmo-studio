@@ -66,6 +66,7 @@ export const message = pgTable(
         text: text('text'),
         reasoning: text('reasoning'),
         modelIdentifier: text('modelIdentifier'),
+        personaName: text('personaName'),
         createdAt: timestamp('createdAt').notNull().defaultNow(),
     },
     (table) => {

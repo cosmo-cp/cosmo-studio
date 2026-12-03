@@ -64,6 +64,7 @@ describe('ChatStreamingService workspace coordination', () => {
     let workspaceLockService: WorkspaceExecutionLockService;
     let mockWorkspaceService: Record<string, unknown>;
     let mockGuardrailsService: Record<string, unknown>;
+    let skills: { getAllSkills: ReturnType<typeof vi.fn> };
 
     beforeEach(() => {
         vi.clearAllMocks();
@@ -104,6 +105,7 @@ describe('ChatStreamingService workspace coordination', () => {
         };
         workspaceLockService = new WorkspaceExecutionLockService();
         mockWorkspaceService = {
+            getByCanonicalPath: vi.fn().mockResolvedValue(undefined),
             get: vi.fn().mockResolvedValue({
                 id: 'ws-1',
                 canonicalPath: '/canonical/workspace/dir',
@@ -114,6 +116,7 @@ describe('ChatStreamingService workspace coordination', () => {
             }),
         };
 
+        skills = { getAllSkills: vi.fn().mockResolvedValue([]) };
         service = new ChatStreamingService(
             mockModelProviderService as unknown as ModelProviderService,
             mockMessageService as unknown as MessageService,
@@ -125,6 +128,62 @@ describe('ChatStreamingService workspace coordination', () => {
             workspaceLockService,
             mockWorkspaceService as unknown as WorkspaceService,
             mockGuardrailsService as unknown as GuardrailsService,
+            skills as never,
+        );
+    });
+
+    it.each([
+        ['all skills', undefined, undefined, ['Alpha body', 'Beta body']],
+        ['selected skills', { skills: ['beta'], toolAccessMode: 'all' }, 'p', ['Beta body']],
+        ['empty persona', { skills: [], toolAccessMode: 'all' }, 'p', []],
+        ['missing persona', undefined, 'p', []],
+    ])('sends %s to each agent turn without changing saved messages', async (_label, persona, personaId, expected) => {
+        skills.getAllSkills.mockResolvedValue([
+            { name: 'alpha', description: 'A', path: '/skills/alpha', content: 'Alpha body' },
+            { name: 'beta', description: 'B', path: '/skills/beta', content: 'Beta body' },
+        ]);
+        mockPersonaService.getById = vi.fn().mockResolvedValue(persona);
+        ai.convertToModelMessages.mockResolvedValueOnce([
+            { role: 'user', content: _label === 'selected skills' ? 'Hello' : [{ type: 'text', text: 'Hello' }] },
+        ]);
+        ai.streamText.mockReturnValue({ stream: 'mock-stream' });
+        await service.createMessageStream(
+            {
+                chatId: 'chat-1',
+                runtime: 'agent',
+                agentId: 'agent',
+                personaId: personaId,
+                messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'Hello' }] }],
+            } as ChatSendMessageArgs,
+            new AbortController().signal,
+        );
+        const messages = (ai.streamText.mock.calls[0][0] as { messages: unknown }).messages;
+        const serialized = JSON.stringify(messages);
+        for (const body of ['Alpha body', 'Beta body']) {
+            if (expected.includes(body)) expect(serialized).toContain(body);
+            else expect(serialized).not.toContain(body);
+        }
+        expect(serialized).toContain('Hello');
+        if (expected.includes('Beta body')) expect(serialized).toContain('/skills/beta');
+        expect(mockMessageService.createMessage).toHaveBeenCalledWith(expect.objectContaining({ text: 'Hello' }));
+    });
+
+    it('does not read or attach skills for a model chat', async () => {
+        mockModelProviderService.getModelProviderRegistry = vi.fn().mockResolvedValue({ languageModel: vi.fn() });
+        ai.convertToModelMessages.mockResolvedValueOnce([{ role: 'user', content: 'Hello' }]);
+        ai.streamText.mockReturnValue({ stream: 'mock-stream' });
+        await service.createMessageStream(
+            {
+                chatId: 'chat-1',
+                runtime: 'model',
+                modelIdentifier: 'p:m',
+                messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'Hello' }] }],
+            } as ChatSendMessageArgs,
+            new AbortController().signal,
+        );
+        expect(skills.getAllSkills).not.toHaveBeenCalled();
+        expect(ai.streamText).toHaveBeenCalledWith(
+            expect.objectContaining({ messages: [{ role: 'user', content: 'Hello' }] }),
         );
     });
 
@@ -133,6 +192,7 @@ describe('ChatStreamingService workspace coordination', () => {
         mockModelProviderService.getModelProviderRegistry = vi.fn().mockResolvedValue({ languageModel: languageModel });
         mockPersonaService.getById = vi.fn().mockResolvedValue({
             modelIdentifier: 'provider:model',
+            name: 'Researcher',
             systemPrompt: 'Persona instructions',
             toolAccessMode: 'custom',
             allowedMcpServers: ['server-1'],
@@ -148,6 +208,15 @@ describe('ChatStreamingService workspace coordination', () => {
             } as ChatSendMessageArgs,
             new AbortController().signal,
         );
+        const streamOptions = ai.streamText.mock.calls[0][0] as {
+            onFinish: (result: { text: string }) => Promise<void>;
+        };
+        await streamOptions.onFinish({ text: 'Answer' });
+        expect(mockMessageService.createMessage).toHaveBeenCalledWith(
+            expect.objectContaining({ role: 'assistant', personaName: 'Researcher' }),
+        );
+        const uiOptions = ai.toUIMessageStream.mock.calls[0][0] as unknown as { messageMetadata: () => unknown };
+        expect(uiOptions.messageMetadata()).toEqual({ modelId: 'provider:model', personaName: 'Researcher' });
         expect(languageModel).toHaveBeenCalledWith('provider:model');
         expect(mockMcpClientManager.getAllTools).toHaveBeenCalledWith(['server-1']);
         expect(ai.streamText).toHaveBeenCalledWith(expect.objectContaining({ instructions: 'Persona instructions' }));
@@ -275,6 +344,7 @@ describe('ChatStreamingService workspace coordination', () => {
             } as ChatSendMessageArgs,
             new AbortController().signal,
         );
+        expect(mockAcpAgentRuntimeService.createProvider).toHaveBeenCalledWith('a', null, 'chat-1', null, undefined);
         expect(mockAcpAgentRuntimeService.setThoughtOption).toHaveBeenCalledWith(provider, {
             id: 'thought',
             value: 'max',
@@ -344,7 +414,7 @@ describe('ChatStreamingService workspace coordination', () => {
             'agent-1',
             '/canonical/workspace/dir',
             'chat-1',
-            undefined,
+            null,
             undefined,
         );
         // Lock should be released on finish
@@ -396,6 +466,105 @@ describe('ChatStreamingService workspace coordination', () => {
         await expect(service.createMessageStream(args, new AbortController().signal)).rejects.toThrow('startup failed');
         expect(workspaceLockService.isWorkspaceBusy('/canonical/workspace/dir')).toBe(false);
         expect(cleanup).toHaveBeenCalledTimes(failure === 'model' ? 1 : 0);
+    });
+
+    it.each([true, false])(
+        'allows two active chats when concurrency is enabled (initially enabled: %s)',
+        async (initiallyEnabled) => {
+            let enabled = initiallyEnabled;
+            mockWorkspaceService.get = vi.fn().mockImplementation(async () => {
+                return {
+                    id: 'ws-1',
+                    canonicalPath: '/canonical/workspace/dir',
+                    allowConcurrentSessions: enabled,
+                };
+            });
+            ai.streamText.mockReturnValue({ stream: 'mock-stream' });
+            const first = new AbortController();
+            const second = new AbortController();
+            const args: ChatSendMessageArgs = {
+                chatId: 'chat-1',
+                messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+                streamChannel: 'stream-1',
+                runtime: 'agent',
+                agentId: 'agent-1',
+                workspaceId: 'ws-1',
+            };
+            await service.createMessageStream(args, first.signal);
+            enabled = true;
+            await service.createMessageStream({ ...args, chatId: 'chat-2', streamChannel: 'stream-2' }, second.signal);
+            expect(mockAcpAgentRuntimeService.createProvider).toHaveBeenCalledTimes(2);
+            first.abort();
+            expect(workspaceLockService.isWorkspaceBusy('/canonical/workspace/dir')).toBe(true);
+            second.abort();
+            expect(workspaceLockService.isWorkspaceBusy('/canonical/workspace/dir')).toBe(false);
+        },
+    );
+
+    it('allows option discovery for an active chat in a concurrent workspace without releasing its lease', async () => {
+        mockWorkspaceService.get = vi.fn().mockResolvedValue({
+            id: 'ws-1',
+            canonicalPath: '/canonical/workspace/dir',
+            allowConcurrentSessions: true,
+        });
+        ai.streamText.mockReturnValue({ stream: 'mock-stream' });
+        const abort = new AbortController();
+        await service.createMessageStream(
+            {
+                chatId: 'chat-1',
+                messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+                streamChannel: 'stream-1',
+                runtime: 'agent',
+                agentId: 'agent-1',
+                workspaceId: 'ws-1',
+            },
+            abort.signal,
+        );
+        await service.getAgentThoughtOptions({
+            chatId: 'chat-1',
+            agentId: 'agent-1',
+            workspaceId: 'ws-1',
+            cwd: null,
+            personaId: null,
+        });
+        expect(workspaceLockService.isWorkspaceBusy('/canonical/workspace/dir')).toBe(true);
+        abort.abort();
+        expect(workspaceLockService.isWorkspaceBusy('/canonical/workspace/dir')).toBe(false);
+    });
+
+    it('allows concurrent chats and option discovery when the agent specifies only a directory', async () => {
+        const canonicalPath = '/canonical/workspace/dir';
+        const rawPath = '/alias/workspace';
+        mockWorkspaceService.getByCanonicalPath = vi.fn().mockImplementation(async (path: string) => {
+            return path === canonicalPath
+                ? { id: 'ws-1', canonicalPath: canonicalPath, allowConcurrentSessions: true }
+                : undefined;
+        });
+        ai.streamText.mockReturnValue({ stream: 'mock-stream' });
+        const first = new AbortController();
+        const second = new AbortController();
+        const args: ChatSendMessageArgs = {
+            chatId: 'chat-1',
+            messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+            streamChannel: 'stream-1',
+            runtime: 'agent',
+            agentId: 'agent-1',
+            agentCwd: rawPath,
+        };
+        await service.createMessageStream(args, first.signal);
+        await service.getAgentThoughtOptions({
+            chatId: 'chat-2',
+            agentId: 'agent-1',
+            workspaceId: null,
+            cwd: rawPath,
+            personaId: null,
+        });
+        await service.createMessageStream({ ...args, chatId: 'chat-2', streamChannel: 'stream-2' }, second.signal);
+        expect(mockAcpAgentRuntimeService.createProvider).toHaveBeenCalledTimes(3);
+        first.abort();
+        expect(workspaceLockService.isWorkspaceBusy(canonicalPath)).toBe(true);
+        second.abort();
+        expect(workspaceLockService.isWorkspaceBusy(canonicalPath)).toBe(false);
     });
 
     it('rejects agent execution when workspace is busy', async () => {

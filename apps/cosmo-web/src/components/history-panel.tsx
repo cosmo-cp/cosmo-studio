@@ -36,6 +36,7 @@ interface HistoryPanelProps<TItem> {
     getItemKey: (item: TItem) => Key;
     items: TItem[];
     renderPreview: (item: TItem) => HistoryPanelPreview;
+    wrapPreview?: (item: TItem, preview: ReactNode) => ReactNode;
     searchAriaLabel: string;
     searchPlaceholder: string;
     title: string;
@@ -51,6 +52,7 @@ export function HistoryPanel<TItem>({
     getItemKey,
     items,
     renderPreview,
+    wrapPreview,
     searchAriaLabel,
     searchPlaceholder,
     title,
@@ -134,15 +136,23 @@ export function HistoryPanel<TItem>({
                                                     const preview = renderPreview(item);
                                                     return (
                                                         <div key={getItemKey(item)}>
-                                                            <HistoryPreviewItem
-                                                                className={preview.className}
-                                                                footerTrailing={preview.footerTrailing}
-                                                                headerTrailing={preview.headerTrailing}
-                                                                onSelect={preview.onSelect}
-                                                                selected={preview.selected}
-                                                                summary={preview.summary}
-                                                                title={preview.title}
-                                                            />
+                                                            {(
+                                                                wrapPreview ??
+                                                                ((_item, preview) => {
+                                                                    return preview;
+                                                                })
+                                                            )(
+                                                                item,
+                                                                <HistoryPreviewItem
+                                                                    className={preview.className}
+                                                                    footerTrailing={preview.footerTrailing}
+                                                                    headerTrailing={preview.headerTrailing}
+                                                                    onSelect={preview.onSelect}
+                                                                    selected={preview.selected}
+                                                                    summary={preview.summary}
+                                                                    title={preview.title}
+                                                                />,
+                                                            )}
                                                         </div>
                                                     );
                                                 })}
@@ -155,15 +165,23 @@ export function HistoryPanel<TItem>({
 
                                     return (
                                         <div key={getItemKey(item)}>
-                                            <HistoryPreviewItem
-                                                className={preview.className}
-                                                footerTrailing={preview.footerTrailing}
-                                                headerTrailing={preview.headerTrailing}
-                                                onSelect={preview.onSelect}
-                                                selected={preview.selected}
-                                                summary={preview.summary}
-                                                title={preview.title}
-                                            />
+                                            {(
+                                                wrapPreview ??
+                                                ((_item, preview) => {
+                                                    return preview;
+                                                })
+                                            )(
+                                                item,
+                                                <HistoryPreviewItem
+                                                    className={preview.className}
+                                                    footerTrailing={preview.footerTrailing}
+                                                    headerTrailing={preview.headerTrailing}
+                                                    onSelect={preview.onSelect}
+                                                    selected={preview.selected}
+                                                    summary={preview.summary}
+                                                    title={preview.title}
+                                                />,
+                                            )}
                                         </div>
                                     );
                                 })}

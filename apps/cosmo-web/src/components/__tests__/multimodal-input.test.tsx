@@ -372,8 +372,8 @@ describe('MultimodalInput', () => {
             enabled: true,
             defaultCwd: '/workspace',
             defaultWorkspaceId: null,
-            mcpServerIds: ['server-1'],
-        } as AcpAgentView;
+            mcpServerIds: [],
+        } as unknown as AcpAgentView;
         const server = { id: 'server-1', name: 'Server', enabled: true } as never;
         render(
             <TooltipProvider>
@@ -424,6 +424,66 @@ describe('MultimodalInput', () => {
                 }),
             );
         });
+    });
+
+    it('hides tool controls and ignores previous exclusions for a selected persona', async () => {
+        const user = userEvent.setup();
+        const sendMessage = vi.fn().mockResolvedValue(undefined);
+        const persona = buildPersona({ modelIdentifier: 'Primary Provider:model-a', toolAccessMode: 'none' });
+        const dataSource = createMockAppDataSource({
+            persona: {
+                getAll: async () => {
+                    return [persona];
+                },
+            },
+            mcpServer: {
+                getAll: async () => {
+                    return [{ id: 'server-1', name: 'Server', enabled: true }] as never;
+                },
+                getServerTools: async () => {
+                    return [{ name: 'read' }, { name: 'write' }];
+                },
+            },
+        });
+        function Composer() {
+            const [chat, setChat] = useState(buildChat());
+            return (
+                <MultimodalInput
+                    chat={chat}
+                    messages={[]}
+                    status="ready"
+                    sendMessage={sendMessage}
+                    onModelChange={vi.fn()}
+                    onAgentChange={vi.fn()}
+                    onPersonaChange={(id) => {
+                        setChat((current) => {
+                            return { ...current, selectedPersonaId: id };
+                        });
+                    }}
+                    onWebSearchChange={vi.fn()}
+                    selectedWebSearchOptionId={WEB_SEARCH_NONE_OPTION_ID}
+                />
+            );
+        }
+        render(
+            <TooltipProvider>
+                <StoreProvider appDataSource={dataSource}>
+                    <Composer />
+                </StoreProvider>
+            </TooltipProvider>,
+        );
+        const toolsButton = screen.getByRole('button', { name: /tools/i });
+        await user.click(toolsButton);
+        await user.click(await screen.findByRole('checkbox', { name: 'Server: write' }));
+        await user.click(toolsButton);
+        await user.click(screen.getByRole('button', { name: 'Persona' }));
+        await user.click(await screen.findByRole('menuitemradio', { name: persona.name }));
+        expect(screen.queryByRole('button', { name: /tools/i })).not.toBeInTheDocument();
+        await user.type(screen.getByRole('textbox'), 'Hello{Enter}');
+        await waitFor(() => {
+            expect(sendMessage).toHaveBeenCalled();
+        });
+        expect(sendMessage.mock.calls[0][1].metadata).not.toHaveProperty('mcpTools');
     });
 
     it('selects an agent or clears it from the Agent menu', async () => {
@@ -855,6 +915,60 @@ describe('MultimodalInput', () => {
         });
     });
 
+    it.each([
+        { current: 'ws-1', chatWorkspace: null, defaultWorkspace: null, expected: undefined },
+        { current: 'ws-1', chatWorkspace: null, defaultWorkspace: 'ws-2', expected: undefined },
+        { current: null, chatWorkspace: 'ws-1', defaultWorkspace: 'ws-2', expected: undefined },
+        { current: null, chatWorkspace: null, defaultWorkspace: 'ws-2', expected: 'ws-2' },
+    ])(
+        'preserves the current workspace when choosing an agent',
+        async ({ current, chatWorkspace, defaultWorkspace, expected }) => {
+            const user = userEvent.setup();
+            const onWorkspaceChange = vi.fn();
+            const onAgentChange = vi.fn();
+            const agent = {
+                id: 'agent-1',
+                name: 'Workspace Agent',
+                enabled: true,
+                defaultWorkspaceId: defaultWorkspace,
+                defaultCwd: null,
+            } as AcpAgentView;
+            render(
+                <TooltipProvider>
+                    <StoreProvider
+                        appDataSource={createMockAppDataSource({
+                            acpAgent: {
+                                getAll: async () => {
+                                    return [agent];
+                                },
+                            },
+                        })}
+                    >
+                        <MultimodalInput
+                            chat={buildChat({ workspaceId: chatWorkspace })}
+                            selectedWorkspaceId={current}
+                            onWorkspaceChange={onWorkspaceChange}
+                            hideWebSearchControls
+                            messages={[]}
+                            status="ready"
+                            sendMessage={vi.fn()}
+                            onModelChange={vi.fn()}
+                            onAgentChange={onAgentChange}
+                            onPersonaChange={vi.fn()}
+                            onWebSearchChange={vi.fn()}
+                            selectedWebSearchOptionId={WEB_SEARCH_NONE_OPTION_ID}
+                        />
+                    </StoreProvider>
+                </TooltipProvider>,
+            );
+            await user.click(screen.getByRole('button', { name: 'Agent' }));
+            await user.click(await screen.findByText('Workspace Agent'));
+            expect(onAgentChange).toHaveBeenLastCalledWith('agent-1', 'agent');
+            if (expected) expect(onWorkspaceChange).toHaveBeenCalledWith(expected);
+            else expect(onWorkspaceChange).not.toHaveBeenCalled();
+        },
+    );
+
     it('renders workspace selector and submits with workspaceId in agent mode', async () => {
         const user = userEvent.setup();
         const sendMessage = vi.fn(async () => {
@@ -890,6 +1004,7 @@ describe('MultimodalInput', () => {
             name: 'Project Alpha',
             canonicalPath: '/path/to/alpha',
             rawPath: '/path/to/alpha',
+            allowConcurrentSessions: false,
             createdAt: new Date(),
             updatedAt: new Date(),
         };
@@ -1025,6 +1140,7 @@ describe('MultimodalInput', () => {
             name: 'Project Locked',
             canonicalPath: '/path/to/locked',
             rawPath: '/path/to/locked',
+            allowConcurrentSessions: false,
             createdAt: new Date(),
             updatedAt: new Date(),
         };
@@ -1313,6 +1429,48 @@ describe('MultimodalInput', () => {
         expect(screen.queryByText('Effort')).not.toBeInTheDocument();
     });
 
+    it('shows workspace selection for agent personas but not model personas', async () => {
+        const agentPersona = buildPersona({ id: 'agent-persona', modelIdentifier: 'agent:agent-1' });
+        const modelPersona = buildPersona({ id: 'model-persona', modelIdentifier: 'Primary Provider:model-a' });
+        const dataSource = createMockAppDataSource({
+            persona: {
+                getAll: async () => {
+                    return [agentPersona, modelPersona];
+                },
+            },
+        });
+        const composer = (personaId: string) => {
+            return (
+                <TooltipProvider>
+                    <StoreProvider appDataSource={dataSource}>
+                        <MultimodalInput
+                            chat={buildChat({
+                                selectedPersonaId: personaId,
+                                selectedRuntime: 'agent',
+                                selectedAgentId: 'agent-1',
+                            })}
+                            hideAgentControls
+                            messages={[]}
+                            status="ready"
+                            sendMessage={vi.fn()}
+                            onModelChange={vi.fn()}
+                            onAgentChange={vi.fn()}
+                            onPersonaChange={vi.fn()}
+                            onWebSearchChange={vi.fn()}
+                            selectedWebSearchOptionId={WEB_SEARCH_NONE_OPTION_ID}
+                        />
+                    </StoreProvider>
+                </TooltipProvider>
+            );
+        };
+        const { rerender } = render(composer(agentPersona.id));
+        expect(await screen.findByRole('button', { name: 'Agent workspace' })).toBeInTheDocument();
+        rerender(composer(modelPersona.id));
+        await waitFor(() => {
+            expect(screen.queryByRole('button', { name: 'Agent workspace' })).not.toBeInTheDocument();
+        });
+    });
+
     it('switches across Persona (agent-backed), Agent, Model, and Persona on first click and opens each dropdown', async () => {
         const user = userEvent.setup();
         const agentPersona = buildPersona({
@@ -1425,6 +1583,7 @@ describe('MultimodalInput', () => {
         });
         expect(modelButton).toHaveAttribute('aria-pressed', 'false');
         expect(agentButton).toHaveAttribute('aria-pressed', 'false');
+        expect(screen.getByRole('button', { name: 'Agent workspace' })).toBeInTheDocument();
 
         // Open Persona menu first, then move directly to Agent in one click.
         await user.click(personaButton);

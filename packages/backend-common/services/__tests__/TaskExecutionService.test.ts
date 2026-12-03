@@ -47,6 +47,7 @@ describe('TaskExecutionService', () => {
     let mockMcpClientManager: Record<keyof McpClientManager, ReturnType<typeof vi.fn>>;
     let mockAcpAgentRuntimeService: Record<keyof AcpAgentRuntimeService, ReturnType<typeof vi.fn>>;
     let workspaceLockService: WorkspaceExecutionLockService;
+    let skills: { getAllSkills: ReturnType<typeof vi.fn> };
     let mockWorkspaceService: {
         get: ReturnType<typeof vi.fn>;
     };
@@ -115,6 +116,7 @@ describe('TaskExecutionService', () => {
             get: vi.fn().mockResolvedValue(undefined),
         };
 
+        skills = { getAllSkills: vi.fn().mockResolvedValue([]) };
         service = new TaskExecutionService(
             mockTaskService as unknown as TaskService,
             mockTaskCommentService as unknown as TaskCommentService,
@@ -123,6 +125,7 @@ describe('TaskExecutionService', () => {
             mockAcpAgentRuntimeService as unknown as AcpAgentRuntimeService,
             workspaceLockService,
             mockWorkspaceService as unknown as WorkspaceService,
+            skills as never,
         );
     });
 
@@ -171,6 +174,17 @@ describe('TaskExecutionService', () => {
             expect(() => {
                 return service.validateAndLockWorkspace(tempWorkspaceDir, 'task-2');
             }).toThrow('Workspace is currently busy running Task task-1.');
+        });
+
+        it('tracks concurrent tasks until each execution releases its lease', () => {
+            const canonical = service.validateAndLockWorkspace(tempWorkspaceDir, 'task-1', 'run-1', undefined, true);
+            service.validateAndLockWorkspace(tempWorkspaceDir, 'task-2', 'run-2', undefined, true);
+            // @ts-expect-error exercising cleanup ownership
+            service.releaseLock(canonical, 'task-1', 'run-1');
+            expect(service.isWorkspaceActive(tempWorkspaceDir)).toBe(true);
+            // @ts-expect-error exercising cleanup ownership
+            service.releaseLock(canonical, 'task-2', 'run-2');
+            expect(service.isWorkspaceActive(tempWorkspaceDir)).toBe(false);
         });
 
         it('preserves workspace lock when a stale execution attempts release with different executionId', () => {
@@ -386,6 +400,9 @@ describe('TaskExecutionService', () => {
                 previousTask: null,
             });
 
+            skills.getAllSkills.mockResolvedValue([
+                { name: 'alpha', description: 'A', path: '/skills/alpha', content: 'Skill body' },
+            ]);
             ai.generateText.mockResolvedValue({ text: 'ACP agent output' });
 
             await service.execute(agentTask.id);
@@ -397,6 +414,9 @@ describe('TaskExecutionService', () => {
                 agentTask.agentId,
                 fs.realpathSync(agentTask.workspacePath),
                 agentTask.id,
+            );
+            expect(ai.generateText).toHaveBeenCalledWith(
+                expect.objectContaining({ prompt: expect.stringContaining('Skill body') }),
             );
             expect(cleanupFn).toHaveBeenCalled();
             expect(mockTaskService.updateStatus).toHaveBeenCalledWith(agentTask.id, 'done');

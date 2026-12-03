@@ -71,6 +71,18 @@ describe('AppSidebar', () => {
         expect(screen.getByText('GU')).toBeInTheDocument();
     });
 
+    it.each([
+        ['/chat/', 'Chat'],
+        ['/tasks/', 'Tasks'],
+        ['/workflow/', 'Workflows'],
+        ['/settings/provider/', 'Settings'],
+    ])('highlights the active main menu item on %s', (pathname, label) => {
+        renderSidebar(pathname);
+        const activeLink = screen.getByRole('link', { name: label });
+        expect(activeLink).toHaveAttribute('data-active', 'true');
+        expect(activeLink).toHaveClass('!bg-blue-100/70', '!text-blue-700');
+    });
+
     it('marks settings active on settings pages', () => {
         renderSidebar('/settings/provider');
 

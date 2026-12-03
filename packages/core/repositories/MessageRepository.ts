@@ -34,6 +34,7 @@ export class MessageRepository {
                     text: newMessage.text,
                     reasoning: newMessage.reasoning,
                     modelIdentifier: newMessage.modelIdentifier,
+                    personaName: newMessage.personaName,
                     createdAt: now,
                 })
                 .returning();

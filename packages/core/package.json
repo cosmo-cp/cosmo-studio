@@ -18,6 +18,7 @@
         "fix": "biome check --write ."
     },
     "dependencies": {
+        "@ai-sdk/amazon-bedrock": "^5.0.120",
         "@ai-sdk/anthropic": "^4.0.92",
         "@ai-sdk/baseten": "^2.1.62",
         "@ai-sdk/cohere": "^4.0.72",

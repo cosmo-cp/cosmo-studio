@@ -30,6 +30,41 @@ class ResizeObserverMock {
 }
 
 describe('Messages', () => {
+    it('shows agent names for messages and a fallback for missing agents', async () => {
+        vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+        const appDataSource = createMockAppDataSource({
+            acpAgent: { getAll: vi.fn().mockResolvedValue([{ id: '123', name: 'Coding Agent' }]) },
+        });
+        const messages = [
+            {
+                id: 'one',
+                role: 'assistant',
+                metadata: { modelId: 'agent:123' },
+                parts: [{ type: 'text', text: 'First response' }],
+            },
+            {
+                id: 'two',
+                role: 'assistant',
+                metadata: { modelId: 'agent:missing', personaName: 'Researcher' },
+                parts: [{ type: 'text', text: 'Second response' }],
+            },
+            {
+                id: 'three',
+                role: 'assistant',
+                metadata: { modelId: 'provider:model-name' },
+                parts: [{ type: 'text', text: 'Third response' }],
+            },
+        ] as UIMessage[];
+        render(
+            <StoreProvider appDataSource={appDataSource}>
+                <Messages chatId="chat-1" messages={messages} status="ready" />
+            </StoreProvider>,
+        );
+        expect(await screen.findByText('Coding Agent')).toBeInTheDocument();
+        expect(screen.getByText('Researcher')).toBeInTheDocument();
+        expect(screen.getByText('model-name')).toBeInTheDocument();
+    });
+
     it('bounds the conversation and exposes a scrollable viewport', async () => {
         vi.stubGlobal('ResizeObserver', ResizeObserverMock);
 

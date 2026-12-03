@@ -15,7 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { useDeleteSkillMutation, useGetSkillsQuery, useUploadSkillMutation } from '@/features/skills/skills-api';
 import type { SkillManifest } from 'core/dto';
-import { BookOpen, Code, Sparkles, Terminal, Trash2, Upload } from 'lucide-react';
+import { BookOpen, Code, Terminal, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
 
 export default function SkillsSettingsPage() {
@@ -91,27 +91,24 @@ export default function SkillsSettingsPage() {
     };
 
     return (
-        <div className="flex h-full w-full flex-col overflow-y-auto p-4 space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex h-full w-full flex-col gap-4 overflow-y-auto p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
-                    <h3 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
-                        <Sparkles className="h-5 w-5 text-amber-500" />
-                        Skills Management
-                    </h3>
-                    <p className="text-xs text-muted-foreground mt-0.5">
+                    <h2 className="text-lg font-medium">Skills</h2>
+                    <p className="mt-1 text-xs text-muted-foreground">
                         Modular agent capabilities, architectural guidelines, and workflows that personas can possess.
                     </p>
                 </div>
                 <Button
                     type="button"
                     size="sm"
-                    className="h-8 gap-1.5 text-xs"
+                    className="self-start sm:self-auto"
                     onClick={() => {
                         return setIsUploadOpen(true);
                     }}
                 >
-                    <Upload className="h-3.5 w-3.5" />
-                    Upload Skill
+                    <Upload className="h-4 w-4" />
+                    <span>Upload skill</span>
                 </Button>
             </div>
 

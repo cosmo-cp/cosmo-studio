@@ -277,20 +277,32 @@ export function PersonaList() {
 
                         {/* INTELLIGENCE TAB */}
                         <TabsContent value="intelligence" className="space-y-4 pt-3">
-                            <p className="text-sm font-medium">Model or agent (required)</p>
-                            <div className="flex items-center gap-2">
-                                <IntelligenceSelector
-                                    providers={providers}
-                                    agents={agents}
-                                    value={modelIdentifier}
-                                    onChange={(value) => {
-                                        setModelIdentifier(value);
-                                        setReasoningEffort(null);
-                                    }}
-                                />
-                                <span className="text-sm">
-                                    {modelIdentifier ? intelligenceLabel(modelIdentifier) : 'Select a model or agent'}
-                                </span>
+                            <div className="space-y-2">
+                                <p className="text-sm font-medium">Model or agent (required)</p>
+                                <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
+                                    <div
+                                        className="inline-flex h-8 items-center gap-0.5 rounded-lg border bg-muted/40 p-0.5"
+                                        aria-label="Choose intelligence type"
+                                    >
+                                        <IntelligenceSelector
+                                            providers={providers}
+                                            agents={agents}
+                                            value={modelIdentifier}
+                                            onChange={(value) => {
+                                                setModelIdentifier(value);
+                                                setReasoningEffort(null);
+                                            }}
+                                        />
+                                    </div>
+                                    <div className="min-w-0 space-y-1" aria-live="polite">
+                                        <p className="text-xs text-muted-foreground">Selected intelligence</p>
+                                        <p className="break-words text-sm font-medium">
+                                            {modelIdentifier
+                                                ? intelligenceLabel(modelIdentifier)
+                                                : 'Select a model or agent'}
+                                        </p>
+                                    </div>
+                                </div>
                             </div>
                             {efforts.length > 0 && (
                                 <div className="space-y-2">

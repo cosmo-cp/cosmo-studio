@@ -1,3 +1,4 @@
+import { ModelProviderTypeEnum } from 'core/database/schema/modelProviderSchema';
 import type { ModelProviderCreateInput, ModelProviderLite, NewModel, ProviderWithModels } from 'core/dto';
 import { ModelProviderService } from 'core/services/ModelProviderService';
 import { CORETYPES } from 'core/types/types';
@@ -6,9 +7,16 @@ import { z } from 'zod';
 import { IpcController, IpcHandler } from '../ipc/Decorators';
 import { Controller } from './Controller';
 
-const modelProviderCreateInputSchema = z.custom<ModelProviderCreateInput>();
+const providerFields = {
+    type: z.enum(ModelProviderTypeEnum),
+    name: z.string().trim().min(1).max(256),
+    apiKey: z.string().max(16384),
+    apiUrl: z.string().max(2048).nullish(),
+    config: z.record(z.string().min(1).max(128), z.string().max(256)).optional(),
+};
+const modelProviderCreateInputSchema = z.strictObject(providerFields);
 const newModelsSchema = z.array(z.custom<NewModel>());
-const modelProviderUpdateSchema = z.custom<Partial<ModelProviderCreateInput>>();
+const modelProviderUpdateSchema = z.strictObject(providerFields).partial();
 
 @injectable()
 @IpcController('modelProvider')

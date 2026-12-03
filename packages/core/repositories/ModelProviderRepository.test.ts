@@ -50,6 +50,18 @@ describe('ModelProviderRepository', () => {
         await testDb.db.delete(modelProvider);
     });
 
+    it('persists provider configuration without exposing the API key', async () => {
+        const created = await repository.addProvider(
+            { name: 'Bedrock', type: ModelProviderTypeEnum.BEDROCK, apiKey: 'secret', config: { region: 'us-east-1' } },
+            [],
+        );
+        expect(created.config).toEqual({ region: 'us-east-1' });
+        const updated = await repository.updateProvider(created.id, { config: { region: 'eu-west-1' } });
+        expect(updated.config).toEqual({ region: 'eu-west-1' });
+        expect(Object.hasOwn(updated, 'apiKey')).toBe(false);
+        expect((await repository.findProviderById(created.id))?.config).toEqual({ region: 'eu-west-1' });
+    });
+
     it('adds providers with encrypted api keys and lists them with/without apiKey', async () => {
         const provider: ModelProviderCreateInput = {
             name: 'OpenAI',

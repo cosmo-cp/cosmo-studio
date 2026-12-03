@@ -43,9 +43,11 @@ function renderComponent(overrides = {}) {
     });
 
     return render(
-        <StoreProvider appDataSource={dataSource}>
-            <GuardrailsManagement />
-        </StoreProvider>,
+        <React.StrictMode>
+            <StoreProvider appDataSource={dataSource}>
+                <GuardrailsManagement />
+            </StoreProvider>
+        </React.StrictMode>,
     );
 }
 
@@ -102,6 +104,30 @@ describe('GuardrailsManagement Component', () => {
                 }),
             );
         });
+    });
+
+    it('saves the master switch once for each toggle in strict mode', async () => {
+        const saveMock = vi.fn().mockImplementation(async (input) => {
+            return { ...mockConfig, ...input };
+        });
+        renderComponent({ saveConfig: saveMock });
+        const toggle = screen.getByRole('switch', { name: /Toggle Master Guardrails Enforcement/i });
+        await waitFor(() => {
+            return expect(toggle).toBeChecked();
+        });
+        fireEvent.click(toggle);
+        await waitFor(() => {
+            return expect(saveMock).toHaveBeenCalledTimes(1);
+        });
+        await waitFor(() => {
+            return expect(toggle).not.toBeChecked();
+        });
+        expect(saveMock).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: false }));
+        fireEvent.click(toggle);
+        await waitFor(() => {
+            return expect(saveMock).toHaveBeenCalledTimes(2);
+        });
+        expect(saveMock).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: true }));
     });
 
     it('automatically saves when a switch is toggled', async () => {
