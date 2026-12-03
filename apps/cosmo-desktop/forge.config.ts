@@ -2,7 +2,6 @@ import fs from 'fs';
 import path from 'path';
 import { MakerDeb } from '@electron-forge/maker-deb';
 import { MakerRpm } from '@electron-forge/maker-rpm';
-import { MakerSquirrel } from '@electron-forge/maker-squirrel';
 import { MakerZIP } from '@electron-forge/maker-zip';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
 import { VitePlugin } from '@electron-forge/plugin-vite';
@@ -42,7 +41,7 @@ const config: ForgeConfig = {
     },
     rebuildConfig: {},
     makers: [
-        new MakerSquirrel({}),
+        { name: '@electron-forge/maker-squirrel', config: {} },
         new MakerZIP({}, ['darwin']),
         new MakerRpm({ options: { bin: executableName } }),
         new MakerDeb({
