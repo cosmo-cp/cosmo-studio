@@ -17,6 +17,7 @@
         "package": "cross-env NODE_ENV=production COSMO_RUNTIME_TARGET=electron electron-forge package",
         "make": "cross-env NODE_ENV=production COSMO_RUNTIME_TARGET=electron electron-forge make",
         "publish": "cross-env NODE_ENV=production COSMO_RUNTIME_TARGET=electron electron-forge publish",
+        "typecheck": "tsc --noEmit -p tsconfig.json",
         "lint": "biome lint .",
         "test": "vitest run",
         "test:coverage": "vitest run --coverage",

@@ -8,6 +8,7 @@ Follow the [repository agent guide](../../AGENTS.md). Read the [main process ove
 - Use `src/platform/` and `src/services/` for adapters that require Electron APIs, such as secret storage and folder picking.
 - Keep shared controllers and runtime orchestration in [backend-common](../../packages/backend-common/) and domain logic and persistence in [core](../../packages/core/). The renderer lives in [cosmo-web](../cosmo-web/).
 - Use `forge.config.ts` and the main and preload Vite configs for desktop packaging. The main build copies `packages/core/migrations/` into `.vite/build/migrations/core`. Keep the renderer export, preload output, and bundled migrations available at the paths used by startup.
+- Linux RPM make and release jobs use Ubuntu 24.04 because electron-installer-redhat's default spec is incompatible with newer RPM build directory layouts. Revisit this pin when the upstream installer fixes the issue.
 
 ## Renderer boundary and generated APIs
 

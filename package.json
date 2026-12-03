@@ -11,7 +11,7 @@
         "package": "turbo run package --filter=cosmo-desktop",
         "make": "turbo run make --filter=cosmo-desktop",
         "publish": "turbo run publish --filter=cosmo-desktop",
-        "typecheck": "tsc --noEmit -p apps/cosmo-desktop/tsconfig.json && tsc --noEmit -p apps/cosmo-http/tsconfig.json && tsc --noEmit -p packages/core/tsconfig.json && tsc --noEmit -p packages/contracts/tsconfig.json && tsc --noEmit -p packages/backend-common/tsconfig.json && tsc --noEmit -p packages/guardrails/tsconfig.json && tsc --noEmit --incremental false -p apps/cosmo-web/tsconfig.json && tsc --noEmit -p apps/cosmo-web/tsconfig.node.json",
+        "typecheck": "turbo run typecheck --concurrency=3",
         "lint": "turbo run lint && (cd scripts && biome lint .)",
         "fix": "turbo run fix && (cd scripts && biome check --write .)",
         "test": "turbo run test --concurrency=3",

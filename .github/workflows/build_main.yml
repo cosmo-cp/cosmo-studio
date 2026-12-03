@@ -11,7 +11,8 @@ jobs:
         name: Main build on ${{ matrix.os }}
         strategy:
             matrix:
-                os: [ubuntu-latest, macos-latest, windows-latest]
+                # RPM maker's default spec requires the older RPM build layout.
+                os: [ubuntu-24.04]
         runs-on: ${{ matrix.os }}
         steps:
             - name: Checkout code

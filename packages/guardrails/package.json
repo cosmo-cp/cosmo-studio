@@ -5,6 +5,7 @@
     "main": "./index.ts",
     "types": "./index.ts",
     "scripts": {
+        "typecheck": "tsc --noEmit -p tsconfig.json",
         "lint": "biome lint .",
         "test": "vitest run",
         "test:coverage": "vitest run --coverage",

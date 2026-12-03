@@ -126,6 +126,39 @@
                 "^build"
             ]
         },
+        "typecheck": {
+            "dependsOn": [
+                "^build"
+            ],
+            "outputs": []
+        },
+        "contracts#typecheck": {
+            "dependsOn": [
+                "^build",
+                "backend-common#build"
+            ],
+            "inputs": [
+                "$TURBO_DEFAULT$",
+                "$TURBO_ROOT$/scripts/**/*.ts",
+                "$TURBO_ROOT$/scripts/**/*.tsx",
+                "$TURBO_ROOT$/scripts/**/*.mts",
+                "$TURBO_ROOT$/scripts/**/*.cts"
+            ],
+            "outputs": []
+        },
+        "cosmo-web#typecheck": {
+            "dependsOn": [
+                "^build"
+            ],
+            "inputs": [
+                "$TURBO_DEFAULT$",
+                ".next/types/**",
+                ".next/dev/types/**",
+                "$TURBO_ROOT$/.vite/types/**",
+                "$TURBO_ROOT$/.vite/renderer/types/**"
+            ],
+            "outputs": []
+        },
         "dev": {
             "cache": false,
             "persistent": true

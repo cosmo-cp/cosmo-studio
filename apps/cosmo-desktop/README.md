@@ -31,3 +31,5 @@ Electron loads `apps/cosmo-desktop/.env` when started through the workspace comm
 Configure model provider API keys in the app’s provider settings.
 
 To build the static renderer and package the desktop app with Forge, run `pnpm run package` from the repository root. The package includes the shared [Core migrations](../../packages/core/migrations/) for database upgrades on startup.
+
+Linux RPM distributables in CI are built on Ubuntu 24.04. The default RPM maker template is incompatible with newer RPM build directory layouts; revisit the runner pin when the upstream installer fixes that issue. Local `pnpm run make` requires a compatible RPM environment as well.

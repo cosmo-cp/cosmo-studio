@@ -20,6 +20,8 @@ After installing dependencies with `pnpm install`, follow the [desktop setup](ap
 
 PR and main CI cache the pnpm store and Turbo task results separately for each runner OS, architecture, and Node version. Turbo hashes renderer environment inputs and workspace dependencies; Electron packaging and release publishing always run without task caching.
 
+Run `pnpm run typecheck` to check all workspace TypeScript configurations in parallel, or `pnpm --filter <workspace> run typecheck` for one workspace.
+
 For Amazon Bedrock, configure a Bedrock API key and AWS region in the app. The AWS account must have access to the selected models in that region.
 
 ## Download & Resources

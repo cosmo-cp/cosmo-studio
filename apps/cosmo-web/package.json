@@ -11,6 +11,7 @@
         "build:http": "cross-env NEXT_PUBLIC_COSMO_BACKEND=http NEXT_PUBLIC_COSMO_API_BASE=/api pnpm run build --webpack",
         "start": "next start",
         "download-provider-logos": "ts-node --project tsconfig.node.json scripts/download-provider-logos.ts",
+        "typecheck": "tsc --noEmit --incremental false -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
         "lint": "biome lint .",
         "test": "vitest run --config vitest.config.mts",
         "test:coverage": "vitest run --coverage --config vitest.config.mts",
