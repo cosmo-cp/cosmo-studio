@@ -12,7 +12,7 @@ jobs:
         strategy:
             matrix:
                 # RPM maker's default spec requires the older RPM build layout.
-                os: [ubuntu-24.04]
+                os: [ubuntu-24.04, macos-latest, windows-latest]]
         runs-on: ${{ matrix.os }}
         steps:
             - name: Checkout code
