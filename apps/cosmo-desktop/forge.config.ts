@@ -11,11 +11,12 @@ import { FuseV1Options, FuseVersion } from '@electron/fuses';
 import NextPlugin from './src/NextPlugin';
 
 const isMacSigning = process.env.ENABLE_MAC_SIGNING === 'true';
+const executableName = 'CosmoStudio';
 
 const config: ForgeConfig = {
     packagerConfig: {
         name: 'Cosmo Studio',
-        executableName: 'CosmoStudio', //Needed for linux
+        executableName: executableName,
         asar: true,
         icon: './icons/cosmo',
         appBundleId: 'com.cosmocp.cosmostudio',
@@ -43,9 +44,10 @@ const config: ForgeConfig = {
     makers: [
         new MakerSquirrel({}),
         new MakerZIP({}, ['darwin']),
-        new MakerRpm({}),
+        new MakerRpm({ options: { bin: executableName } }),
         new MakerDeb({
             options: {
+                bin: executableName,
                 icon: './icons/cosmo.png',
             },
         }),
