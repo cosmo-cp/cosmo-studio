@@ -17,9 +17,6 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^5.0.5
         version: 5.1.0(vitest@5.1.0)
-      glob:
-        specifier: 7.2.3
-        version: 7.2.3
       reflect-metadata:
         specifier: 0.2.2
         version: 0.2.2
@@ -117,6 +114,9 @@ importers:
       electron:
         specifier: ^45.1.0
         version: 45.2.1
+      electron-winstaller:
+        specifier: 5.4.4
+        version: 5.4.4
       superjson:
         specifier: ^2.2.6
         version: 2.2.6
@@ -7030,7 +7030,6 @@ snapshots:
       commander: 5.1.0
       glob: 7.2.3
       minimatch: 3.1.5
-    optional: true
 
   '@electron/asar@4.3.1':
     dependencies:
@@ -9447,8 +9446,7 @@ snapshots:
 
   commander@11.1.0: {}
 
-  commander@5.1.0:
-    optional: true
+  commander@5.1.0: {}
 
   commander@7.2.0: {}
 
@@ -9834,7 +9832,6 @@ snapshots:
       '@electron/windows-sign': 1.2.2
     transitivePeerDependencies:
       - supports-color
-    optional: true
 
   electron@45.2.1:
     dependencies:
@@ -10134,7 +10131,6 @@ snapshots:
       graceful-fs: 4.2.11
       jsonfile: 4.0.0
       universalify: 0.1.2
-    optional: true
 
   fs-extra@9.1.0:
     dependencies:
@@ -10539,7 +10535,6 @@ snapshots:
   jsonfile@4.0.0:
     optionalDependencies:
       graceful-fs: 4.2.11
-    optional: true
 
   jsonfile@6.2.1:
     dependencies:
@@ -10676,8 +10671,7 @@ snapshots:
 
   lodash.debounce@4.0.8: {}
 
-  lodash@4.18.1:
-    optional: true
+  lodash@4.18.1: {}
 
   log-update@8.0.0:
     dependencies:
@@ -11238,7 +11232,6 @@ snapshots:
   mkdirp@0.5.6:
     dependencies:
       minimist: 1.2.8
-    optional: true
 
   motion-dom@14.9.0:
     dependencies:
@@ -11842,7 +11835,6 @@ snapshots:
   rimraf@2.6.3:
     dependencies:
       glob: 7.2.3
-    optional: true
 
   robust-predicates@3.0.3: {}
 
@@ -12158,7 +12150,6 @@ snapshots:
     dependencies:
       mkdirp: 0.5.6
       rimraf: 2.6.3
-    optional: true
 
   terminal-size@4.0.1: {}
 
@@ -12345,8 +12336,7 @@ snapshots:
 
   universal-user-agent@6.0.1: {}
 
-  universalify@0.1.2:
-    optional: true
+  universalify@0.1.2: {}
 
   universalify@2.0.1:
     optional: true

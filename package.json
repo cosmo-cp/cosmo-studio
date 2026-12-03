@@ -30,7 +30,6 @@
         "@biomejs/biome": "^2.6.9",
         "@types/node": "^26.6.6",
         "@vitest/coverage-v8": "^5.0.5",
-        "glob": "7.2.3",
         "reflect-metadata": "0.2.2",
         "ts-node": "^10.9.2",
         "tsconfig-paths": "^4.2.0",
