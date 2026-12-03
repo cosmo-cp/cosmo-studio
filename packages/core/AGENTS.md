@@ -21,3 +21,4 @@ This guide applies to the `core` workspace. Follow the [repository guide](../../
 - Run a targeted suite from the root with `pnpm --filter core test <file-or-pattern>`. Run the package suite and coverage with `pnpm --filter core test` and `pnpm --filter core test:coverage`.
 - For repository tests that exercise queries or constraints, use `createTestDb()` in `test-utils/testDb.ts` and close the database after the test. It applies the checked-in migrations to in-memory PGlite.
 - Cover domain edge cases and failed writes. Stub network and platform dependencies in service tests. Follow the repository-wide checks before landing code changes.
+- Keep filesystem and path assertions portable across macOS, Windows, and Linux, including platform-specific permission behavior.

@@ -127,8 +127,14 @@ describe('installAcpBinary', () => {
             'Agent',
             '1.0',
         );
-        expect((await stat(path.join(installed.directory, 'contents', 'helper'))).mode & 0o111).toBe(0o111);
-        expect((await stat(path.join(installed.directory, 'contents', 'data'))).mode & 0o111).toBe(0);
+        const helper = path.join(installed.directory, 'contents', 'helper');
+        const data = path.join(installed.directory, 'contents', 'data');
+        expect(await readFile(helper, 'utf8')).toBe('helper');
+        expect(await readFile(data, 'utf8')).toBe('data');
+        if (process.platform !== 'win32') {
+            expect((await stat(helper)).mode & 0o111).toBe(0o111);
+            expect((await stat(data)).mode & 0o111).toBe(0);
+        }
     });
 
     it.each(['traversal', 'symlink'])('rejects a ZIP containing %s entries', async (kind) => {

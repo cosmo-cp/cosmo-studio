@@ -220,6 +220,7 @@ We target **100%+ meaningful coverage** (branch + line) for new/changed code. â€
 
 ### What to test
 
+- Write tests with macOS, Windows, and Linux in mind. Use platform-aware paths and account for filesystem differences such as executable permissions; preserve meaningful assertions on each platform.
 - `packages/core`: pure unit tests for services/repositories (mock DB boundary or use ephemeral PGlite).
 - `packages/backend-common`: controller validation/streaming and shared service tests.
 - `packages/contracts`: contract generation & type alignment tests.

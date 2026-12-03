@@ -1,4 +1,4 @@
-import { homedir } from 'os';
+import { homedir, tmpdir } from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CosmoPaths } from '../CosmoPaths';
@@ -28,10 +28,11 @@ describe('CosmoPaths', () => {
     });
 
     it('respects COSMO_HOME override', () => {
-        process.env.COSMO_HOME = '/tmp/custom-cosmo';
-        expect(CosmoPaths.getHomeDir()).toBe('/tmp/custom-cosmo');
-        expect(CosmoPaths.getSkillsDir()).toBe('/tmp/custom-cosmo/skills');
-        expect(CosmoPaths.getAcpAgentsDir()).toBe('/tmp/custom-cosmo/acp-agents');
-        expect(CosmoPaths.getRuntimeDir('node')).toBe('/tmp/custom-cosmo/runtime/node');
+        const customHome = path.join(tmpdir(), 'custom-cosmo');
+        process.env.COSMO_HOME = customHome;
+        expect(CosmoPaths.getHomeDir()).toBe(path.resolve(customHome));
+        expect(CosmoPaths.getSkillsDir()).toBe(path.join(customHome, 'skills'));
+        expect(CosmoPaths.getAcpAgentsDir()).toBe(path.join(customHome, 'acp-agents'));
+        expect(CosmoPaths.getRuntimeDir('node')).toBe(path.join(customHome, 'runtime', 'node'));
     });
 });
