@@ -33,6 +33,14 @@ jobs:
             - name: Install dependencies
               run: pnpm install --frozen-lockfile
 
+            - name: Restore Turbo cache
+              uses: actions/cache@v4
+              with:
+                  path: .turbo/cache
+                  key: turbo-v1-${{ runner.os }}-${{ runner.arch }}-node-26.13.0-${{ github.run_id }}-${{ github.run_attempt }}
+                  restore-keys: |
+                      turbo-v1-${{ runner.os }}-${{ runner.arch }}-node-26.13.0-
+
             - name: Check TypeScript
               run: pnpm run typecheck
 

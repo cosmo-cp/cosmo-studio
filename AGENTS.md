@@ -182,6 +182,7 @@ For renderer-specific implementation conventions, see the [Cosmo Web agent guide
 - `pnpm run test` / `pnpm run test:coverage` — Run Vitest suites across all workspaces via Turborepo. Use each workspace’s `test:watch` script for watch mode.
 - `pnpm run package` / `pnpm run make` / `pnpm run publish` — Build Electron renderer then package/make/publish via Electron Forge.
 - `./pre-pr-checks.sh [--skip-install]` — Run local equivalents of the PR and main CI checks on the current platform, including unsigned package and make builds. By default it installs from the frozen pnpm lockfile.
+- PR and main CI persist `.turbo/cache` by OS, architecture, and Node version. Declare build-affecting environment variables and non-workspace inputs in `turbo.json`; renderer `.env*` files are build inputs. Keep Electron package/make and publishing uncached, and never cache credentials.
 
 ### Workspace commands from the repository root
 

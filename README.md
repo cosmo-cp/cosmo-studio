@@ -18,6 +18,8 @@ Cosmo Studio is a local-first AI workspace and chat application for Windows, mac
 
 After installing dependencies with `pnpm install`, follow the [desktop setup](apps/cosmo-desktop/README.md#run-and-package) or [HTTP setup](apps/cosmo-http/README.md#run-locally) for app-specific environment configuration and launch commands. Configure model provider credentials in the app.
 
+PR and main CI cache the pnpm store and Turbo task results separately for each runner OS, architecture, and Node version. Turbo hashes renderer environment inputs and workspace dependencies; Electron packaging and release publishing always run without task caching.
+
 For Amazon Bedrock, configure a Bedrock API key and AWS region in the app. The AWS account must have access to the selected models in that region.
 
 ## Download & Resources
