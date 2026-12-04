@@ -92,9 +92,11 @@ function CreateTaskForm({
         : (workspaces.find((workspace) => {
               return workspace.id === workspaceId;
           })?.canonicalPath ?? '');
-    const canSubmit = Boolean(
-        title.trim() && description.trim() && (targetWorkspaceId || targetPath) && (agent || model) && !isSubmitting,
-    );
+    const execution = agent
+        ? { runtime: 'agent' as const, provider: null, modelId: null, agentId: agent.id }
+        : model && { runtime: 'model' as const, provider: model.provider, modelId: model.modelId, agentId: null };
+    const canSubmit =
+        execution && Boolean(title.trim() && description.trim() && (targetWorkspaceId || targetPath) && !isSubmitting);
 
     // Keep the draft available until the caller closes the dialog after a successful create.
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -106,10 +108,7 @@ function CreateTaskForm({
             description: description.trim(),
             workspaceId: targetWorkspaceId ?? undefined,
             workspacePath: targetPath,
-            runtime: agent ? 'agent' : 'model',
-            provider: agent ? null : (model?.provider ?? null),
-            modelId: agent ? null : (model?.modelId ?? null),
-            agentId: agent?.id ?? null,
+            ...execution,
         });
     };
 

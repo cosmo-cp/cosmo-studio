@@ -608,6 +608,36 @@ describe('CreateTaskDialog', () => {
         expect(screen.queryByRole('textbox', { name: 'Workspace path' })).not.toBeInTheDocument();
     });
 
+    it('shows the model ID if unnamed and blocks submission while creating', async () => {
+        const onSubmit = vi.fn();
+        const provider = {
+            ...mockProvider,
+            models: [{ ...mockProvider.models[0], name: '' }],
+        };
+        render(
+            <StoreProvider appDataSource={createMockAppDataSource()}>
+                <CreateTaskDialog
+                    open
+                    onOpenChange={vi.fn()}
+                    onSubmit={onSubmit}
+                    providers={[provider]}
+                    agents={[]}
+                    isSubmitting
+                />
+            </StoreProvider>,
+        );
+        expect(screen.getByText(mockProvider.models[0].modelId)).toBeVisible();
+        fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'New task' } });
+        fireEvent.change(screen.getByRole('textbox', { name: 'Instructions' }), { target: { value: 'Verify it' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Enter a folder path' }));
+        fireEvent.change(screen.getByRole('textbox', { name: 'Workspace path' }), { target: { value: '/workspace' } });
+
+        const submit = await screen.findByRole('button', { name: 'Creating…' });
+        expect(submit).toBeDisabled();
+        fireEvent.submit(submit.closest('form')!);
+        expect(onSubmit).not.toHaveBeenCalled();
+    });
+
     it('requires an execution choice and offers agent setup when none exist', async () => {
         render(
             <StoreProvider appDataSource={createMockAppDataSource()}>
