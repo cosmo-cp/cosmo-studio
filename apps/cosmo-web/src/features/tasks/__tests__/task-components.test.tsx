@@ -29,6 +29,7 @@ const mockTaskA: Task = {
     agentId: null,
     status: 'not_started',
     nextTaskId: null,
+    scheduledAt: null,
     closedAt: null,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
@@ -48,6 +49,7 @@ const mockTaskB: Task = {
     agentId: '33333333-3333-4333-8333-333333333333',
     status: 'in_progress',
     nextTaskId: null,
+    scheduledAt: null,
     closedAt: null,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
@@ -90,6 +92,13 @@ const mockSystemComment: TaskComment = {
 };
 
 describe('TaskStatusBadge', () => {
+    it('shows whether a pending schedule is upcoming or due', () => {
+        const { rerender } = render(<TaskStatusBadge status="not_started" scheduledAt={new Date('2099-01-01')} />);
+        expect(screen.getByText('Scheduled')).toBeInTheDocument();
+        rerender(<TaskStatusBadge status="not_started" scheduledAt={new Date(0)} />);
+        expect(screen.getByText('Waiting to start')).toBeInTheDocument();
+    });
+
     it('renders correct labels for all statuses', () => {
         const { rerender } = render(<TaskStatusBadge status="not_started" />);
         expect(screen.getByText('Not Started')).toBeInTheDocument();
@@ -120,7 +129,7 @@ describe('TaskList', () => {
 
         render(
             <TaskList
-                tasks={[mockTaskA, mockTaskB]}
+                tasks={[mockTaskA, { ...mockTaskB, scheduledAt: new Date(0) }]}
                 selectedTaskId={mockTaskA.id}
                 searchQuery=""
                 statusFilter="all"
@@ -133,6 +142,8 @@ describe('TaskList', () => {
 
         expect(screen.getByText('Task Alpha')).toBeInTheDocument();
         expect(screen.getByText('Task Beta')).toBeInTheDocument();
+        expect(screen.getByText('Waiting to start')).toBeInTheDocument();
+        expect(screen.getByRole('time')).toHaveAttribute('datetime', new Date(0).toISOString());
 
         // Click create button
         fireEvent.click(screen.getByTestId('create-task-btn'));
@@ -188,6 +199,28 @@ describe('TaskDetail', () => {
         );
 
         expect(screen.getByText('No Task Selected')).toBeInTheDocument();
+    });
+
+    it('shows the scheduled date and disables manual execution while pending', () => {
+        const scheduledAt = new Date('2099-01-01T14:00:00Z');
+        render(
+            <TaskDetail
+                task={{ ...mockTaskA, scheduledAt: scheduledAt, nextTask: null, previousTask: null }}
+                comments={[]}
+                onExecute={vi.fn()}
+                onCancel={vi.fn()}
+                onClose={vi.fn()}
+                onOverrideStatus={vi.fn()}
+                onSelectTask={vi.fn()}
+                onOpenLinkDialog={vi.fn()}
+                onUnlinkTask={vi.fn()}
+                onAddComment={vi.fn()}
+            />,
+        );
+
+        expect(screen.getByText('Scheduled')).toBeInTheDocument();
+        expect(screen.getByRole('time')).toHaveAttribute('datetime', scheduledAt.toISOString());
+        expect(screen.getByRole('button', { name: 'Run Task' })).toBeDisabled();
     });
 
     it('renders task details, actions, and responds to click events', async () => {
@@ -266,6 +299,7 @@ describe('TaskLinkCard', () => {
                 modelId: null,
                 agentId: null,
                 nextTaskId: mockTaskA.id,
+                scheduledAt: null,
                 closedAt: null,
                 createdAt: new Date('2026-01-01'),
                 updatedAt: new Date('2026-01-01'),
@@ -473,6 +507,45 @@ describe('CreateTaskDialog', () => {
                 runtime: 'model',
                 provider: mockProvider.name,
                 modelId: mockProvider.models[0].modelId,
+            }),
+        );
+    });
+
+    it('requires a future local date and sends its instant when scheduling a new task', () => {
+        const onSubmit = vi.fn().mockResolvedValue(undefined);
+        render(
+            <StoreProvider appDataSource={createMockAppDataSource()}>
+                <CreateTaskDialog
+                    open
+                    onOpenChange={vi.fn()}
+                    onSubmit={onSubmit}
+                    providers={[mockProvider]}
+                    agents={[]}
+                />
+            </StoreProvider>,
+        );
+        fireEvent.change(screen.getByTestId('task-title-input'), { target: { value: 'Scheduled task' } });
+        fireEvent.change(screen.getByTestId('task-description-input'), { target: { value: 'Instructions' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Enter a folder path' }));
+        fireEvent.change(screen.getByRole('textbox', { name: 'Workspace path' }), {
+            target: { value: '/tmp/workspace' },
+        });
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Schedule start' }));
+
+        const submit = screen.getByRole('button', { name: 'Schedule task' });
+        const dateField = screen.getByLabelText('Start date and time');
+        expect(submit).toBeDisabled();
+        fireEvent.change(dateField, { target: { value: '2000-01-01T13:30' } });
+        fireEvent.click(submit);
+        expect(screen.getByRole('alert')).toHaveTextContent('Choose a future date and time');
+        expect(onSubmit).not.toHaveBeenCalled();
+
+        fireEvent.change(dateField, { target: { value: '2099-01-01T13:30' } });
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        fireEvent.click(submit);
+        expect(onSubmit).toHaveBeenCalledWith(
+            expect.objectContaining({
+                scheduledAt: new Date('2099-01-01T13:30'),
             }),
         );
     });

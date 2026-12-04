@@ -50,6 +50,7 @@ async function bootstrap(): Promise<void> {
     }
 
     await app.listen(port, host);
+    taskExecutionService.startScheduledTasks();
     getCoreLogger().info(`Cosmo HTTP service listening at http://${host}:${port}`);
 }
 

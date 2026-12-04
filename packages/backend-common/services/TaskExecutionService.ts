@@ -19,6 +19,10 @@ import { AcpAgentRuntimeService } from './AcpAgentRuntimeService';
 import { buildAgentSkillInstructions } from './agentSkillInstructions';
 import { WorkspaceBusyError, WorkspaceExecutionLockService } from './WorkspaceExecutionLockService';
 
+const SCHEDULE_POLL_INTERVAL_MS = 1000;
+
+class InvalidTaskWorkspaceError extends Error {}
+
 const MAX_UPSTREAM_CONTEXT_CHARS = 8000; // ~2,000 tokens per Section 4.9
 
 @injectable()
@@ -56,14 +60,15 @@ export class TaskExecutionService {
         executionId: string = crypto.randomUUID(),
         abortSignal?: AbortSignal,
         allowConcurrent = false,
+        waitForWorkspace = false,
     ): string {
         if (!fs.existsSync(workspacePath)) {
-            throw new Error(`Workspace path does not exist: ${workspacePath}`);
+            throw new InvalidTaskWorkspaceError(`Workspace path does not exist: ${workspacePath}`);
         }
 
         const resolvedPath = path.resolve(workspacePath);
         if (isProtectedRoot(resolvedPath)) {
-            throw new Error(
+            throw new InvalidTaskWorkspaceError(
                 `Targeting sensitive system directory or credential root is not permitted: ${workspacePath}`,
             );
         }
@@ -76,7 +81,7 @@ export class TaskExecutionService {
         }
 
         if (isProtectedRoot(canonicalPath)) {
-            throw new Error(
+            throw new InvalidTaskWorkspaceError(
                 `Targeting sensitive system directory or credential root is not permitted: ${workspacePath}`,
             );
         }
@@ -84,7 +89,7 @@ export class TaskExecutionService {
         try {
             this.workspaceLockService.acquireLease(canonicalPath, 'task', taskId, abortSignal, allowConcurrent);
         } catch (err) {
-            if (err instanceof WorkspaceBusyError) {
+            if (err instanceof WorkspaceBusyError && !waitForWorkspace) {
                 getCoreLogger().warn('Workspace collision rejected:', {
                     taskId: taskId,
                     activeOwner: err.ownerId,
@@ -136,6 +141,70 @@ export class TaskExecutionService {
             throw new Error(`Task ${taskId} does not exist.`);
         }
 
+        if (targetTask.scheduledAt) {
+            throw new Error('This task is scheduled to start automatically.');
+        }
+
+        const started = await this.startTask(targetTask);
+        if (!started) {
+            throw new Error(`Task ${taskId} could not be started.`);
+        }
+        return started;
+    }
+
+    // Poll after startup and each completed sweep so delayed ticks never overlap.
+    public startScheduledTasks(): () => void {
+        let stopped = false;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+
+        const poll = async () => {
+            try {
+                const now = new Date();
+                for (const task of await this.taskService.listDue(now)) {
+                    if (stopped) break;
+                    try {
+                        await this.runScheduledTask(task, now);
+                    } catch (error) {
+                        getCoreLogger().error('Could not dispatch scheduled task:', task.id, error);
+                    }
+                }
+            } catch (error) {
+                getCoreLogger().error('Could not load scheduled tasks:', error);
+            } finally {
+                if (!stopped) timer = setTimeout(poll, SCHEDULE_POLL_INTERVAL_MS).unref();
+            }
+        };
+
+        void poll();
+        return () => {
+            stopped = true;
+            clearTimeout(timer);
+        };
+    }
+
+    // Leave a contended schedule eligible for the next sweep and record invalid paths as failures.
+    private async runScheduledTask(task: Task, now: Date): Promise<void> {
+        try {
+            await this.startTask(task, now);
+        } catch (error) {
+            if (error instanceof WorkspaceBusyError) return;
+            if (!(error instanceof InvalidTaskWorkspaceError)) throw error;
+
+            const failed = await this.taskService.consumeSchedule(task, now, 'failed');
+            if (failed) {
+                await this.taskCommentService.createComment({
+                    taskId: task.id,
+                    authorType: 'system',
+                    authorLabel: 'Cosmo System',
+                    content: error.message,
+                });
+            }
+        }
+    }
+
+    // Share workspace resolution and execution between manual runs and scheduled dispatch.
+    private async startTask(targetTask: Task, dueAt?: Date): Promise<Task | undefined> {
+        const taskId = targetTask.id;
         let targetWorkspacePath = targetTask.workspacePath;
         let allowConcurrent = false;
         if (targetTask.workspaceId) {
@@ -153,14 +222,21 @@ export class TaskExecutionService {
             taskId,
             executionId,
             abortController.signal,
-            allowConcurrent,
+            dueAt ? false : allowConcurrent,
+            Boolean(dueAt),
         );
-        let inProgressTask: Task;
+        let inProgressTask: Task | undefined;
         try {
-            inProgressTask = await this.taskService.updateStatus(taskId, 'in_progress');
+            inProgressTask = dueAt
+                ? await this.taskService.consumeSchedule(targetTask, dueAt, 'in_progress')
+                : await this.taskService.updateStatus(taskId, 'in_progress');
         } catch (error) {
             this.releaseLock(canonicalPath, taskId, executionId);
             throw error;
+        }
+        if (!inProgressTask) {
+            this.releaseLock(canonicalPath, taskId, executionId);
+            return undefined;
         }
 
         this.activeAbortControllers.set(taskId, { controller: abortController, executionId: executionId });
@@ -364,7 +440,7 @@ export class TaskExecutionService {
                 const latestTask = await this.taskService.getById(currentTask.id);
                 if (latestTask?.nextTaskId) {
                     const nextTask = await this.taskService.getById(latestTask.nextTaskId);
-                    if (nextTask && nextTask.status === 'not_started') {
+                    if (nextTask && nextTask.status === 'not_started' && !nextTask.scheduledAt) {
                         getCoreLogger().info(`Advancing pipeline: triggering downstream task ${nextTask.id}`);
                         try {
                             await this.execute(nextTask.id);

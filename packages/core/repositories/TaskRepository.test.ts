@@ -52,6 +52,37 @@ describe('TaskRepository', () => {
         expect(created.updatedAt).toBeInstanceOf(Date);
     });
 
+    it('loads only due schedules in order and atomically consumes each schedule once', async () => {
+        const now = new Date('2030-01-01T12:00:00Z');
+        const input = { title: 'Scheduled task', description: 'Work', workspacePath: '/tmp/ws' };
+        const older = await repository.create({ ...input, scheduledAt: new Date('2030-01-01T11:00:00Z') });
+        const due = await repository.create({ ...input, scheduledAt: now });
+        const future = await repository.create({ ...input, scheduledAt: new Date('2030-01-01T13:00:00Z') });
+        const manual = await repository.create(input);
+        const closed = await repository.create({ ...input, scheduledAt: now });
+        expect((await repository.close(closed.id)).scheduledAt).toBeNull();
+
+        expect(
+            (await repository.listDue(now)).map(({ id }) => {
+                return id;
+            }),
+        ).toEqual([older.id, due.id]);
+        expect(
+            await repository.consumeSchedule({ ...due, updatedAt: new Date(0) }, now, 'in_progress'),
+        ).toBeUndefined();
+        const claims = await Promise.all([
+            repository.consumeSchedule(due, now, 'in_progress'),
+            repository.consumeSchedule(due, now, 'in_progress'),
+        ]);
+        expect(claims.filter(Boolean)).toEqual([expect.objectContaining({ status: 'in_progress', scheduledAt: null })]);
+        await expect(repository.close(due.id)).rejects.toThrow('actively running');
+        for (const candidate of [future, manual, closed]) {
+            expect(await repository.consumeSchedule(candidate, now, 'in_progress')).toBeUndefined();
+        }
+        expect((await repository.updateStatus(older.id, 'cancelled')).scheduledAt).toBeNull();
+        expect(await repository.listDue(now)).toEqual([]);
+    });
+
     it('gets a task by id or returns undefined if not found', async () => {
         const created = await repository.create({
             title: 'Task A',

@@ -2,6 +2,8 @@
 
 Cosmo Web is the shared interface for Cosmo Studio. It brings chat, provider and workspace settings, and experimental tasks and workflows to the desktop app and the browser.
 
+In the Create Task dialog, enable **Schedule start** to choose a one-time start in your local timezone. The task waits if the workspace is in use. If the desktop app or HTTP service was offline at the chosen time, the task becomes eligible when that runtime starts again.
+
 ## Architecture
 
 Next.js builds the interface into static assets. Electron loads the assets in its app window, and the HTTP service serves them to a browser. The interface uses the selected runtime for stored data, privileged actions, and streamed chat responses. Each runtime owns its local data and credentials.

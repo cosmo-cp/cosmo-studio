@@ -47,6 +47,7 @@ export class Main {
             ipcHandlerRegistry.registerIpcHandlers();
             await this.createWindow();
             this.registerAppEvents();
+            app.once('before-quit', taskExecutionService.startScheduledTasks());
             // updateElectronApp should be called after 10 seconds in windows
             // read this doc: https://www.electronjs.org/docs/latest/api/auto-updater#windows
             setTimeout(() => {

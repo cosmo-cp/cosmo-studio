@@ -23,6 +23,7 @@ describe('TaskCommentService', () => {
         modelId: 'claude-3-7-sonnet',
         agentId: null,
         nextTaskId: null,
+        scheduledAt: null,
         closedAt: null,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -56,6 +57,8 @@ describe('TaskCommentService', () => {
             close: vi.fn(),
             updateStatus: vi.fn(),
             listByStatus: vi.fn(),
+            listDue: vi.fn(),
+            consumeSchedule: vi.fn(),
         };
         service = new TaskCommentService(
             mockCommentRepo as unknown as TaskCommentRepository,

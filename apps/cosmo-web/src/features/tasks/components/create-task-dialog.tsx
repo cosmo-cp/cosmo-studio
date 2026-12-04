@@ -53,6 +53,9 @@ function CreateTaskForm({
     agents,
 }: Omit<CreateTaskDialogProps, 'open' | 'onOpenChange'> & { onCancel: () => void }) {
     const { data: workspaces = [] } = useGetWorkspacesQuery();
+    const [scheduleStart, setScheduleStart] = useState(false);
+    const [startTime, setStartTime] = useState('');
+    const [scheduleError, setScheduleError] = useState(false);
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
     const [workspaceId, setWorkspaceId] = useState<string | null>(null);
@@ -96,14 +99,28 @@ function CreateTaskForm({
         ? { runtime: 'agent' as const, provider: null, modelId: null, agentId: agent.id }
         : model && { runtime: 'model' as const, provider: model.provider, modelId: model.modelId, agentId: null };
     const canSubmit =
-        execution && Boolean(title.trim() && description.trim() && (targetWorkspaceId || targetPath) && !isSubmitting);
+        execution &&
+        Boolean(
+            title.trim() &&
+                description.trim() &&
+                (targetWorkspaceId || targetPath) &&
+                (!scheduleStart || startTime) &&
+                !isSubmitting,
+        );
 
     // Keep the draft available until the caller closes the dialog after a successful create.
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         if (!canSubmit) return;
 
+        const scheduledAt = scheduleStart ? new Date(startTime) : undefined;
+        if (scheduledAt && !(scheduledAt.getTime() > Date.now())) {
+            setScheduleError(true);
+            return;
+        }
+
         await onSubmit({
+            ...(scheduledAt && { scheduledAt: scheduledAt }),
             title: title.trim(),
             description: description.trim(),
             workspaceId: targetWorkspaceId ?? undefined,
@@ -208,6 +225,47 @@ function CreateTaskForm({
                         </div>
                     </div>
                 </fieldset>
+                <div className="space-y-2 pb-1">
+                    <label className="flex items-center gap-2 text-sm font-medium">
+                        <input
+                            type="checkbox"
+                            className="size-4 accent-primary"
+                            checked={scheduleStart}
+                            onChange={(event) => {
+                                setScheduleStart(event.target.checked);
+                                setScheduleError(false);
+                            }}
+                        />
+                        Schedule start
+                    </label>
+                    {scheduleStart && (
+                        <>
+                            <label htmlFor="task-start-time" className="sr-only">
+                                Start date and time
+                            </label>
+                            <Input
+                                id="task-start-time"
+                                type="datetime-local"
+                                value={startTime}
+                                onChange={(event) => {
+                                    setStartTime(event.target.value);
+                                    setScheduleError(false);
+                                }}
+                                required
+                                aria-invalid={scheduleError}
+                                aria-describedby="task-start-time-hint"
+                            />
+                            <p id="task-start-time-hint" className="text-xs text-muted-foreground">
+                                {Intl.DateTimeFormat().resolvedOptions().timeZone}
+                            </p>
+                            {scheduleError && (
+                                <p role="alert" className="text-xs text-destructive">
+                                    Choose a future date and time.
+                                </p>
+                            )}
+                        </>
+                    )}
+                </div>
             </div>
 
             <DialogFooter className="mx-6 mt-4 shrink-0 border-t py-4">
@@ -215,7 +273,7 @@ function CreateTaskForm({
                     Cancel
                 </Button>
                 <Button type="submit" disabled={!canSubmit} data-testid="submit-create-task">
-                    {isSubmitting ? 'Creating…' : 'Create task'}
+                    {isSubmitting ? 'Creating…' : scheduleStart ? 'Schedule task' : 'Create task'}
                 </Button>
             </DialogFooter>
         </form>

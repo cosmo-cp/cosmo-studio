@@ -55,6 +55,14 @@ export class TaskService {
             throw new Error('Workspace path is required.');
         }
 
+        if (
+            input.scheduledAt &&
+            (!(input.scheduledAt.getTime() > Date.now()) ||
+                (input.status !== undefined && input.status !== 'not_started'))
+        ) {
+            throw new Error('A pending task must be scheduled for a future date and time.');
+        }
+
         getCoreLogger().info(`Creating task "${title}" targeting workspace: ${workspacePath}`);
 
         return this.taskRepository.create({
@@ -200,6 +208,20 @@ export class TaskService {
     // Update execution status programmatically from the background execution engine.
     public async updateStatus(id: string, status: Task['status']): Promise<Task> {
         return this.taskRepository.updateStatus(id, status);
+    }
+
+    // Load persisted schedules when the runtime starts or checks for newly due work.
+    public async listDue(now: Date): Promise<Task[]> {
+        return this.taskRepository.listDue(now);
+    }
+
+    // Consume a schedule in the same write that records the start or terminal validation failure.
+    public async consumeSchedule(
+        snapshot: Pick<Task, 'id' | 'updatedAt'>,
+        now: Date,
+        status: 'in_progress' | 'failed',
+    ): Promise<Task | undefined> {
+        return this.taskRepository.consumeSchedule(snapshot, now, status);
     }
 
     // List tasks matching status for recovery or bulk operations.
