@@ -1,3 +1,4 @@
+import { createProviderRegistry } from 'ai';
 import { createBaseten } from '@ai-sdk/baseten';
 import { createAmazonBedrock } from '@ai-sdk/amazon-bedrock';
 import { createFireworks } from '@ai-sdk/fireworks';
@@ -138,6 +139,49 @@ describe('ModelProviderService', () => {
         vi.unstubAllGlobals();
     });
 
+    it('waits for the initial provider load and shares it between callers', async () => {
+        let resolveLoad!: (providers: never[]) => void;
+        repository.findAll = vi.fn().mockReturnValue(
+            new Promise((resolve) => {
+                resolveLoad = resolve;
+            }),
+        );
+        const service = new ModelProviderService(repository, secretStore);
+        const first = service.getModelProviderRegistry();
+        const second = service.getModelProviderRegistry();
+        expect(createProviderRegistry).not.toHaveBeenCalled();
+        resolveLoad([]);
+        await expect(first).resolves.toBe('registry');
+        await expect(second).resolves.toBe('registry');
+        expect(repository.findAll).toHaveBeenCalledTimes(1);
+    });
+
+    it('retries a failed registry load', async () => {
+        repository.findAll = vi.fn().mockRejectedValueOnce(new Error('database unavailable')).mockResolvedValueOnce([]);
+        const service = new ModelProviderService(repository, secretStore);
+        await expect(service.getModelProviderRegistry()).rejects.toThrow('database unavailable');
+        await expect(service.getModelProviderRegistry()).resolves.toBe('registry');
+    });
+
+    it('reloads when a provider changes during an in-flight load', async () => {
+        let resolveLoad!: (providers: never[]) => void;
+        repository.findAll = vi
+            .fn()
+            .mockReturnValueOnce(
+                new Promise((resolve) => {
+                    resolveLoad = resolve;
+                }),
+            )
+            .mockResolvedValueOnce([]);
+        repository.deleteProviderById = vi.fn().mockResolvedValue(undefined);
+        const service = new ModelProviderService(repository, secretStore);
+        const pending = service.getModelProviderRegistry();
+        await service.deleteProvider('id');
+        resolveLoad([]);
+        await pending;
+        expect(repository.findAll).toHaveBeenCalledTimes(2);
+    });
+
     it('registers Bedrock with its decrypted API key and custom endpoint', async () => {
         repository.findAll = vi.fn().mockResolvedValue([
             {
@@ -150,7 +194,7 @@ describe('ModelProviderService', () => {
                 updatedAt: null,
             },
         ]);
-        new ModelProviderService(repository, secretStore);
+        await new ModelProviderService(repository, secretStore).getModelProviderRegistry();
         await vi.waitFor(() => {
             return expect(createAmazonBedrock).toHaveBeenCalledWith({
                 apiKey: 'decrypted-key',
@@ -334,10 +378,7 @@ describe('ModelProviderService', () => {
                 updatedAt: null,
             },
         ]);
-        new ModelProviderService(repository, secretStore);
-        await new Promise((resolve) => {
-            return setTimeout(resolve, 10);
-        });
+        await new ModelProviderService(repository, secretStore).getModelProviderRegistry();
 
         expect(createTogetherAI).toHaveBeenCalledWith({
             apiKey: 'decrypted-key',
@@ -358,10 +399,7 @@ describe('ModelProviderService', () => {
                 updatedAt: null,
             },
         ]);
-        new ModelProviderService(repository, secretStore);
-        await new Promise((resolve) => {
-            return setTimeout(resolve, 10);
-        });
+        await new ModelProviderService(repository, secretStore).getModelProviderRegistry();
 
         expect(createFireworks).toHaveBeenCalledWith({
             apiKey: 'decrypted-key',
@@ -382,10 +420,7 @@ describe('ModelProviderService', () => {
                 updatedAt: null,
             },
         ]);
-        new ModelProviderService(repository, secretStore);
-        await new Promise((resolve) => {
-            return setTimeout(resolve, 10);
-        });
+        await new ModelProviderService(repository, secretStore).getModelProviderRegistry();
 
         expect(createBaseten).toHaveBeenCalledWith({
             apiKey: 'decrypted-key',
@@ -424,10 +459,7 @@ describe('ModelProviderService', () => {
                 updatedAt: null,
             },
         ]);
-        new ModelProviderService(repository, secretStore);
-        await new Promise((resolve) => {
-            return setTimeout(resolve, 10);
-        });
+        await new ModelProviderService(repository, secretStore).getModelProviderRegistry();
 
         expect(createVoyage).toHaveBeenCalledWith({
             apiKey: 'decrypted-key',
@@ -498,10 +530,7 @@ describe('ModelProviderService', () => {
                 updatedAt: null,
             },
         ]);
-        new ModelProviderService(repository, secretStore);
-        await new Promise((resolve) => {
-            return setTimeout(resolve, 10);
-        });
+        await new ModelProviderService(repository, secretStore).getModelProviderRegistry();
 
         expect(createBaseten).toHaveBeenCalledWith({
             apiKey: 'decrypted-key',

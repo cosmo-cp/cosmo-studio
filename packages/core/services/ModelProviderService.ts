@@ -53,7 +53,7 @@ interface LMStudioModelPayload {
 @injectable()
 export class ModelProviderService {
     private readonly repository: ModelProviderRepository;
-    private modelProviderRegistry: ProviderRegistryProvider = createProviderRegistry({});
+    private registryPromise?: Promise<ProviderRegistryProvider>;
     private static MODELS_OLLAMA_URL = 'http://127.0.0.1:11434/api';
     private static MODELS_LMSTUDIO_URL = 'http://localhost:1234/api';
     private static DEFAULT_CONTEXT_WINDOW = 128000;
@@ -134,7 +134,6 @@ export class ModelProviderService {
         @inject(CORETYPES.SecretStore) private readonly secretStore: SecretStore = new Base64SecretStore(),
     ) {
         this.repository = repository;
-        this.updateModelProviderRegistry();
     }
 
     private async isDuplicate(provider: ModelProviderCreateInput): Promise<boolean> {
@@ -173,7 +172,7 @@ export class ModelProviderService {
 
         // 3. Repository handles insertion and encryption
         const result = await this.repository.addProvider(insertData, modelsData);
-        this.updateModelProviderRegistry();
+        this.registryPromise = undefined;
         return result;
     }
 
@@ -193,7 +192,7 @@ export class ModelProviderService {
     public async deleteProvider(providerId: string): Promise<void> {
         try {
             await this.repository.deleteProviderById(providerId);
-            this.updateModelProviderRegistry();
+            this.registryPromise = undefined;
         } catch (error) {
             this.logger.error('Failed to delete provider', error);
             throw error;
@@ -215,7 +214,7 @@ export class ModelProviderService {
         const type = updateObject.type ?? current.type;
         this.validateProviderConfig(type, updateObject.config ?? current.config ?? {});
         const result = await this.repository.updateProvider(providerId, updateObject, modelsData);
-        this.updateModelProviderRegistry();
+        this.registryPromise = undefined;
         return result;
     }
 
@@ -239,29 +238,33 @@ export class ModelProviderService {
         }
     }
 
+    // Wait for the current provider snapshot, including changes made while it was loading.
     public async getModelProviderRegistry(): Promise<ProviderRegistryProvider> {
-        if (!this.modelProviderRegistry) {
-            this.updateModelProviderRegistry();
+        while (true) {
+            this.registryPromise ??= this.loadModelProviderRegistry();
+            const pending = this.registryPromise;
+            try {
+                const registry = await pending;
+                if (this.registryPromise === pending) return registry;
+            } catch (error) {
+                if (this.registryPromise !== pending) continue;
+                this.registryPromise = undefined;
+                this.logger.error('Failed to update model provider registry', error);
+                throw error;
+            }
         }
-        return this.modelProviderRegistry;
     }
 
-    private updateModelProviderRegistry() {
+    // Construct the registry only after provider credentials have been loaded.
+    private async loadModelProviderRegistry(): Promise<ProviderRegistryProvider> {
         const registryObject: Record<string, ProviderV4> = {};
-        this.getProviders({ withApiKey: true })
-            .then((providers) => {
-                for (const provider of providers) {
-                    const factory = this.providerFactoryByType[provider.type];
-                    if (!factory) {
-                        throw new Error(`Unknown provider: ${provider.type} , ${provider.name}`);
-                    }
-                    registryObject[provider.name] = factory(provider);
-                }
-                this.modelProviderRegistry = createProviderRegistry(registryObject);
-            })
-            .catch((error) => {
-                return this.logger.error('Failed to update model provider registry', error);
-            });
+        const providers = await this.getProviders({ withApiKey: true });
+        for (const provider of providers) {
+            const factory = this.providerFactoryByType[provider.type];
+            if (!factory) throw new Error(`Unknown provider: ${provider.type} , ${provider.name}`);
+            registryObject[provider.name] = factory(provider);
+        }
+        return createProviderRegistry(registryObject);
     }
 
     private createLocalOptions(provider: ModelProviderLite): LocalProviderOptions {
