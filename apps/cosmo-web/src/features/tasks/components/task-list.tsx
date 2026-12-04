@@ -127,12 +127,23 @@ export function TaskList({
                                         <h3 className="text-sm font-medium line-clamp-1 text-foreground">
                                             {task.title}
                                         </h3>
-                                        <TaskStatusBadge status={task.status} />
+                                        <TaskStatusBadge status={task.status} scheduledAt={task.scheduledAt} />
                                     </div>
 
                                     <p className="text-xs text-muted-foreground line-clamp-2 mb-2.5">
                                         {task.description}
                                     </p>
+
+                                    {task.scheduledAt && (
+                                        <p className="mb-2 text-xs text-muted-foreground">
+                                            <time dateTime={new Date(task.scheduledAt).toISOString()}>
+                                                {new Date(task.scheduledAt).toLocaleString(undefined, {
+                                                    dateStyle: 'medium',
+                                                    timeStyle: 'short',
+                                                })}
+                                            </time>
+                                        </p>
+                                    )}
 
                                     <div className="flex items-center justify-between text-[11px] text-muted-foreground border-t border-border/50 pt-2 gap-2">
                                         <div

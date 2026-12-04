@@ -43,6 +43,7 @@ Cosmo Studio is a dual-runtime app with a static-exported Next.js UI. It builds 
 - **ACP agents**: `packages/core/services/AcpAgentService.ts`, `packages/core/services/AcpRegistryService.ts`, `packages/backend-common/services/AcpAgentRuntimeService.ts`
     - Agent definitions and registry cache are shared domain data; process spawning and ACP provider sessions stay in main/HTTP runtime.
     - Renderer receives redacted agent views only; env values are never returned.
+- **Task scheduling**: One-time starts are persisted by Core and dispatched by the shared task execution service in both runtimes. See [the scheduling design](docs/task-scheduling.md).
 - **Workspaces & Execution Concurrency**: `packages/core/services/WorkspaceService.ts`, `packages/backend-common/services/WorkspaceExecutionLockService.ts`
     - Workspaces decouple coding agents from hardcoded paths; selectable across Chat and Tasks.
     - `WorkspaceExecutionLockService` enforces mutual exclusion across interactive chat turns and background tasks using hierarchical path overlap checking (`isPathOverlapping`).

@@ -92,7 +92,7 @@ export function TaskDetail({
                                 className="cursor-pointer focus:outline-none flex items-center gap-1 group"
                                 title="Change status override"
                             >
-                                <TaskStatusBadge status={task.status} />
+                                <TaskStatusBadge status={task.status} scheduledAt={task.scheduledAt} />
                                 {!isRunning && (
                                     <ChevronDown className="size-3 text-muted-foreground opacity-60 group-hover:opacity-100" />
                                 )}
@@ -135,7 +135,7 @@ export function TaskDetail({
                         <Button
                             size="sm"
                             onClick={onExecute}
-                            disabled={isExecuting || task.status === 'closed'}
+                            disabled={isExecuting || task.status === 'closed' || Boolean(task.scheduledAt)}
                             className="text-xs h-8 gap-1.5"
                             data-testid="execute-task-btn"
                         >
@@ -163,6 +163,17 @@ export function TaskDetail({
             {/* Scrollable Main Content */}
             <ScrollArea className="flex-1 p-6">
                 <div className="max-w-3xl space-y-6">
+                    {task.scheduledAt && (
+                        <p className="text-sm text-muted-foreground">
+                            Scheduled for{' '}
+                            <time dateTime={new Date(task.scheduledAt).toISOString()}>
+                                {new Date(task.scheduledAt).toLocaleString(undefined, {
+                                    dateStyle: 'medium',
+                                    timeStyle: 'short',
+                                })}
+                            </time>
+                        </p>
+                    )}
                     {/* Metadata Strip */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3.5 rounded-lg border border-border bg-card/40 text-xs">
                         <div className="flex items-center gap-2 text-muted-foreground">

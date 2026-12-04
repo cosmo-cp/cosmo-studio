@@ -28,6 +28,7 @@ const taskCreateSchema = z
     .object({
         title: z.string().min(1),
         description: z.string().min(1),
+        scheduledAt: z.date().optional(),
         workspacePath: z.string().optional(),
         workspaceId: z.string().uuid().optional().nullable(),
         runtime: z.enum(['model', 'agent']).optional(),
@@ -35,6 +36,7 @@ const taskCreateSchema = z
         modelId: z.string().optional().nullable(),
         agentId: z.string().uuid().optional().nullable(),
     })
+    .strict()
     .refine(
         (data) => {
             return Boolean(data.workspaceId) || Boolean(data.workspacePath && data.workspacePath.trim().length > 0);
@@ -45,16 +47,18 @@ const taskCreateSchema = z
         },
     );
 
-const taskUpdateSchema = z.object({
-    title: z.string().min(1).optional(),
-    description: z.string().optional(),
-    workspacePath: z.string().optional(),
-    workspaceId: z.string().uuid().optional().nullable(),
-    runtime: z.enum(['model', 'agent']).optional(),
-    provider: z.string().optional().nullable(),
-    modelId: z.string().optional().nullable(),
-    agentId: z.string().uuid().optional().nullable(),
-});
+const taskUpdateSchema = z
+    .object({
+        title: z.string().min(1).optional(),
+        description: z.string().optional(),
+        workspacePath: z.string().optional(),
+        workspaceId: z.string().uuid().optional().nullable(),
+        runtime: z.enum(['model', 'agent']).optional(),
+        provider: z.string().optional().nullable(),
+        modelId: z.string().optional().nullable(),
+        agentId: z.string().uuid().optional().nullable(),
+    })
+    .strict();
 
 const commentCreateSchema = z.object({
     authorType: z.enum(['human', 'agent', 'system']).default('human'),

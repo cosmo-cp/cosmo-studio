@@ -68,6 +68,7 @@ describe('TaskExecutionService', () => {
         modelId: 'claude-3-7-sonnet',
         agentId: null,
         nextTaskId: null,
+        scheduledAt: null,
         closedAt: null,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -89,6 +90,8 @@ describe('TaskExecutionService', () => {
             unlinkTasks: vi.fn(),
             updateStatus: vi.fn(),
             listByStatus: vi.fn(),
+            listDue: vi.fn(),
+            consumeSchedule: vi.fn(),
         };
 
         mockTaskCommentService = {
@@ -136,6 +139,111 @@ describe('TaskExecutionService', () => {
             // Ignore cleanup errors
         }
         vi.clearAllMocks();
+    });
+
+    it('starts an overdue task after its busy workspace is released and dispatches once', async () => {
+        vi.useFakeTimers();
+        const now = new Date('2030-01-01T12:00:00Z');
+        vi.setSystemTime(now);
+        const due = {
+            ...sampleTask,
+            workspacePath: tempWorkspaceDir,
+            scheduledAt: new Date('2030-01-01T11:00:00Z'),
+        };
+        mockTaskService.getById.mockResolvedValue(due);
+        mockTaskService.listDue.mockResolvedValue([due]);
+        mockTaskService.consumeSchedule.mockImplementation(async () => {
+            mockTaskService.listDue.mockResolvedValue([]);
+            return { ...due, status: 'in_progress', scheduledAt: null };
+        });
+        ai.generateText.mockResolvedValue({ text: 'Scheduled work completed' });
+        const canonicalPath = fs.realpathSync(tempWorkspaceDir);
+        workspaceLockService.acquireLease(canonicalPath, 'chat', 'chat-id');
+        const stop = service.startScheduledTasks();
+        try {
+            await expect(service.execute(due.id)).rejects.toThrow('scheduled to start automatically');
+            expect(mockTaskService.listDue).toHaveBeenCalledWith(now);
+            expect(mockTaskService.consumeSchedule).not.toHaveBeenCalled();
+            workspaceLockService.releaseLease(canonicalPath, 'chat-id');
+            await vi.advanceTimersByTimeAsync(3000);
+            expect(mockTaskService.consumeSchedule).toHaveBeenCalledExactlyOnceWith(
+                due,
+                new Date(now.getTime() + 1000),
+                'in_progress',
+            );
+            expect(ai.generateText).toHaveBeenCalledTimes(1);
+        } finally {
+            stop();
+            ai.generateText.mockReset();
+            vi.useRealTimers();
+        }
+    });
+
+    it('records invalid scheduled workspaces and leaves the lease free when a claim is lost', async () => {
+        vi.useFakeTimers();
+        const invalid = {
+            ...sampleTask,
+            workspacePath: path.join(tempWorkspaceDir, 'missing'),
+            scheduledAt: new Date(0),
+        };
+        const lost = { ...sampleTask, id: 'lost', workspacePath: tempWorkspaceDir, scheduledAt: new Date(0) };
+        const closedBeforeFailure = { ...invalid, id: 'closed' };
+        mockTaskService.listDue.mockResolvedValue([invalid, lost, closedBeforeFailure]);
+        mockTaskService.consumeSchedule
+            .mockResolvedValueOnce({ ...invalid, status: 'failed', scheduledAt: null })
+            .mockResolvedValueOnce(undefined);
+        const stop = service.startScheduledTasks();
+        try {
+            await vi.advanceTimersByTimeAsync(0);
+            expect(mockTaskService.consumeSchedule).toHaveBeenNthCalledWith(1, invalid, expect.any(Date), 'failed');
+            expect(mockTaskCommentService.createComment).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    taskId: invalid.id,
+                    content: expect.stringContaining('Workspace path does not exist'),
+                }),
+            );
+            expect(mockTaskService.consumeSchedule).toHaveBeenNthCalledWith(2, lost, expect.any(Date), 'in_progress');
+            expect(mockTaskService.consumeSchedule).toHaveBeenNthCalledWith(
+                3,
+                closedBeforeFailure,
+                expect.any(Date),
+                'failed',
+            );
+            expect(mockTaskCommentService.createComment).toHaveBeenCalledTimes(1);
+            expect(service.isWorkspaceActive(tempWorkspaceDir)).toBe(false);
+            expect(ai.generateText).not.toHaveBeenCalled();
+        } finally {
+            stop();
+            vi.useRealTimers();
+        }
+    });
+
+    it('keeps polling after transient errors and skips work returned after shutdown', async () => {
+        vi.useFakeTimers();
+        const task = { ...sampleTask, workspacePath: tempWorkspaceDir, scheduledAt: new Date(0) };
+        const query = Promise.withResolvers<Task[]>();
+        const queryError = new Error('Database temporarily unavailable');
+        const claimError = new Error('Unable to claim task');
+        mockTaskService.listDue
+            .mockRejectedValueOnce(queryError)
+            .mockResolvedValueOnce([task])
+            .mockReturnValue(query.promise);
+        mockTaskService.consumeSchedule.mockRejectedValueOnce(claimError);
+        const stop = service.startScheduledTasks();
+        try {
+            await vi.advanceTimersByTimeAsync(2000);
+            expect(testLogger.error).toHaveBeenCalledWith('Could not load scheduled tasks:', queryError);
+            expect(testLogger.error).toHaveBeenCalledWith('Could not dispatch scheduled task:', task.id, claimError);
+            expect(service.isWorkspaceActive(tempWorkspaceDir)).toBe(false);
+            stop();
+            query.resolve([task]);
+            await vi.advanceTimersByTimeAsync(2000);
+            expect(mockTaskService.listDue).toHaveBeenCalledTimes(3);
+            expect(mockTaskService.consumeSchedule).toHaveBeenCalledTimes(1);
+        } finally {
+            stop();
+            vi.useRealTimers();
+        }
     });
 
     describe('validateAndLockWorkspace and isWorkspaceActive', () => {

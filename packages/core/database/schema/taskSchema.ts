@@ -39,12 +39,14 @@ export const task = pgTable(
             },
             { onDelete: 'set null' },
         ),
+        scheduledAt: timestamp('scheduledAt', { withTimezone: true }),
         closedAt: timestamp('closedAt'),
         createdAt: timestamp('createdAt').notNull().defaultNow(),
         updatedAt: timestamp('updatedAt').notNull().defaultNow(),
     },
     (table) => {
         return {
+            scheduledAtIdx: index('task_scheduled_at_idx').on(table.scheduledAt),
             statusIdx: index('task_status_idx').on(table.status),
             workspaceIdx: index('task_workspace_path_idx').on(table.workspacePath),
             workspaceIdIdx: index('task_workspace_id_idx').on(table.workspaceId),
