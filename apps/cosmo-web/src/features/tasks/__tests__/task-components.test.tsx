@@ -8,7 +8,7 @@ import { TaskList } from '@/features/tasks/components/task-list';
 import { TaskStatusBadge } from '@/features/tasks/components/task-status-badge';
 import { TasksView } from '@/features/tasks/components/tasks-view';
 import { createMockAppDataSource } from '@/test/mock-app-data-source';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { AcpAgentInstallStatusEnum, AcpAgentSourceEnum } from 'core/database/schema/acpAgentSchema';
 import { ModelProviderTypeEnum } from 'core/database/schema/modelProviderSchema';
 import type { AcpAgentView, ProviderWithModels, Task, TaskComment, TaskWithLinks } from 'core/dto';
@@ -455,7 +455,8 @@ describe('CreateTaskDialog', () => {
         fireEvent.change(screen.getByTestId('task-title-input'), {
             target: { value: 'Created Task' },
         });
-        fireEvent.change(screen.getByTestId('task-workspace-input'), {
+        fireEvent.click(screen.getByRole('button', { name: 'Enter a folder path' }));
+        fireEvent.change(screen.getByRole('textbox', { name: 'Workspace path' }), {
             target: { value: '/tmp/workspace' },
         });
         fireEvent.change(screen.getByTestId('task-description-input'), {
@@ -470,11 +471,13 @@ describe('CreateTaskDialog', () => {
                 workspacePath: '/tmp/workspace',
                 description: 'Instructions here',
                 runtime: 'model',
+                provider: mockProvider.name,
+                modelId: mockProvider.models[0].modelId,
             }),
         );
     });
 
-    it('selects workspace from WorkspaceSelector and submits workspaceId', async () => {
+    it('links a manually entered saved workspace path', async () => {
         const onSubmit = vi.fn().mockResolvedValue(undefined);
         const mockWorkspace = {
             id: 'ws-test-123',
@@ -508,9 +511,12 @@ describe('CreateTaskDialog', () => {
             </StoreProvider>,
         );
 
-        await waitFor(() => {
-            expect(screen.getByRole('button', { name: /select registered workspace/i })).toBeInTheDocument();
-        });
+        expect(screen.queryByRole('textbox', { name: 'Workspace path' })).not.toBeInTheDocument();
+        fireEvent.keyDown(screen.getByRole('button', { name: 'Select workspace' }), { key: 'Enter' });
+        const workspaceOption = await screen.findByRole('menuitem', { name: /Repo Workspace/ });
+        fireEvent.click(workspaceOption);
+        expect(await screen.findByRole('button', { name: 'Workspace: Repo Workspace' })).toBeVisible();
+        fireEvent.click(screen.getByRole('button', { name: 'Enter a folder path' }));
 
         fireEvent.change(screen.getByTestId('task-title-input'), {
             target: { value: 'Workspace Task' },
@@ -519,7 +525,6 @@ describe('CreateTaskDialog', () => {
             target: { value: 'Do work in workspace' },
         });
 
-        // Trigger workspace input matching after query resolves
         await waitFor(() => {
             fireEvent.change(screen.getByTestId('task-workspace-input'), {
                 target: { value: '/canonical/repo' },
@@ -538,6 +543,114 @@ describe('CreateTaskDialog', () => {
                 }),
             );
         });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Choose a saved workspace' }));
+        fireEvent.keyDown(screen.getByRole('button', { name: 'Agent' }), { key: 'Enter' });
+        fireEvent.click(await screen.findByRole('menuitemradio', { name: mockAgent.name }));
+        expect(within(screen.getByRole('group', { name: 'Run with' })).getByText(mockAgent.name)).toBeVisible();
+        fireEvent.click(screen.getByRole('button', { name: 'Create task' }));
+        expect(onSubmit).toHaveBeenLastCalledWith({
+            title: 'Workspace Task',
+            description: 'Do work in workspace',
+            workspaceId: mockWorkspace.id,
+            workspacePath: mockWorkspace.canonicalPath,
+            runtime: 'agent',
+            agentId: mockAgent.id,
+            provider: null,
+            modelId: null,
+        });
+    });
+
+    it('keeps the draft when creation leaves the dialog open and clears it on dismissal', async () => {
+        const onSubmit = vi.fn().mockResolvedValue(undefined);
+
+        function DialogHarness() {
+            const [open, setOpen] = React.useState(true);
+            return (
+                <>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            return setOpen(true);
+                        }}
+                    >
+                        Open form
+                    </button>
+                    <CreateTaskDialog
+                        open={open}
+                        onOpenChange={setOpen}
+                        onSubmit={onSubmit}
+                        providers={[]}
+                        agents={[mockAgent]}
+                    />
+                </>
+            );
+        }
+
+        render(
+            <StoreProvider appDataSource={createMockAppDataSource()}>
+                <DialogHarness />
+            </StoreProvider>,
+        );
+        expect(screen.getByText(mockAgent.name)).toBeVisible();
+        fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Retry me' } });
+        fireEvent.change(screen.getByRole('textbox', { name: 'Instructions' }), { target: { value: 'Verify it' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Enter a folder path' }));
+        fireEvent.change(screen.getByRole('textbox', { name: 'Workspace path' }), { target: { value: '/workspace' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Create task' }));
+        await waitFor(() => {
+            return expect(onSubmit).toHaveBeenCalledOnce();
+        });
+        expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Retry me');
+        fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Open form' }));
+        expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('');
+        expect(screen.queryByRole('textbox', { name: 'Workspace path' })).not.toBeInTheDocument();
+    });
+
+    it('shows the model ID if unnamed and blocks submission while creating', async () => {
+        const onSubmit = vi.fn();
+        const provider = {
+            ...mockProvider,
+            models: [{ ...mockProvider.models[0], name: '' }],
+        };
+        render(
+            <StoreProvider appDataSource={createMockAppDataSource()}>
+                <CreateTaskDialog
+                    open
+                    onOpenChange={vi.fn()}
+                    onSubmit={onSubmit}
+                    providers={[provider]}
+                    agents={[]}
+                    isSubmitting
+                />
+            </StoreProvider>,
+        );
+        expect(screen.getByText(mockProvider.models[0].modelId)).toBeVisible();
+        fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'New task' } });
+        fireEvent.change(screen.getByRole('textbox', { name: 'Instructions' }), { target: { value: 'Verify it' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Enter a folder path' }));
+        fireEvent.change(screen.getByRole('textbox', { name: 'Workspace path' }), { target: { value: '/workspace' } });
+
+        const submit = await screen.findByRole('button', { name: 'Creating…' });
+        expect(submit).toBeDisabled();
+        fireEvent.submit(submit.closest('form')!);
+        expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it('requires an execution choice and offers agent setup when none exist', async () => {
+        render(
+            <StoreProvider appDataSource={createMockAppDataSource()}>
+                <CreateTaskDialog open onOpenChange={vi.fn()} onSubmit={vi.fn()} providers={[]} agents={[]} />
+            </StoreProvider>,
+        );
+        fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Create task' } });
+        fireEvent.change(screen.getByRole('textbox', { name: 'Instructions' }), { target: { value: 'Verify it' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Enter a folder path' }));
+        fireEvent.change(screen.getByRole('textbox', { name: 'Workspace path' }), { target: { value: '/workspace' } });
+        expect(screen.getByRole('button', { name: 'Create task' })).toBeDisabled();
+        fireEvent.keyDown(screen.getByRole('button', { name: 'Agent' }), { key: 'Enter' });
+        expect(await screen.findByRole('menuitem', { name: 'Add agent' })).toHaveAttribute('href', '/settings/agents');
     });
 });
 
