@@ -1,5 +1,6 @@
 'use client';
 
+import { IntelligenceSelector } from '@/components/intelligence-selector';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -10,13 +11,11 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { WorkspaceSelector } from '@/components/workspace-selector';
 import { useGetWorkspacesQuery } from '@/features/workspaces/workspaces-api';
 import type { AcpAgentView, ProviderWithModels, TaskCreateInput } from 'core/dto';
-import { Bot, Cpu, FolderGit2 } from 'lucide-react';
-import React, { useState } from 'react';
+import { type FormEvent, useState } from 'react';
 
 interface CreateTaskDialogProps {
     open: boolean;
@@ -27,327 +26,199 @@ interface CreateTaskDialogProps {
     agents: AcpAgentView[];
 }
 
-export function CreateTaskDialog({
-    open,
-    onOpenChange,
+// Tie the form draft to the lifetime of the open dialog.
+export function CreateTaskDialog({ open, onOpenChange, ...formProps }: CreateTaskDialogProps) {
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="max-h-[calc(100dvh-2rem)] min-h-0 grid-rows-[minmax(0,1fr)] overflow-hidden p-0 sm:max-w-lg">
+                {open && (
+                    <CreateTaskForm
+                        {...formProps}
+                        onCancel={() => {
+                            return onOpenChange(false);
+                        }}
+                    />
+                )}
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+// Resolve the draft into the task API payload using the currently available choices.
+function CreateTaskForm({
+    onCancel,
     onSubmit,
     isSubmitting = false,
     providers,
     agents,
-}: CreateTaskDialogProps) {
+}: Omit<CreateTaskDialogProps, 'open' | 'onOpenChange'> & { onCancel: () => void }) {
     const { data: workspaces = [] } = useGetWorkspacesQuery();
-    const defaultProvider = providers[0]?.name ?? '';
-    const defaultModelId = providers[0]?.models?.[0]?.modelId ?? '';
-    const defaultAgentId = agents[0]?.id ?? '';
-
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
     const [workspaceId, setWorkspaceId] = useState<string | null>(null);
     const [workspacePath, setWorkspacePath] = useState('');
-    const [runtime, setRuntime] = useState<'model' | 'agent'>('model');
-    const [provider, setProvider] = useState<string>(defaultProvider);
-    const [modelId, setModelId] = useState<string>(defaultModelId);
-    const [agentId, setAgentId] = useState<string>(defaultAgentId);
+    const [useManualPath, setUseManualPath] = useState(false);
+    const [executionChoice, setExecutionChoice] = useState<string | null>(null);
 
-    const activeProvider = provider || defaultProvider;
-    const selectedProviderObj = providers.find((p) => {
-        return p.name === activeProvider;
+    const models = providers.flatMap((provider) => {
+        return provider.models.map((model) => {
+            return {
+                value: `${provider.name}:${model.modelId}`,
+                provider: provider.name,
+                modelId: model.modelId,
+                label: model.name || model.modelId,
+            };
+        });
     });
-    const activeModelId = modelId || selectedProviderObj?.models?.[0]?.modelId || '';
-    const activeAgentId = agentId || defaultAgentId;
+    const enabledAgents = agents.filter((agent) => {
+        return agent.enabled;
+    });
+    const defaultChoice = models[0]?.value ?? (enabledAgents[0] ? `agent:${enabledAgents[0].id}` : null);
+    const selectedChoice = executionChoice ?? defaultChoice;
+    const agent = enabledAgents.find((candidate) => {
+        return `agent:${candidate.id}` === selectedChoice;
+    });
+    const model = models.find((candidate) => {
+        return candidate.value === selectedChoice;
+    });
 
-    const handleProviderChange = (newProvider: string) => {
-        setProvider(newProvider);
-        const provObj = providers.find((p) => {
-            return p.name === newProvider;
-        });
-        if (provObj?.models && provObj.models.length > 0) {
-            setModelId(provObj.models[0].modelId);
-        } else {
-            setModelId('');
-        }
-    };
+    const manualPath = workspacePath.trim();
+    const matchedWorkspace = workspaces.find((workspace) => {
+        return workspace.canonicalPath === manualPath || workspace.rawPath === manualPath;
+    });
+    const targetWorkspaceId = useManualPath ? matchedWorkspace?.id : workspaceId;
+    const targetPath = useManualPath
+        ? manualPath
+        : (workspaces.find((workspace) => {
+              return workspace.id === workspaceId;
+          })?.canonicalPath ?? '');
+    const canSubmit = Boolean(
+        title.trim() && description.trim() && (targetWorkspaceId || targetPath) && (agent || model) && !isSubmitting,
+    );
 
-    const handleWorkspaceSelect = (selectedId: string | null) => {
-        setWorkspaceId(selectedId);
-        if (selectedId) {
-            const ws = workspaces.find((w) => {
-                return w.id === selectedId;
-            });
-            if (ws) {
-                setWorkspacePath(ws.canonicalPath);
-            }
-        }
-    };
+    // Keep the draft available until the caller closes the dialog after a successful create.
+    const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (!canSubmit) return;
 
-    const handleWorkspacePathChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const val = e.target.value;
-        setWorkspacePath(val);
-        const matched = workspaces.find((w) => {
-            return w.canonicalPath === val || w.rawPath === val;
-        });
-        setWorkspaceId(matched ? matched.id : null);
-    };
-
-    const resetForm = () => {
-        setTitle('');
-        setDescription('');
-        setWorkspaceId(null);
-        setWorkspacePath('');
-        setRuntime('model');
-        setProvider(defaultProvider);
-        setModelId(defaultModelId);
-        setAgentId(defaultAgentId);
-    };
-
-    const handleClose = (newOpen: boolean) => {
-        if (!newOpen) {
-            resetForm();
-        }
-        onOpenChange(newOpen);
-    };
-
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!title.trim() || !description.trim() || !workspacePath.trim() || isSubmitting) {
-            return;
-        }
-
-        const input: TaskCreateInput = {
+        await onSubmit({
             title: title.trim(),
             description: description.trim(),
-            workspacePath: workspacePath.trim(),
-            workspaceId: workspaceId || undefined,
-            runtime: runtime,
-            provider: runtime === 'model' ? activeProvider || null : null,
-            modelId: runtime === 'model' ? activeModelId || null : null,
-            agentId: runtime === 'agent' ? activeAgentId || null : null,
-        };
-
-        await onSubmit(input);
-        resetForm();
+            workspaceId: targetWorkspaceId ?? undefined,
+            workspacePath: targetPath,
+            runtime: agent ? 'agent' : 'model',
+            provider: agent ? null : (model?.provider ?? null),
+            modelId: agent ? null : (model?.modelId ?? null),
+            agentId: agent?.id ?? null,
+        });
     };
 
     return (
-        <Dialog open={open} onOpenChange={handleClose}>
-            <DialogContent className="sm:max-w-[540px]">
-                <form onSubmit={handleSubmit}>
-                    <DialogHeader>
-                        <DialogTitle>Create New Task</DialogTitle>
-                        <DialogDescription>
-                            Define instructions, target workspace, and autonomous agent runtime.
-                        </DialogDescription>
-                    </DialogHeader>
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-col">
+            <DialogHeader className="shrink-0 px-6 pt-6 pb-4 pr-16">
+                <DialogTitle>Create task</DialogTitle>
+                <DialogDescription className="sr-only">
+                    Add instructions and choose where and how the task will run.
+                </DialogDescription>
+            </DialogHeader>
 
-                    <div className="grid gap-4 py-4 text-xs">
-                        {/* Title */}
-                        <div className="space-y-1.5">
-                            <label htmlFor="task-title" className="text-xs font-medium">
-                                Task Title <span className="text-destructive">*</span>
-                            </label>
-                            <Input
-                                id="task-title"
-                                placeholder="e.g., Implement auth middleware"
-                                value={title}
-                                onChange={(e) => {
-                                    return setTitle(e.target.value);
-                                }}
-                                required
-                                className="text-xs h-9 bg-background"
-                                data-testid="task-title-input"
-                            />
-                        </div>
+            <div className="min-h-0 space-y-4 overflow-y-auto px-6 py-1">
+                <div className="space-y-2">
+                    <label htmlFor="task-title" className="text-sm font-medium">
+                        Title
+                    </label>
+                    <Input
+                        id="task-title"
+                        placeholder="e.g., Add authentication middleware"
+                        value={title}
+                        onChange={(event) => {
+                            return setTitle(event.target.value);
+                        }}
+                        required
+                        data-testid="task-title-input"
+                    />
+                </div>
 
-                        {/* Target Workspace */}
-                        <div className="space-y-1.5">
-                            <label htmlFor="task-workspace" className="text-xs font-medium">
-                                Target Workspace <span className="text-destructive">*</span>
-                            </label>
-                            <div className="flex flex-col gap-2">
-                                <WorkspaceSelector
-                                    value={workspaceId}
-                                    onChange={handleWorkspaceSelect}
-                                    className="w-full justify-between h-9"
-                                    placeholder="Select registered workspace..."
-                                    allowNone={true}
-                                />
-                                <div className="relative">
-                                    <FolderGit2 className="absolute left-2.5 top-2.5 size-4 text-muted-foreground pointer-events-none" />
-                                    <Input
-                                        id="task-workspace"
-                                        placeholder="/Users/username/projects/my-app"
-                                        value={workspacePath}
-                                        onChange={handleWorkspacePathChange}
-                                        required
-                                        className="text-xs h-9 pl-8 bg-background font-mono"
-                                        data-testid="task-workspace-input"
-                                    />
-                                </div>
-                            </div>
-                        </div>
+                <div className="space-y-2">
+                    <label htmlFor="task-description" className="text-sm font-medium">
+                        Instructions
+                    </label>
+                    <Textarea
+                        id="task-description"
+                        placeholder="Describe what to do and how to verify it."
+                        value={description}
+                        onChange={(event) => {
+                            return setDescription(event.target.value);
+                        }}
+                        required
+                        className="min-h-24 resize-y"
+                        data-testid="task-description-input"
+                    />
+                </div>
 
-                        {/* Runtime Mode Selector */}
-                        <div className="space-y-1.5">
-                            <label className="text-xs font-medium">Execution Engine</label>
-                            <div className="grid grid-cols-2 gap-2">
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        return setRuntime('model');
-                                    }}
-                                    className={`p-2.5 rounded-lg border text-left flex items-start gap-2.5 cursor-pointer transition-colors ${
-                                        runtime === 'model'
-                                            ? 'border-primary bg-primary/10 text-primary font-medium'
-                                            : 'border-border bg-background hover:bg-muted text-foreground'
-                                    }`}
-                                >
-                                    <Cpu className="size-4 mt-0.5" />
-                                    <div>
-                                        <div className="font-medium">Direct AI SDK</div>
-                                        <div className="text-[11px] text-muted-foreground font-normal">
-                                            Vercel AI SDK Model
-                                        </div>
-                                    </div>
-                                </button>
+                <fieldset className="min-w-0 space-y-2">
+                    <legend className="mb-2 text-sm font-medium">Workspace</legend>
+                    {useManualPath ? (
+                        <Input
+                            id="task-workspace"
+                            aria-label="Workspace path"
+                            placeholder="Enter a folder path"
+                            value={workspacePath}
+                            onChange={(event) => {
+                                return setWorkspacePath(event.target.value);
+                            }}
+                            required
+                            data-testid="task-workspace-input"
+                        />
+                    ) : (
+                        <WorkspaceSelector
+                            value={workspaceId}
+                            onChange={setWorkspaceId}
+                            className="w-full justify-between"
+                            placeholder="Select workspace"
+                        />
+                    )}
+                    <Button
+                        type="button"
+                        variant="link"
+                        className="h-auto px-0"
+                        aria-expanded={useManualPath}
+                        onClick={() => {
+                            return setUseManualPath(!useManualPath);
+                        }}
+                    >
+                        {useManualPath ? 'Choose a saved workspace' : 'Enter a folder path'}
+                    </Button>
+                </fieldset>
 
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        return setRuntime('agent');
-                                    }}
-                                    className={`p-2.5 rounded-lg border text-left flex items-start gap-2.5 cursor-pointer transition-colors ${
-                                        runtime === 'agent'
-                                            ? 'border-primary bg-primary/10 text-primary font-medium'
-                                            : 'border-border bg-background hover:bg-muted text-foreground'
-                                    }`}
-                                >
-                                    <Bot className="size-4 mt-0.5" />
-                                    <div>
-                                        <div className="font-medium">ACP Coding Agent</div>
-                                        <div className="text-[11px] text-muted-foreground font-normal">
-                                            Autonomous agent process
-                                        </div>
-                                    </div>
-                                </button>
-                            </div>
-                        </div>
-
-                        {/* Runtime-specific Model or Agent dropdown */}
-                        {runtime === 'model' ? (
-                            <div className="grid grid-cols-2 gap-2">
-                                <div className="space-y-1.5">
-                                    <label className="text-xs font-medium">Provider</label>
-                                    <Select value={activeProvider} onValueChange={handleProviderChange}>
-                                        <SelectTrigger className="w-full text-xs h-9">
-                                            <SelectValue placeholder="Select Provider" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {providers.map((p) => {
-                                                return (
-                                                    <SelectItem key={p.id} value={p.name} className="text-xs">
-                                                        {p.name}
-                                                    </SelectItem>
-                                                );
-                                            })}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-
-                                <div className="space-y-1.5">
-                                    <label className="text-xs font-medium">Model ID</label>
-                                    <Select value={activeModelId} onValueChange={setModelId}>
-                                        <SelectTrigger className="w-full text-xs h-9">
-                                            <SelectValue placeholder="Select Model" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {selectedProviderObj?.models?.map(
-                                                (m: { id: string; name: string; modelId: string }) => {
-                                                    return (
-                                                        <SelectItem
-                                                            key={m.id}
-                                                            value={m.modelId}
-                                                            className="text-xs font-mono"
-                                                        >
-                                                            {m.name || m.modelId}
-                                                        </SelectItem>
-                                                    );
-                                                },
-                                            ) || (
-                                                <SelectItem value="default" className="text-xs">
-                                                    Default
-                                                </SelectItem>
-                                            )}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                            </div>
-                        ) : (
-                            <div className="space-y-1.5">
-                                <label className="text-xs font-medium">ACP Registered Agent</label>
-                                <Select value={activeAgentId} onValueChange={setAgentId}>
-                                    <SelectTrigger className="w-full text-xs h-9">
-                                        <SelectValue placeholder="Select Agent" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {agents.length === 0 ? (
-                                            <SelectItem value="none" disabled className="text-xs">
-                                                No ACP agents registered
-                                            </SelectItem>
-                                        ) : (
-                                            agents.map((a) => {
-                                                return (
-                                                    <SelectItem key={a.id} value={a.id} className="text-xs">
-                                                        {a.name} ({a.command})
-                                                    </SelectItem>
-                                                );
-                                            })
-                                        )}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                        )}
-
-                        {/* Description Instructions */}
-                        <div className="space-y-1.5">
-                            <label htmlFor="task-description" className="text-xs font-medium">
-                                Task Instructions & Criteria <span className="text-destructive">*</span>
-                            </label>
-                            <Textarea
-                                id="task-description"
-                                placeholder="Explain what the AI agent should achieve, acceptance tests to run, files to inspect..."
-                                value={description}
-                                onChange={(e) => {
-                                    return setDescription(e.target.value);
-                                }}
-                                required
-                                className="min-h-24 text-xs resize-y bg-background"
-                                data-testid="task-description-input"
+                <fieldset className="min-w-0">
+                    <legend className="mb-2 text-sm font-medium">Run with</legend>
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2">
+                        <span className="min-w-0 break-all text-sm text-muted-foreground">
+                            {agent?.name ?? model?.label ?? 'Choose a model or agent'}
+                        </span>
+                        <div className="flex gap-1 rounded-lg bg-muted p-1">
+                            <IntelligenceSelector
+                                providers={providers}
+                                agents={agents}
+                                value={agent ? selectedChoice : (model?.value ?? null)}
+                                onChange={setExecutionChoice}
+                                showAddProvider
+                                showAddAgent
                             />
                         </div>
                     </div>
+                </fieldset>
+            </div>
 
-                    <DialogFooter>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => {
-                                return onOpenChange(false);
-                            }}
-                            className="text-xs h-8"
-                        >
-                            Cancel
-                        </Button>
-                        <Button
-                            type="submit"
-                            disabled={!title.trim() || !description.trim() || !workspacePath.trim() || isSubmitting}
-                            className="text-xs h-8"
-                            data-testid="submit-create-task"
-                        >
-                            {isSubmitting ? 'Creating...' : 'Create Task'}
-                        </Button>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
+            <DialogFooter className="mx-6 mt-4 shrink-0 border-t py-4">
+                <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
+                    Cancel
+                </Button>
+                <Button type="submit" disabled={!canSubmit} data-testid="submit-create-task">
+                    {isSubmitting ? 'Creating…' : 'Create task'}
+                </Button>
+            </DialogFooter>
+        </form>
     );
 }

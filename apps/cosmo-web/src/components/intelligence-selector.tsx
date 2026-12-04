@@ -4,6 +4,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import {
     DropdownMenu,
     DropdownMenuContent,
+    DropdownMenuItem,
     DropdownMenuRadioGroup,
     DropdownMenuRadioItem,
     DropdownMenuTrigger,
@@ -501,6 +502,11 @@ export function IntelligenceSelector({
                         </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start">
+                        {showAddAgent && agents.length === 0 && (
+                            <DropdownMenuItem asChild>
+                                <Link href="/settings/agents/">Add agent</Link>
+                            </DropdownMenuItem>
+                        )}
                         <DropdownMenuRadioGroup
                             value={isAgent ? value?.slice(6) : ''}
                             onValueChange={(id) => {
