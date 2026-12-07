@@ -64,6 +64,9 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
         if (runtime === 'agent' && !agentId) {
             return Promise.reject(new Error('agentId is required'));
         }
+        if (options.abortSignal?.aborted) {
+            throw new Error('Aborted by user');
+        }
 
         const stream = new ReadableStream<UIMessageChunk>({
             start: function (controller) {
@@ -128,9 +131,9 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
                 }
             },
             cancel: function () {
-                // Preserve in-flight generation when the UI disconnects (e.g. switching chats).
-                // Explicit user cancellation is handled via the abort signal path above.
+                // A canceled consumer cannot receive completion; stop its backend run too.
                 cleanup();
+                window.api.streaming.abortMessage({ streamChannel: streamChannel });
             },
         });
         return Promise.resolve(stream);

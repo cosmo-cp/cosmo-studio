@@ -13,6 +13,8 @@ import { MessageCirclePlus, Pin, PinOff, Plus, Trash } from 'lucide-react';
 import { JSX, useCallback, useState } from 'react';
 import type { Chat } from 'core/dto';
 
+const CHAT_GROUP_ORDER = ['Pinned', 'Today', 'Yesterday', 'Earlier'];
+
 function MainChatPage(): JSX.Element {
     const [chatToDelete, setChatToDelete] = useState<Chat | null>(null);
     const {
@@ -49,6 +51,7 @@ function MainChatPage(): JSX.Element {
     } = useChatPageState();
 
     const getItemGroup = useCallback((chat: (typeof chatHistory)[number]) => {
+        if (chat.pinned) return 'Pinned';
         const timestamp = chat.lastMessageAt || chat.createdAt;
         if (!timestamp) return 'Earlier';
         const date = new Date(timestamp);
@@ -74,6 +77,7 @@ function MainChatPage(): JSX.Element {
                     onClick: createNewChat,
                 }}
                 getItemGroup={getItemGroup}
+                groupOrder={CHAT_GROUP_ORDER}
                 getItemKey={(chat) => {
                     return chat.id;
                 }}

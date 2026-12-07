@@ -33,6 +33,7 @@ interface HistoryPanelProps<TItem> {
     className?: string;
     emptyState?: ReactNode;
     getItemGroup?: (item: TItem) => string;
+    groupOrder?: string[];
     getItemKey: (item: TItem) => Key;
     items: TItem[];
     renderPreview: (item: TItem) => HistoryPanelPreview;
@@ -49,6 +50,7 @@ export function HistoryPanel<TItem>({
     className,
     emptyState,
     getItemGroup,
+    groupOrder,
     getItemKey,
     items,
     renderPreview,
@@ -82,8 +84,17 @@ export function HistoryPanel<TItem>({
                 groups.push({ group: group, items: [item] });
             }
         }
+        if (groupOrder) {
+            groups.sort((a, b) => {
+                const rank = (group: string) => {
+                    const index = groupOrder.indexOf(group);
+                    return index === -1 ? groupOrder.length : index;
+                };
+                return rank(a.group) - rank(b.group);
+            });
+        }
         return groups;
-    }, [uniqueItems, getItemGroup]);
+    }, [uniqueItems, getItemGroup, groupOrder]);
 
     return (
         <TooltipProvider>

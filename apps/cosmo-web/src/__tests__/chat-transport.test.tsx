@@ -51,7 +51,7 @@ describe('IpcChatTransport', () => {
         await expect(transport.reconnectToStream()).resolves.toBeNull();
     });
 
-    it('removes listeners without aborting when send stream is canceled', async () => {
+    it('aborts the backend run when the send stream is canceled', async () => {
         const streaming = createStreamingApiMock();
         setWindowApi(streaming);
 
@@ -86,7 +86,27 @@ describe('IpcChatTransport', () => {
         expect(streaming.removeListeners).toHaveBeenCalledWith(
             'chat-stream-chat-2-00000000-0000-4000-8000-000000000000',
         );
-        expect(streaming.abortMessage).not.toHaveBeenCalled();
+        expect(streaming.abortMessage).toHaveBeenCalledWith({
+            streamChannel: 'chat-stream-chat-2-00000000-0000-4000-8000-000000000000',
+        });
+    });
+
+    it('does not start a run when already aborted', async () => {
+        const streaming = createStreamingApiMock();
+        setWindowApi(streaming);
+        const controller = new AbortController();
+        controller.abort();
+        await expect(
+            new IpcChatTransport().sendMessages({
+                trigger: 'submit-message',
+                chatId: 'chat',
+                messageId: undefined,
+                messages: [],
+                abortSignal: controller.signal,
+                metadata: { modelId: 'openai:gpt-4o' },
+            }),
+        ).rejects.toThrow('Aborted by user');
+        expect(streaming.sendMessage).not.toHaveBeenCalled();
     });
 
     it('surfaces sendMessage failures and cleans listeners', async () => {

@@ -65,12 +65,14 @@ export class StreamingChatController implements Controller {
                 }
                 webContents.send(`${args.streamChannel}-data`, chunk);
             }
+            this.chatStreamingService.runs.finish(args.chatId, controller);
             if (!webContents.isDestroyed()) {
                 webContents.send(`${args.streamChannel}-end`);
             }
         } catch (error) {
             getCoreLogger().error('Failed to start streamText:', error);
             controller.abort();
+            this.chatStreamingService.runs.finish(args.chatId, controller);
             if (!webContents.isDestroyed()) {
                 webContents.send(`${args.streamChannel}-error`, error);
             }

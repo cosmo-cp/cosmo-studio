@@ -93,6 +93,43 @@ describe('HistoryPanel', () => {
         expect(onSelect).toHaveBeenCalledTimes(1);
     });
 
+    it('orders groups independently of input order and preserves order within each group', () => {
+        render(
+            <HistoryPanel
+                action={{ ariaLabel: 'Create item', icon: Plus, label: 'Create item', onClick: vi.fn() }}
+                getItemGroup={(item) => {
+                    return item.group;
+                }}
+                groupOrder={['Pinned', 'Today', 'Yesterday', 'Earlier']}
+                getItemKey={(item) => {
+                    return item.label;
+                }}
+                items={[
+                    { group: 'Yesterday', label: 'Yesterday item' },
+                    { group: 'Pinned', label: 'Pinned yesterday' },
+                    { group: 'Earlier', label: 'Old item' },
+                    { group: 'Today', label: 'Today first' },
+                    { group: 'Today', label: 'Today second' },
+                ]}
+                onSearch={vi.fn()}
+                renderPreview={(item) => {
+                    return { onSelect: vi.fn(), summary: '', title: item.label };
+                }}
+                searchAriaLabel="Search items"
+                searchPlaceholder="Search items..."
+                title="Items"
+            />,
+        );
+        expect(
+            screen
+                .getAllByRole('button')
+                .slice(1)
+                .map((button) => {
+                    return button.textContent;
+                }),
+        ).toEqual(['Pinned yesterday', 'Today first', 'Today second', 'Yesterday item', 'Old item']);
+    });
+
     it('deduplicates items with duplicate keys', () => {
         render(
             <HistoryPanel
