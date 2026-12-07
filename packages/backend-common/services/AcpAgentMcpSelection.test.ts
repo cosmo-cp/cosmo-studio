@@ -16,7 +16,7 @@ describe('ACP MCP selection', () => {
         const servers = {
             allowed: {
                 id: 'allowed',
-                name: 'Allowed',
+                name: 'Allowed Server',
                 enabled: true,
                 transportType: 'http',
                 config: { url: 'https://example.com' },
@@ -58,12 +58,10 @@ describe('ACP MCP selection', () => {
                 service as unknown as { createProcessProvider: (...args: never[]) => never },
                 'createProcessProvider',
             )
-            .mockImplementation(((settings: { session: { mcpServers: { name: string; url: string }[] } }) => {
-                expect(
-                    settings.session.mcpServers.map((server) => {
-                        return server.name;
-                    }),
-                ).toEqual(['Allowed']);
+            .mockImplementation(((settings: { session: { mcpServers: { url: string }[] } }) => {
+                expect(settings.session.mcpServers).toEqual([
+                    { type: 'http', name: 'Allowed-Server', url: expect.any(String), headers: [] },
+                ]);
                 url = settings.session.mcpServers[0].url;
                 return {
                     initSession: vi.fn().mockResolvedValue({}),

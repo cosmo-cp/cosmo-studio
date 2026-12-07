@@ -30,6 +30,10 @@ interface ACPProvider {
     readonly tools?: ToolSet;
 }
 
+type ACPMcpServer =
+    | { name: string; command: string; args: string[]; env: { name: string; value: string }[]; cwd?: string }
+    | { name: string; type: 'http' | 'sse'; url: string; headers: { name: string; value: string }[] };
+
 interface ACPProviderSettings {
     command: string;
     persistSession?: boolean;
@@ -38,7 +42,7 @@ interface ACPProviderSettings {
     authMethodId?: string;
     session: {
         cwd: string;
-        mcpServers?: Record<string, unknown>[];
+        mcpServers?: ACPMcpServer[];
     };
 }
 
@@ -89,7 +93,7 @@ export class AcpAgentRuntimeService {
 
         const useNodeRuntime = agent.command === 'npx';
         const runtime = useNodeRuntime ? await ensureAcpNodeRuntime() : undefined;
-        const servers = await this.resolveMcpServers(agent, mcpServerIds);
+        const servers = this.normalizeMcpServerNames(await this.resolveMcpServers(agent, mcpServerIds));
         const permitted = selectedTools?.filter((tool) => {
             return servers.some((server) => {
                 return server.id === tool.serverId;
@@ -112,12 +116,12 @@ export class AcpAgentRuntimeService {
                                   return tool.serverId === server.id;
                               });
                           })
-                          .map((server) => {
+                          .map((server): ACPMcpServer => {
                               return {
                                   type: 'http',
                                   name: server.name,
                                   url: proxy!.urlForServer(server.id),
-                                  headers: {},
+                                  headers: [],
                               };
                           })
                     : servers.map((server) => {
@@ -471,33 +475,49 @@ export class AcpAgentRuntimeService {
         });
     }
 
-    private mapMcpServer(server: McpServer): Record<string, unknown> {
+    // Use portable ACP identifiers while keeping each configured MCP server distinct within the session.
+    private normalizeMcpServerNames(servers: McpServer[]): McpServer[] {
+        const validName = /^[a-zA-Z0-9_-]+$/;
+        const names = new Set(
+            servers.map((server) => {
+                return server.name;
+            }),
+        );
+        return servers.map((server) => {
+            if (validName.test(server.name)) return server;
+
+            const base = server.name.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'mcp-server';
+            let name = base;
+            for (let suffix = 2; names.has(name); suffix += 1) {
+                name = `${base}-${suffix}`;
+            }
+            names.add(name);
+            return { ...server, name: name };
+        });
+    }
+
+    // Serialize saved transport settings into the format expected by ACP session setup.
+    private mapMcpServer(server: McpServer): ACPMcpServer {
         if (server.transportType === 'stdio') {
             const config = server.config as StdioTransportConfig;
             return {
-                type: 'stdio',
                 name: server.name,
                 command: config.command,
                 args: config.args ?? [],
-                env: config.env ?? {},
+                env: Object.entries(config.env ?? {}).map(([name, value]) => {
+                    return { name: name, value: value };
+                }),
                 cwd: config.cwd,
             };
         }
-        if (server.transportType === 'http') {
-            const config = server.config as HttpTransportConfig;
-            return {
-                type: 'http',
-                name: server.name,
-                url: config.url,
-                headers: config.headers ?? {},
-            };
-        }
-        const config = server.config as SseTransportConfig;
+        const config = server.config as HttpTransportConfig | SseTransportConfig;
         return {
-            type: 'sse',
+            type: server.transportType === 'http' ? 'http' : 'sse',
             name: server.name,
             url: config.url,
-            headers: config.headers ?? {},
+            headers: Object.entries(config.headers ?? {}).map(([name, value]) => {
+                return { name: name, value: value };
+            }),
         };
     }
 }

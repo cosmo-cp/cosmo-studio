@@ -1,3 +1,4 @@
+import * as path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AcpAgentRuntimeService } from './AcpAgentRuntimeService';
 
@@ -13,6 +14,83 @@ vi.mock('core/services/AcpNodeRuntime', () => {
 describe('ACP process leases', () => {
     afterEach(() => {
         return vi.useRealTimers();
+    });
+
+    it('serializes persona MCP servers with portable session identifiers', async () => {
+        const cwd = process.cwd();
+        const command = path.join(cwd, 'mcp-server');
+        const remoteUrl = 'https://example.com/mcp';
+        const servers = [
+            {
+                id: 'local',
+                name: '本地',
+                transportType: 'stdio',
+                config: { command: command, args: ['--stdio'], env: { MCP_MODE: 'test' }, cwd: cwd },
+            },
+            { id: 'default', name: 'Default', transportType: 'stdio', config: { command: command } },
+            {
+                id: 'http',
+                name: 'Remote.Server',
+                transportType: 'http',
+                config: { url: remoteUrl, headers: { 'X-Mode': 'test' } },
+            },
+            { id: 'sse', name: 'Remote-Server', transportType: 'sse', config: { url: remoteUrl } },
+        ];
+        const service = new AcpAgentRuntimeService(
+            {
+                getRuntimeConfig: vi.fn().mockResolvedValue({
+                    enabled: true,
+                    command: 'agent',
+                    defaultCwd: cwd,
+                    mcpServerIds: [],
+                }),
+            } as never,
+            {
+                getById: vi.fn(async (id: string) => {
+                    const server = servers.find((candidate) => {
+                        return candidate.id === id;
+                    });
+                    return server && { ...server, enabled: true };
+                }),
+            } as never,
+            {} as never,
+        );
+        const create = vi
+            .spyOn(
+                service as unknown as { createProcessProvider: (...args: never[]) => never },
+                'createProcessProvider',
+            )
+            .mockReturnValue({ initSession: vi.fn().mockResolvedValue({}), cleanup: vi.fn() } as never);
+
+        await service.createProvider('agent', null, 'chat', ['local', 'default', 'http', 'sse']);
+        try {
+            expect(create).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    session: {
+                        cwd: cwd,
+                        mcpServers: [
+                            {
+                                name: 'mcp-server',
+                                command: command,
+                                args: ['--stdio'],
+                                env: [{ name: 'MCP_MODE', value: 'test' }],
+                                cwd: cwd,
+                            },
+                            { name: 'Default', command: command, args: [], env: [] },
+                            {
+                                type: 'http',
+                                name: 'Remote-Server-2',
+                                url: remoteUrl,
+                                headers: [{ name: 'X-Mode', value: 'test' }],
+                            },
+                            { type: 'sse', name: 'Remote-Server', url: remoteUrl, headers: [] },
+                        ],
+                    },
+                }),
+            );
+        } finally {
+            service.stopAgent('agent');
+        }
     });
 
     it('runs concurrent requests separately and reuses only idle processes until their timeout', async () => {
