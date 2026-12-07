@@ -273,7 +273,7 @@ export function McpServerManagement() {
 
             {/* Add/Edit Dialog */}
             <Dialog open={isDialogOpen} onOpenChange={handleDialogOpenChange}>
-                <DialogContent className="sm:max-w-[550px]">
+                <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[550px]">
                     <DialogHeader>
                         <DialogTitle>{editingServer ? 'Edit MCP Server' : 'Add MCP Server'}</DialogTitle>
                         <DialogDescription>
@@ -282,7 +282,7 @@ export function McpServerManagement() {
                                 : 'Configure a new MCP server connection.'}
                         </DialogDescription>
                     </DialogHeader>
-                    <form className="space-y-4" onSubmit={saveServer}>
+                    <form className="min-w-0 space-y-4" onSubmit={saveServer}>
                         <div className="space-y-2">
                             <label className="text-sm font-medium" htmlFor="server-name">
                                 Name
@@ -341,7 +341,7 @@ export function McpServerManagement() {
                                     setJsonError(null);
                                 }}
                                 placeholder={CONFIG_PLACEHOLDER[formState.transportType]}
-                                className="font-mono text-xs min-h-[140px] max-h-60 overflow-y-auto"
+                                className="min-h-[140px] max-h-60 w-full min-w-0 resize-y overflow-auto font-mono text-xs"
                                 rows={8}
                             />
                             {jsonError && (
