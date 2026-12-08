@@ -24,6 +24,8 @@ Follow the [root agent guide](../../AGENTS.md) for repository-wide rules. This w
 
 ## UI conventions
 
+- Capture task schedules in the renderer’s local timezone and send an absolute instant through the shared task API. Display pending schedule state from the task data.
+
 - Use `src/components/intelligence-selector.tsx` for model and ACP agent choices shared by chat and persona forms. Agent model and thought choices are loaded on demand from the chat’s ACP session and use agent-advertised values. Persona selections store models as `provider:model` and agents as `agent:<id>`.
 - Compose the existing shadcn/Radix primitives, Tailwind CSS v4, and semantic tokens in `src/app/globals.css`. Use `lucide-react` icons and `next-themes`. Chat UI composes these primitives and the workflow canvas uses React Flow. Leave the vendored primitives in `src/components/ui/` unchanged and cover their usage in feature tests.
 - Verify light and dark themes, keyboard navigation, visible focus, labels and tooltips on icon-only controls, and small-window layouts. Pair color cues with text or icons. Preserve safe Markdown rendering.

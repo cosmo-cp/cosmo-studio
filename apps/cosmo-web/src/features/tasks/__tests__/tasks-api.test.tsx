@@ -33,6 +33,7 @@ const mockTask: Task = {
     agentId: null,
     status: 'not_started',
     nextTaskId: null,
+    scheduledAt: null,
     closedAt: null,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),

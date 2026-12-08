@@ -312,7 +312,9 @@ export type TaskCreateInput = Omit<
     TaskInsert,
     'id' | 'createdAt' | 'updatedAt' | 'closedAt' | 'nextTaskId' | TenantAuditFields
 >;
-export type TaskUpdateInput = Partial<Omit<TaskInsert, 'id' | 'createdAt' | 'updatedAt' | TenantAuditFields>>;
+export type TaskUpdateInput = Partial<
+    Omit<TaskInsert, 'id' | 'createdAt' | 'updatedAt' | 'scheduledAt' | TenantAuditFields>
+>;
 
 export interface TaskWithLinks extends Task {
     nextTask?: Task | null;

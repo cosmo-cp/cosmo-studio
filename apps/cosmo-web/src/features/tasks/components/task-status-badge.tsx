@@ -1,14 +1,25 @@
 import { Badge } from '@/components/ui/badge';
 import type { Task } from 'core/dto';
-import { Archive, Ban, CheckCircle2, CircleDashed, Loader2, XCircle } from 'lucide-react';
+import { Archive, Ban, CheckCircle2, CircleDashed, Clock, Loader2, XCircle } from 'lucide-react';
 import React from 'react';
 
 interface TaskStatusBadgeProps {
     status: Task['status'];
+    scheduledAt?: Date | null;
     className?: string;
 }
 
-export function TaskStatusBadge({ status, className }: TaskStatusBadgeProps) {
+// Surface the pending schedule in the same place as other task states.
+export function TaskStatusBadge({ status, scheduledAt, className }: TaskStatusBadgeProps) {
+    if (scheduledAt) {
+        return (
+            <Badge variant="secondary" className={`gap-1.5 ${className ?? ''}`}>
+                <Clock className="size-3" />
+                <span>{new Date(scheduledAt).getTime() <= Date.now() ? 'Waiting to start' : 'Scheduled'}</span>
+            </Badge>
+        );
+    }
+
     switch (status) {
         case 'in_progress':
             return (

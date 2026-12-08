@@ -1,4 +1,4 @@
-import { and, desc, eq, ne, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, lte, ne, type SQL } from 'drizzle-orm';
 import { inject, injectable } from 'inversify';
 import { DatabaseManager } from '../database/DatabaseManager';
 import { task } from '../database/schema/schema';
@@ -100,11 +100,13 @@ export class TaskRepository {
             .update(task)
             .set({
                 status: 'closed',
+                scheduledAt: null,
                 closedAt: now,
                 updatedAt: now,
             })
-            .where(eq(task.id, id))
+            .where(and(eq(task.id, id), ne(task.status, 'in_progress')))
             .returning();
+        if (!closedTask) throw new Error('Task is unavailable or actively running.');
         return closedTask;
     }
 
@@ -114,11 +116,42 @@ export class TaskRepository {
             .update(task)
             .set({
                 status: status,
+                scheduledAt: null,
                 updatedAt: new Date(),
             })
             .where(eq(task.id, id))
             .returning();
         return updatedTask;
+    }
+
+    // Find pending work eligible for dispatch, starting with the oldest schedule.
+    public async listDue(now: Date): Promise<Task[]> {
+        return this.db
+            .select()
+            .from(task)
+            .where(and(eq(task.status, 'not_started'), lte(task.scheduledAt, now)))
+            .orderBy(asc(task.scheduledAt), asc(task.createdAt), asc(task.id));
+    }
+
+    // Claim a due schedule only if it survived concurrent changes to the task.
+    public async consumeSchedule(
+        snapshot: Pick<Task, 'id' | 'updatedAt'>,
+        now: Date,
+        status: 'in_progress' | 'failed',
+    ): Promise<Task | undefined> {
+        const [claimed] = await this.db
+            .update(task)
+            .set({ status: status, scheduledAt: null, updatedAt: now })
+            .where(
+                and(
+                    eq(task.id, snapshot.id),
+                    eq(task.updatedAt, snapshot.updatedAt),
+                    eq(task.status, 'not_started'),
+                    lte(task.scheduledAt, now),
+                ),
+            )
+            .returning();
+        return claimed;
     }
 
     // Query active tasks during application startup for crash recovery reconciliation.

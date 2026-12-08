@@ -33,6 +33,7 @@ describe('TaskController', () => {
         status: 'not_started',
         nextTaskId: null,
         workspaceId: null,
+        scheduledAt: null,
         closedAt: null,
         createdAt: new Date('2026-01-01T00:00:00.000Z'),
         updatedAt: new Date('2026-01-01T00:00:00.000Z'),
@@ -100,6 +101,17 @@ describe('TaskController', () => {
             expect(result?.id).toBe(mockTask.id);
             expect(taskService.getWithLinks).toHaveBeenCalledWith(mockTask.id);
         });
+    });
+
+    it('accepts a schedule at creation and rejects schedule updates', async () => {
+        const input = { title: 'Task', description: 'Work', workspacePath: '/workspace', scheduledAt: new Date() };
+        await controller.create(input);
+        expect(taskService.create).toHaveBeenCalledWith(input);
+        await expect(
+            controller.create({ ...input, scheduledAt: 'invalid' } as unknown as TaskCreateInput),
+        ).rejects.toThrow();
+        await expect(controller.update(mockTask.id, input)).rejects.toThrow();
+        expect(taskService.update).not.toHaveBeenCalled();
     });
 
     describe('create', () => {

@@ -5,6 +5,7 @@ Follow the [repository agent guide](../../AGENTS.md) for shared conventions.
 ## Where changes belong
 
 - Use `src/index.ts` for NestJS startup, host and port configuration, database and MCP initialization, and interrupted task reconciliation. Use `src/AppModule.ts` for route registration, static renderer serving, and enterprise module wiring.
+- Start scheduled task polling after the HTTP listener is ready and interrupted tasks have been reconciled.
 - Use `src/http-container.ts` for runtime bindings, including `NodeSecretStore` and `HttpFolderPickerService`. The `@ee/enterprise-modules` build alias resolves to `src/ee-stub/` in the open-source build and to `src/ee/` when the private overlay is present.
 - Keep the HTTP delivery code in `src/RpcController.ts`, `src/ChatHttpController.ts`, and `src/WorkflowRunHttpController.ts`. Put shared controllers and execution logic in [backend-common](../../packages/backend-common/) and domain logic and persistence in [core](../../packages/core/).
 

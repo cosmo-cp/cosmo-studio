@@ -25,6 +25,7 @@ describe('TaskService', () => {
         modelId: 'claude-3-7-sonnet',
         agentId: null,
         nextTaskId: null,
+        scheduledAt: null,
         closedAt: null,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -41,6 +42,8 @@ describe('TaskService', () => {
             close: vi.fn(),
             updateStatus: vi.fn(),
             listByStatus: vi.fn(),
+            listDue: vi.fn(),
+            consumeSchedule: vi.fn(),
         };
         mockWorkspaceService = {
             get: vi.fn(),
@@ -49,6 +52,34 @@ describe('TaskService', () => {
             mockRepo as unknown as TaskRepository,
             mockWorkspaceService as unknown as WorkspaceService,
         );
+    });
+
+    it('validates and persists a schedule only for a new pending task in the future', async () => {
+        const input = { title: 'Schedule work', description: 'Work', workspacePath: '/workspace' };
+        const scheduledAt = new Date(Date.now() + 60_000);
+        await service.create({ ...input, scheduledAt: scheduledAt });
+        expect(mockRepo.create).toHaveBeenCalledWith(
+            expect.objectContaining({ scheduledAt: scheduledAt, status: 'not_started' }),
+        );
+        for (const badInput of [
+            { scheduledAt: new Date(0) },
+            { scheduledAt: new Date(Number.NaN) },
+            { scheduledAt: scheduledAt, status: 'done' as const },
+        ]) {
+            await expect(service.create({ ...input, ...badInput })).rejects.toThrow('future date and time');
+        }
+        expect(mockRepo.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('loads due schedules and submits claims to the repository', async () => {
+        const now = new Date();
+        mockRepo.listDue.mockResolvedValue([sampleTask]);
+        mockRepo.consumeSchedule.mockResolvedValue(sampleTask);
+
+        await expect(service.listDue(now)).resolves.toEqual([sampleTask]);
+        await expect(service.consumeSchedule(sampleTask, now, 'in_progress')).resolves.toEqual(sampleTask);
+        expect(mockRepo.listDue).toHaveBeenCalledWith(now);
+        expect(mockRepo.consumeSchedule).toHaveBeenCalledWith(sampleTask, now, 'in_progress');
     });
 
     describe('create', () => {

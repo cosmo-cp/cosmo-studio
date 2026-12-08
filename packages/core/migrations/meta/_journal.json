@@ -337,6 +337,13 @@
       "when": 1796282953306,
       "tag": "0047_green_bulldozer",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796405880948,
+      "tag": "0048_small_maginty",
+      "breakpoints": true
     }
   ]
 }

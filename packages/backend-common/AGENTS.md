@@ -23,6 +23,8 @@ Keep persistence, domain DTOs, and provider configuration in [core](../core/AGEN
 
 ## Changing execution behavior
 
+Start the shared task schedule dispatcher after interrupted-task reconciliation. Use the task execution lease and database claim for scheduled dispatch. See [the scheduling design](../../docs/task-scheduling.md).
+
 - Keep stream assembly and provider selection in `ChatStreamingService`. Agent model and effort discovery must use the same chat, workspace, persona, and tool restrictions as the turn, and selected ACP options must be revalidated against the leased session. Persona intelligence overrides the chat selection, and persona MCP server access applies to model tools and ACP session configuration. When individual tools are selected for an ACP chat, `AcpMcpProxy` filters discovery and calls over loopback for the lifetime of the pooled session; agents must support HTTP MCP servers. Coordinate delivery changes with `StreamingChatController` for Electron and `ChatHttpController` for HTTP. Preserve per-chat run ownership, cancellation, and cleanup on completion, abort, or error.
 - Use the shared `WorkspaceExecutionLockService` for chat and task execution leases. Keep its runtime binding singleton-scoped and preserve overlap checks for parent and child paths and release on cancellation or failure. Concurrent sessions are allowed only for the same workspace path when the new execution opts in; keep all leases tracked for workspace lifecycle checks.
 - Keep workflow execution and progress streaming reusable by the desktop handlers in `WorkflowController` and the HTTP handlers in `WorkflowRunHttpController`.
