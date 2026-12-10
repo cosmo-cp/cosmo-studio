@@ -34,4 +34,6 @@ Keep persistence, domain DTOs, and provider configuration in [core](../core/AGEN
 
 ## Verification
 
+Run Git and filesystem integration tests on Windows, macOS, and Linux. Use native paths for filesystem operations and Git's forward-slash paths for Git output assertions. Give subprocess-heavy tests an explicit timeout that accounts for CI load. Wait for Git and filesystem work to settle before removing fixtures, and use bounded retries for transient file locks.
+
 Run `pnpm --filter backend-common run test` and `pnpm --filter backend-common run lint` from the repository root. Run `pnpm run typecheck` and follow the repository verification workflow for code changes. Add controller tests for request validation and service tests for success, failure, and cancellation paths affected by the change. For API or streaming changes, cover the runtime entry points and generated clients as applicable.

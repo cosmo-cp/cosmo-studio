@@ -3,41 +3,54 @@ import { mkdir, mkdtemp, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { captureAgentWorkspace, getWorkspaceGitDiff, listWorkspaceGitChanges } from '../agent-workspace-changes';
 
 const exec = promisify(execFile);
-let repo: string;
 
-// Exercise the same Git commands used against a real agent workspace.
-async function git(...args: string[]) {
+// Set up real Git fixtures with the same line endings and commit identity on every OS.
+async function git(repo: string, ...args: string[]) {
     return exec(
         'git',
-        ['-c', 'user.name=Cosmo Test', '-c', 'user.email=cosmo@example.test', '-c', 'commit.gpgsign=false', ...args],
-        { cwd: repo },
+        [
+            '-c',
+            'user.name=Cosmo Test',
+            '-c',
+            'user.email=cosmo@example.test',
+            '-c',
+            'commit.gpgsign=false',
+            '-c',
+            'core.autocrlf=false',
+            ...args,
+        ],
+        { cwd: repo, timeout: 10_000, windowsHide: true },
     );
 }
 
+// Allow for Git process startup under CI load and keep cleanup tied to the test body.
+function testInGitRepo(name: string, run: (repo: string) => Promise<void>) {
+    it(name, { timeout: 30_000 }, async () => {
+        const repo = await mkdtemp(path.join(tmpdir(), 'cosmo-agent-git-test-'));
+        try {
+            await run(repo);
+        } finally {
+            await rm(repo, { recursive: true, force: true, maxRetries: 5 });
+        }
+    });
+}
+
 describe('agent workspace changes', () => {
-    beforeEach(async () => {
-        repo = await mkdtemp(path.join(tmpdir(), 'cosmo-agent-git-test-'));
-    });
-
-    afterEach(async () => {
-        await rm(repo, { recursive: true, force: true });
-    });
-
-    it('lists staged, unstaged, deleted and untracked files regardless of the last agent turn', async () => {
-        await git('init', '--quiet');
+    testInGitRepo('lists staged, unstaged, deleted and untracked workspace files', async (repo) => {
+        await git(repo, 'init', '--quiet');
         const subdir = path.join(repo, 'workspace');
         await mkdir(subdir);
         await writeFile(path.join(subdir, 'tracked.txt'), 'one\n');
         await writeFile(path.join(subdir, 'deleted.txt'), 'remove me\n');
         await writeFile(path.join(repo, 'outside.txt'), 'outside\n');
-        await git('add', '.');
-        await git('commit', '--quiet', '-m', 'initial');
+        await git(repo, 'add', '.');
+        await git(repo, 'commit', '--quiet', '-m', 'initial');
         await writeFile(path.join(subdir, 'tracked.txt'), 'one\nstaged\n');
-        await git('add', 'workspace/tracked.txt');
+        await git(repo, 'add', 'workspace/tracked.txt');
         await writeFile(path.join(subdir, 'tracked.txt'), 'one\nstaged\nunstaged\n');
         await unlink(path.join(subdir, 'deleted.txt'));
         await writeFile(path.join(subdir, 'new note.txt'), 'new file\n');
@@ -72,16 +85,16 @@ describe('agent workspace changes', () => {
         expect(await getWorkspaceGitDiff(subdir, 'workspace/tracked.txt')).toContain('+staged');
     });
 
-    it('reports actual changes to dirty, new, deleted, and committed files during one turn', async () => {
-        await git('init', '--quiet');
+    testInGitRepo('reports only changes made during the agent turn', async (repo) => {
+        await git(repo, 'init', '--quiet');
         await Promise.all([
             writeFile(path.join(repo, 'edited.txt'), 'first\nsecond\n'),
             writeFile(path.join(repo, 'deleted.txt'), 'line\n'),
             writeFile(path.join(repo, 'committed.txt'), 'old\n'),
             writeFile(path.join(repo, '.gitignore'), 'ignored.txt\n'),
         ]);
-        await git('add', '.');
-        await git('commit', '--quiet', '-m', 'initial');
+        await git(repo, 'add', '.');
+        await git(repo, 'commit', '--quiet', '-m', 'initial');
         await writeFile(path.join(repo, 'edited.txt'), 'first\nlocal edit\n');
         await writeFile(path.join(repo, 'already untracked.txt'), 'untouched\n');
         const compare = await captureAgentWorkspace(repo);
@@ -93,8 +106,8 @@ describe('agent workspace changes', () => {
             writeFile(path.join(repo, 'ignored.txt'), 'ignored\n'),
             unlink(path.join(repo, 'deleted.txt')),
         ]);
-        await git('add', 'committed.txt');
-        await git('commit', '--quiet', '-m', 'agent commit');
+        await git(repo, 'add', 'committed.txt');
+        await git(repo, 'commit', '--quiet', '-m', 'agent commit');
 
         const changes = await compare();
         expect(changes).toMatchObject([
@@ -124,14 +137,14 @@ describe('agent workspace changes', () => {
         expect(changes[2].patch).not.toContain('+local edit');
     });
 
-    it('skips non-repositories and includes the first commit in an unborn repository', async () => {
+    testInGitRepo('skips non-repositories and includes the first commit in an unborn repository', async (repo) => {
         expect(await captureAgentWorkspace(repo)).toBeUndefined();
-        await git('init', '--quiet');
+        await git(repo, 'init', '--quiet');
         const compare = await captureAgentWorkspace(repo);
         if (!compare) throw new Error('Expected a Git workspace');
         await writeFile(path.join(repo, 'binary.bin'), Buffer.from([0, 1]));
-        await git('add', '.');
-        await git('commit', '--quiet', '-m', 'first commit');
+        await git(repo, 'add', '.');
+        await git(repo, 'commit', '--quiet', '-m', 'first commit');
         expect(await compare()).toEqual([{ path: 'binary.bin', url: expect.stringMatching(/binary\.bin$/) }]);
     });
 });

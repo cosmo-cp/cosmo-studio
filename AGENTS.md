@@ -49,6 +49,8 @@ For schema changes, run `pnpm --filter core run db:generate` and `pnpm --filter 
 
 ## Development and verification
 
+Cosmo Studio supports Windows, macOS, and Linux. Write application code, scripts, and tests to work on all three. Use platform-aware filesystem paths and process APIs. Account for OS differences such as line endings, executable resolution, and file locking when they affect behavior or assertions.
+
 Enable Corepack and run `pnpm install` at the root. Keep runtime dependencies in the importing workspace, root-only tooling in the root manifest, and internal dependencies on `workspace:*`. Use `pnpm run dev` or `pnpm run dev:electron` for desktop and `pnpm run dev:http` for the HTTP service and renderer. See the workspace READMEs for `.env` setup and standalone commands.
 
 For code changes, run:
