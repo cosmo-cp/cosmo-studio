@@ -1,3 +1,22 @@
+/**
+ * Exposes Cosmo-managed Model Context Protocol (MCP) tools to an Agent Client
+ * Protocol (ACP) agent over Streamable HTTP. The agent gets a tokenized loopback
+ * URL for each proxied server. The proxy forwards tool requests through Cosmo's
+ * existing MCP client and closes when the ACP provider is cleaned up.
+ *
+ * Cosmo uses this proxy in two cases:
+ *
+ * - Explicit tool selection. A direct MCP connection exposes the upstream
+ *   server's full tool list. The proxy filters `tools/list` and checks the same
+ *   allowlist on `tools/call` so the agent cannot invoke a deselected tool by name.
+ * - Signed-in HTTP servers. A direct connection would need its own upstream
+ *   authentication. The proxy reuses the client authenticated with Cosmo's
+ *   OAuth grant, keeping upstream credentials in Cosmo. All upstream tools
+ *   remain available when there is no explicit selection.
+ *
+ * The ACP runtime passes other eligible servers directly in the session
+ * configuration. Proxied servers require the agent to support HTTP MCP.
+ */
 import { randomBytes } from 'node:crypto';
 import { createServer, type Server as HttpServer } from 'node:http';
 // biome-ignore lint/correctness/noUnresolvedImports: The SDK exposes this path through conditional package exports.
@@ -8,10 +27,10 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { CallToolRequestSchema, ListToolsRequestSchema, McpError, ErrorCode } from '@modelcontextprotocol/sdk/types.js';
 import type { McpClientManager } from 'core/services/McpClientManager';
 
-// Restricts each ACP server connection to the tools explicitly selected for that server.
 export async function startAcpMcpProxy(
     manager: McpClientManager,
     selections: { serverId: string; name: string }[],
+    unrestrictedServerIds: ReadonlySet<string> = new Set(),
 ): Promise<{
     urlForServer: (serverId: string) => string;
     close: () => void;
@@ -35,13 +54,14 @@ export async function startAcpMcpProxy(
         }
         const names = allowed.get(serverId);
         const client = manager.getClient(serverId);
-        if (!names || !client || request.method !== 'POST') {
+        if ((!names && !unrestrictedServerIds.has(serverId)) || !client || request.method !== 'POST') {
             response.writeHead(404).end();
             return;
         }
         const server = new Server({ name: 'cosmo-mcp-filter', version: '1.0.0' }, { capabilities: { tools: {} } });
         server.setRequestHandler(ListToolsRequestSchema, async (req) => {
             const result = await client.listTools({ params: req.params });
+            if (!names) return result;
             return {
                 ...result,
                 tools: result.tools.filter((tool) => {
@@ -50,7 +70,8 @@ export async function startAcpMcpProxy(
             };
         });
         server.setRequestHandler(CallToolRequestSchema, async (req) => {
-            if (!names.has(req.params.name)) throw new McpError(ErrorCode.InvalidParams, 'Tool is not selected');
+            if (names && !names.has(req.params.name))
+                throw new McpError(ErrorCode.InvalidParams, 'Tool is not selected');
             return await client.callTool({ name: req.params.name, arguments: req.params.arguments });
         });
         const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });

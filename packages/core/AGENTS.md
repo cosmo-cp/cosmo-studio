@@ -9,11 +9,13 @@ This guide applies to the `core` workspace. Follow the [repository guide](../../
 - Keep shared inputs and views in `dto.ts`. Preserve serializable transport shapes and use separate public views for secret-bearing records. Provider views omit API keys, and ACP agent views expose environment variable names only. Use type-only imports where the renderer needs DTOs.
 - Register new injectable services and repositories in `inversify.config.ts` with tokens from `types/types.ts`. Keep runtime dependencies behind `platform/` interfaces such as `SecretStore`. Use `getCoreLogger()` for diagnostics and keep credentials and sensitive prompt text out of logs.
 - Keep ACP definitions, registry data, and installation here. ACP sessions, chat streaming, and task or workflow execution live in `backend-common`. Keep Core free of dependencies on app workspaces and `backend-common`.
+- Streamable HTTP OAuth for Cosmo-managed MCP clients lives in `services/McpOAuthService.ts` and uses the MCP SDK and a loopback callback shared by both backends. Keep grants in the separate encrypted grant table and out of MCP server DTOs. Treat configured Authorization headers as explicit credentials.
 
 ## Database and API changes
 
 - Preserve nullable `organizationId` and `userId` audit fields on core tables and omit them from client input DTOs. Follow the existing organization-scoped uniqueness pattern for tenant-owned names, including `nullsNotDistinct()` for local rows.
 - Use transactions for related writes that must succeed together. For schema changes, run `pnpm --filter core run db:generate` and `pnpm --filter core run db:check` from the repository root. Include the resulting SQL and metadata under `packages/core/migrations/`. Leave applied migration history intact and exercise the upgrade of existing rows when a schema change rewrites data or tightens a constraint.
+- Message workspace snapshots are written by the backend. A null snapshot identifies old messages, and a snapshot with a null path identifies a turn without a linked workspace. Reuse a matching user message on retry without rewriting its workspace snapshot.
 - For a transport-visible change, update the request schema and handler in `backend-common` as needed and run `pnpm run generate-api` from the root.
 
 ## Verification

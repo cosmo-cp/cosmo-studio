@@ -11,7 +11,15 @@ import {
     type ToolSet,
     type UIMessageChunk,
 } from 'ai';
-import type { AcpSessionOptions, AcpThoughtOption, AcpThoughtQuery, ChatSendMessageArgs, Persona } from 'core/dto';
+import type {
+    AcpSessionOptions,
+    AcpThoughtOption,
+    AcpThoughtQuery,
+    ChatSendMessageArgs,
+    Persona,
+    Workspace,
+} from 'core/dto';
+import { type StoredAgentFileChange, summarizeAgentFileChanges } from 'core/types/AgentFileChange';
 import { getCoreLogger } from 'core/platform/CoreLogger';
 import { resolveReasoningEffort } from 'core/reasoningEffort';
 import { ChatService } from 'core/services/ChatService';
@@ -25,9 +33,11 @@ import { WebSearchConfigService } from 'core/services/WebSearchConfigService';
 import { WorkspaceService } from 'core/services/WorkspaceService';
 import { CORETYPES } from 'core/types/types';
 import { inject, injectable } from 'inversify';
+import { z } from 'zod';
 import { TYPES } from '../types';
 import { AcpAgentRuntimeService } from './AcpAgentRuntimeService';
 import { buildAgentSkillInstructions } from './agentSkillInstructions';
+import { captureAgentWorkspace } from './agent-workspace-changes';
 import { ChatRunRegistry } from './ChatRunRegistry';
 import { createExaWebSearchTool } from './ExaWebSearchTool';
 import { WorkspaceExecutionLockService } from './WorkspaceExecutionLockService';
@@ -37,6 +47,7 @@ interface ChatStreamConfig {
     tools: ToolSet;
     hasTools: boolean;
     cleanup?: () => void;
+    workspacePath?: string;
     reasoning?: 'low' | 'medium' | 'high';
     providerOptions?: Record<string, Record<string, string>>;
     thoughtOptions?: AcpThoughtOption[];
@@ -99,6 +110,9 @@ export class ChatStreamingService {
         if (runtime === 'agent' && !agentId) throw new Error('agentId is required but was not provided');
 
         const lastUserMsg = args.messages[args.messages.length - 1];
+        if (lastUserMsg.role === 'user' && !z.uuid().safeParse(lastUserMsg.id).success) {
+            throw new Error('User message ID must be a UUID');
+        }
         const rawTxtMsg = lastUserMsg.parts.find((part) => {
             return part.type === 'text';
         })?.text;
@@ -151,33 +165,37 @@ export class ChatStreamingService {
             }
         }
 
+        const requestedWorkspaceId = (runtime === 'agent' ? args.workspaceId : null) ?? existingChat.workspaceId;
+        const workspace = requestedWorkspaceId
+            ? await this.workspaceService.get(requestedWorkspaceId)
+            : runtime === 'agent' && args.agentCwd
+              ? await this.workspaceService.getByCanonicalPath(args.agentCwd)
+              : undefined;
+        const targetWorkspaceId = requestedWorkspaceId ?? workspace?.id;
+        const workspaceSnapshot = { path: workspace?.canonicalPath ?? null };
         abortSignal.throwIfAborted();
-        await this.messageService.createMessage({
-            chatId: args.chatId,
-            role: lastUserMsg.role,
-            text: sanitizedText ?? null,
-            reasoning: rsnMsg ?? null,
-            modelIdentifier: persistedModelIdentifier ?? null,
-        });
+        await this.messageService.createMessage(
+            {
+                ...(lastUserMsg.role === 'user' && { id: lastUserMsg.id }),
+                chatId: args.chatId,
+                role: lastUserMsg.role,
+                text: sanitizedText ?? null,
+                reasoning: rsnMsg ?? null,
+                modelIdentifier: persistedModelIdentifier ?? null,
+            },
+            workspaceSnapshot,
+        );
 
-        let targetWorkspaceId = args.workspaceId ?? existingChat.workspaceId ?? null;
-        if (runtime === 'agent' && args.workspaceId && args.workspaceId !== existingChat.workspaceId) {
-            await this.chatService.updateSelectedWorkspaceForChat(args.chatId, args.workspaceId);
-            targetWorkspaceId = args.workspaceId;
-        } else if (runtime === 'agent' && !targetWorkspaceId && args.agentCwd) {
-            const ws = await this.workspaceService.getByCanonicalPath(args.agentCwd);
-            if (ws) {
-                targetWorkspaceId = ws.id;
-                await this.chatService.updateSelectedWorkspaceForChat(args.chatId, ws.id);
-            }
+        if (runtime === 'agent' && targetWorkspaceId && targetWorkspaceId !== existingChat.workspaceId) {
+            await this.chatService.updateSelectedWorkspaceForChat(args.chatId, targetWorkspaceId);
         }
 
         const streamConfig =
             runtime === 'agent'
                 ? await this.buildAcpAgentStreamConfig(
                       agentId!,
-                      args.agentCwd,
-                      targetWorkspaceId,
+                      targetWorkspaceId ? null : args.agentCwd,
+                      workspace,
                       args.chatId,
                       abortSignal,
                       persona,
@@ -186,6 +204,51 @@ export class ChatStreamingService {
                       args.agentModel,
                   )
                 : await this.buildModelStreamConfig(modelIdentifier!, persona, args.mcpTools, args.reasoningEffort);
+
+        const compareWorkspace = streamConfig.workspacePath
+            ? await captureAgentWorkspace(streamConfig.workspacePath)
+            : undefined;
+        const responseId = randomUUID();
+        let changedFiles: StoredAgentFileChange[] | undefined;
+        let comparing: Promise<StoredAgentFileChange[]> | undefined;
+        let saved = false;
+
+        // Reuse the same final snapshot for the persisted response and the renderer's finish event.
+        async function collectWorkspaceChanges() {
+            if (!compareWorkspace) return;
+            comparing ??= compareWorkspace().catch((): StoredAgentFileChange[] => {
+                return [];
+            });
+            changedFiles = await comparing;
+        }
+
+        const saveAssistant = async (text: string | null, reasoning: string | null) => {
+            if (saved) return;
+            saved = true;
+            await this.messageService.createMessage(
+                {
+                    id: responseId,
+                    chatId: args.chatId,
+                    role: 'assistant',
+                    text: text,
+                    reasoning: reasoning,
+                    modelIdentifier: persistedModelIdentifier ?? null,
+                    personaName: persona?.name ?? null,
+                    ...(changedFiles?.length && { changedFiles: changedFiles }),
+                },
+                workspaceSnapshot,
+            );
+        };
+
+        // Save a filesystem summary even when the agent stops before writing its final response.
+        const finishInterrupted = async () => {
+            try {
+                await collectWorkspaceChanges();
+                if (changedFiles?.length) await saveAssistant(null, null);
+            } finally {
+                streamConfig.cleanup?.();
+            }
+        };
 
         const guardedModel = wrapLanguageModel({
             // @ts-expect-error/type-does-not-exist
@@ -203,10 +266,9 @@ export class ChatStreamingService {
             stopWhen: streamConfig.hasTools ? stepCountIs(5) : undefined,
             abortSignal: abortSignal,
             experimental_transform: smoothStream({ delayInMs: 30 }),
-            onAbort: () => {
-                streamConfig.cleanup?.();
-            },
+            onAbort: finishInterrupted,
             onFinish: async (result) => {
+                await collectWorkspaceChanges();
                 streamConfig.cleanup?.();
                 let assistantText = result.text ?? null;
                 if (assistantText) {
@@ -215,33 +277,50 @@ export class ChatStreamingService {
                         assistantText = evalResult.sanitizedText;
                     }
                 }
-                await this.messageService.createMessage({
-                    chatId: args.chatId,
-                    role: 'assistant',
-                    text: assistantText,
-                    reasoning: result.reasoningText ?? null,
-                    modelIdentifier: persistedModelIdentifier ?? null,
-                    personaName: persona?.name ?? null,
-                });
+                await saveAssistant(assistantText, result.reasoningText ?? null);
             },
             onError: (error) => {
-                streamConfig.cleanup?.();
                 getCoreLogger().error('Stream error:', error);
-                if (RetryError.isInstance(error)) {
-                    throw error.lastError;
+                const cause = RetryError.isInstance(error) ? error.lastError : (error.error ?? error);
+                if (compareWorkspace) {
+                    return finishInterrupted().then(() => {
+                        throw cause;
+                    });
                 }
-                throw error.error ?? error;
+                streamConfig.cleanup?.();
+                throw cause;
             },
         });
 
+        // Publish the finish event after the SDK has persisted the patches in its onFinish callback.
+        let finish: typeof result.stream extends ReadableStream<infer Part> ? Part : never;
+        const stream = compareWorkspace
+            ? result.stream.pipeThrough(
+                  new TransformStream({
+                      transform: function (part, controller) {
+                          if (part.type === 'finish') finish = part;
+                          else controller.enqueue(part);
+                      },
+                      flush: function (controller) {
+                          if (finish) controller.enqueue(finish);
+                      },
+                  }),
+              )
+            : result.stream;
         return toUIMessageStream({
-            stream: result.stream,
+            stream: stream,
+            // The SDK assigns a server message ID only when original messages are supplied.
+            originalMessages: [],
+            generateMessageId: () => {
+                return responseId;
+            },
             sendReasoning: true,
             sendSources: true,
             messageMetadata: () => {
                 return {
                     modelId: persistedModelIdentifier,
                     ...(persona?.name && { personaName: persona.name }),
+                    ...(changedFiles?.length && { changedFiles: summarizeAgentFileChanges(changedFiles) }),
                 };
             },
             onError: (error) => {
@@ -298,10 +377,12 @@ export class ChatStreamingService {
         const persona = input.personaId ? await this.personaService.getById(input.personaId) : undefined;
         if (persona?.modelIdentifier && persona.modelIdentifier !== `agent:${input.agentId}`)
             throw new Error('Persona agent does not match');
+        const workspaceId = input.workspaceId ?? chat.workspaceId;
+        const workspace = workspaceId ? await this.workspaceService.get(workspaceId) : undefined;
         const config = await this.buildAcpAgentStreamConfig(
             input.agentId,
-            input.cwd,
-            input.workspaceId ?? chat.workspaceId,
+            workspaceId ? null : input.cwd,
+            workspace,
             input.chatId,
             new AbortController().signal,
             persona,
@@ -317,10 +398,11 @@ export class ChatStreamingService {
         }
     }
 
+    // Start the ACP session with the same workspace selection captured for the turn.
     private async buildAcpAgentStreamConfig(
         agentId: string,
         cwd: string | null | undefined,
-        workspaceId: string | null | undefined,
+        workspace: Workspace | undefined,
         chatId: string,
         abortSignal: AbortSignal,
         persona?: Persona,
@@ -329,18 +411,8 @@ export class ChatStreamingService {
         agentModel?: ChatSendMessageArgs['agentModel'],
         leaseOwnerId = chatId,
     ): Promise<ChatStreamConfig> {
-        let canonicalPath: string | null = null;
-        let allowConcurrent = false;
-
-        if (workspaceId) {
-            const ws = await this.workspaceService.get(workspaceId);
-            if (ws) {
-                canonicalPath = ws.canonicalPath;
-                allowConcurrent = ws.allowConcurrentSessions;
-            }
-        } else if (cwd) {
-            canonicalPath = cwd;
-        }
+        let canonicalPath = workspace?.canonicalPath ?? (cwd || null);
+        let allowConcurrent = workspace?.allowConcurrentSessions ?? false;
 
         if (canonicalPath) {
             const reachability = await this.workspaceService.validateReachability(canonicalPath);
@@ -348,9 +420,9 @@ export class ChatStreamingService {
                 throw new Error(reachability.error ?? `Workspace path is inaccessible: ${canonicalPath}`);
             }
             canonicalPath = reachability.canonicalPath!;
-            if (!workspaceId) {
-                const workspace = await this.workspaceService.getByCanonicalPath(canonicalPath);
-                allowConcurrent = workspace?.allowConcurrentSessions ?? false;
+            if (!workspace) {
+                const registeredWorkspace = await this.workspaceService.getByCanonicalPath(canonicalPath);
+                allowConcurrent = registeredWorkspace?.allowConcurrentSessions ?? false;
             }
             this.workspaceLockService.acquireLease(canonicalPath, 'chat', leaseOwnerId, abortSignal, allowConcurrent);
         }
@@ -392,6 +464,7 @@ export class ChatStreamingService {
                 tools: tools,
                 hasTools: Object.keys(tools).length > 0,
                 cleanup: cleanup,
+                workspacePath: canonicalPath ?? this.acpAgentRuntimeService.getWorkingDirectory?.(provider),
                 thoughtOptions: thoughtOptions,
                 agentModelOptions: agentModelOptions,
             };

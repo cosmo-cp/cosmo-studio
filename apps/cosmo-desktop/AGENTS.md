@@ -15,6 +15,9 @@ Follow the [repository agent guide](../../AGENTS.md). Read the [main process ove
 - Keep `contextIsolation: true` and `nodeIntegration: false`. Expose narrowly scoped capabilities through `preload/index.ts` as `window.api`. Keep raw IPC, Node APIs, and secrets inside the runtime.
 - Define shared RPC methods with Zod tuple schemas in [backend-common controllers](../../packages/backend-common/controllers/). Register new controllers with `TYPES.Controller`, then run `pnpm run generate-api` from the repository root. Make generated API changes through controllers and the generator.
 - Keep Electron-only events on the centralized IPC path. An Electron event is available as the last parameter on desktop, while shared HTTP handlers receive the validated arguments alone.
+- Register desktop file access on the owning window's `WebContents`. `src/ipc/local-file.ts` validates the sender and URL. `src/ipc/file-preview.ts` uses the message's saved workspace when available, confirms files outside the permitted workspace, and serves bounded UTF-8 chunks through a cancellable reader. Scope message lookup to the chat and require the saved directory to remain registered.
+- `src/ipc/workspace-tree.ts` lists one directory at a time within the preview workspace. Keep directory traversal scoped to the canonical workspace and skip symbolic links and Git internals.
+- `src/ipc/workspace-git.ts` exposes read-only Git status and on-demand patches for the preview workspace. Resolve the workspace for both sidebars with the same chat and message lookup as the file preview. Keep saved turn diffs on the separate message API.
 
 ## Development checks
 

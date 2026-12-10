@@ -7,12 +7,19 @@ import { pathToFileURL } from 'node:url';
 import { TaskExecutionService } from 'backend-common/services/TaskExecutionService';
 import { TYPES } from 'backend-common/types';
 import { setCoreLogger } from 'core/platform/CoreLogger';
+import type { ChatRepository } from 'core/repositories/ChatRepository';
+import type { MessageRepository } from 'core/repositories/MessageRepository';
 import { McpClientManager } from 'core/services/McpClientManager';
+import type { WorkspaceService } from 'core/services/WorkspaceService';
 import { CORETYPES } from 'core/types/types';
 import { config } from 'dotenv';
 import { updateElectronApp, UpdateSourceType } from 'update-electron-app';
 import { registerExternalWindowHandler } from './external-window-handler';
 import container from './inversify.config';
+import { registerFilePreviewHandler } from './ipc/file-preview';
+import { registerLocalFileHandler } from './ipc/local-file';
+import { registerWorkspaceTreeHandler } from './ipc/workspace-tree';
+import { registerWorkspaceGitHandler } from './ipc/workspace-git';
 import { logger } from './logger';
 
 setCoreLogger(logger);
@@ -104,6 +111,28 @@ export class Main {
             },
         });
         registerExternalWindowHandler(this.mainWindow.webContents);
+        const rendererUrl = this.MAIN_WINDOW_VITE_DEV_SERVER_URL ?? 'app://bundle/splash/';
+        registerLocalFileHandler(this.mainWindow, rendererUrl);
+        const workspaceForChat = async (chatId: string) => {
+            const workspaceId = await container.get<ChatRepository>(CORETYPES.ChatRepository).getWorkspaceId(chatId);
+            if (!workspaceId) return undefined;
+            const workspace = await container.get<WorkspaceService>(CORETYPES.WorkspaceService).get(workspaceId);
+            return workspace?.canonicalPath;
+        };
+        // Resolve the same authorized workspace for the file and both preview sidebars.
+        const workspaceForPreview = async (chatId: string, messageId?: string) => {
+            if (!messageId) return workspaceForChat(chatId);
+            const messages = container.get<MessageRepository>(CORETYPES.MessageRepository);
+            const snapshot = await messages.getWorkspaceSnapshot(chatId, messageId);
+            if (snapshot === null) return workspaceForChat(chatId);
+            if (!snapshot?.path) return undefined;
+            // A removed or relocated workspace no longer authorizes the old directory.
+            const workspaces = container.get<WorkspaceService>(CORETYPES.WorkspaceService);
+            return (await workspaces.getByCanonicalPath(snapshot.path))?.canonicalPath;
+        };
+        registerFilePreviewHandler(this.mainWindow, rendererUrl, workspaceForPreview);
+        registerWorkspaceTreeHandler(this.mainWindow, rendererUrl, workspaceForPreview);
+        registerWorkspaceGitHandler(this.mainWindow, rendererUrl, workspaceForPreview);
         this.mainWindow.webContents.reloadIgnoringCache();
         this.mainWindow.webContents.on('did-navigate', (event, url) => {
             console.log('Renderer navigated to:', url);
@@ -111,11 +140,7 @@ export class Main {
 
         this.mainWindow.setMenuBarVisibility(false);
 
-        if (this.MAIN_WINDOW_VITE_DEV_SERVER_URL) {
-            await this.mainWindow.loadURL(this.MAIN_WINDOW_VITE_DEV_SERVER_URL);
-        } else {
-            await this.mainWindow.loadURL('app://bundle/splash/');
-        }
+        await this.mainWindow.loadURL(rendererUrl);
         if (this.isDev) {
             this.mainWindow.webContents.openDevTools();
             this.mainWindow.maximize();

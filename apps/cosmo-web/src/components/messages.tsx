@@ -1,3 +1,6 @@
+import { AgentFileChanges } from '@/components/agent-file-changes';
+import { ChatMarkdown } from '@/components/chat-markdown';
+import { FilePreviewMessageContext } from '@/features/chat/use-file-preview';
 import { PreviewAttachment } from '@/components/preview-attachment';
 import ProviderIcon from '@/components/provider-icon';
 import { Bubble, BubbleContent } from '@/components/ui/bubble';
@@ -36,12 +39,9 @@ import {
 } from '@/lib/tool-execution-summary';
 import { cn } from '@/lib/utils';
 import type { UseChatHelpers } from '@ai-sdk/react';
-import { cjk } from '@streamdown/cjk';
-import { code } from '@streamdown/code';
-import { math } from '@streamdown/math';
-import { mermaid } from '@streamdown/mermaid';
 import { DynamicToolUIPart, UIMessage } from 'ai';
 import type { ProviderWithModels } from 'core/dto';
+import type { AgentFileChange } from 'core/types/AgentFileChange';
 import equal from 'fast-deep-equal';
 import {
     BrainIcon,
@@ -55,9 +55,6 @@ import {
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Streamdown } from 'streamdown';
-
-const streamdownPlugins = { cjk: cjk, code: code, math: math, mermaid: mermaid };
 
 // Return to the newest message when the user starts a new turn, even after scrolling up.
 function ScrollToSentMessage({ chatId, messages }: { chatId: string; messages: UIMessage[] }) {
@@ -125,7 +122,7 @@ function ReasoningTrace({ text, isStreaming }: { text: string; isStreaming: bool
                     </TraceLine>
                 </TraceCollapsibleTrigger>
                 <TraceCollapsibleContent className="mt-4 text-sm text-muted-foreground">
-                    <Streamdown plugins={streamdownPlugins}>{text}</Streamdown>
+                    <ChatMarkdown>{text}</ChatMarkdown>
                 </TraceCollapsibleContent>
             </TraceCollapsible>
         </Trace>
@@ -167,6 +164,7 @@ const MODEL_NAME_COLORS = [
 type MessageMetadata = {
     modelId?: string;
     personaName?: string;
+    changedFiles?: AgentFileChange[];
 };
 
 // Normalize a model identifier into provider/model parts for display.
@@ -467,6 +465,7 @@ const MessageItem = memo(
         addToolApprovalResponse,
     }: MessageItemProps) {
         const isAssistant = message.role === 'assistant';
+        const changedFiles = (message.metadata as MessageMetadata | undefined)?.changedFiles;
 
         // Single-pass computation of derived data
         const { reasoningParts, sourcesParts, hasTextContent, hasVisibleContent, hasAnyContent } = useMemo(() => {
@@ -551,12 +550,9 @@ const MessageItem = memo(
                                                     dangerouslySetInnerHTML={{ __html: highlighted }}
                                                 />
                                             ) : (
-                                                <Streamdown
-                                                    plugins={streamdownPlugins}
-                                                    className="size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0"
-                                                >
+                                                <ChatMarkdown className="size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
                                                     {part.text}
-                                                </Streamdown>
+                                                </ChatMarkdown>
                                             )}
                                         </BubbleContent>
                                     </Bubble>
@@ -567,12 +563,9 @@ const MessageItem = memo(
                                         dangerouslySetInnerHTML={{ __html: highlighted }}
                                     />
                                 ) : (
-                                    <Streamdown
-                                        plugins={streamdownPlugins}
-                                        className="size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0"
-                                    >
+                                    <ChatMarkdown className="size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
                                         {part.text}
-                                    </Streamdown>
+                                    </ChatMarkdown>
                                 )}
                             </MessageContent>
                             {message.role === 'assistant' && (
@@ -687,6 +680,9 @@ const MessageItem = memo(
                                 </Trace>
                             )}
                             {renderedParts}
+                            {Boolean(changedFiles?.length) && changedFiles && (
+                                <AgentFileChanges messageId={message.id} files={changedFiles} />
+                            )}
                             {isLoading && <Loader className="mt-2 self-start" />}
                         </div>
                     </div>
@@ -905,17 +901,19 @@ function PureMessages({
 
                                 return (
                                     <MessageScrollerItem key={message.id} messageId={message.id}>
-                                        <MessageItem
-                                            message={message}
-                                            isLastMessage={index === messages.length - 1}
-                                            status={status}
-                                            searchQuery={searchQuery}
-                                            matchStartIndexMap={matchStartIndexMap}
-                                            modelInfo={modelInfo}
-                                            modelColorClass={modelColorClass}
-                                            resolvedTheme={resolvedTheme}
-                                            addToolApprovalResponse={addToolApprovalResponse}
-                                        />
+                                        <FilePreviewMessageContext.Provider value={message.id}>
+                                            <MessageItem
+                                                message={message}
+                                                isLastMessage={index === messages.length - 1}
+                                                status={status}
+                                                searchQuery={searchQuery}
+                                                matchStartIndexMap={matchStartIndexMap}
+                                                modelInfo={modelInfo}
+                                                modelColorClass={modelColorClass}
+                                                resolvedTheme={resolvedTheme}
+                                                addToolApprovalResponse={addToolApprovalResponse}
+                                            />
+                                        </FilePreviewMessageContext.Provider>
                                     </MessageScrollerItem>
                                 );
                             })

@@ -53,7 +53,7 @@ describe('ACP process leases', () => {
                     return server && { ...server, enabled: true };
                 }),
             } as never,
-            {} as never,
+            { getConnectionStatus: vi.fn().mockReturnValue({ state: 'connected' }) } as never,
         );
         const create = vi
             .spyOn(
@@ -90,6 +90,134 @@ describe('ACP process leases', () => {
             );
         } finally {
             service.stopAgent('agent');
+        }
+    });
+
+    it.each(['sign-in-required', 'signing-in', 'error'])(
+        'starts a local session with a server in state %s omitted and includes it after reconnection',
+        async (state) => {
+            const server = {
+                id: 'zoho',
+                name: 'zoho-social',
+                enabled: true,
+                transportType: 'http',
+                config: { url: 'https://example.com/zoho' },
+            };
+            const getConnectionStatus = vi.fn().mockReturnValue({ state: state });
+            const service = new AcpAgentRuntimeService(
+                {
+                    getRuntimeConfig: vi.fn().mockResolvedValue({
+                        enabled: true,
+                        command: 'agent',
+                        defaultCwd: process.cwd(),
+                    }),
+                } as never,
+                {
+                    getAllEnabled: vi.fn().mockResolvedValue([server]),
+                    getById: vi.fn().mockResolvedValue(server),
+                } as never,
+                { getConnectionStatus: getConnectionStatus } as never,
+            );
+            const create = vi
+                .spyOn(
+                    service as unknown as { createProcessProvider: (...args: never[]) => never },
+                    'createProcessProvider',
+                )
+                .mockImplementation(() => {
+                    return { initSession: vi.fn().mockResolvedValue({}), cleanup: vi.fn() } as never;
+                });
+
+            try {
+                const local = await service.createProvider('a', null, 'chat', null);
+                expect(create).toHaveBeenCalledExactlyOnceWith(
+                    expect.objectContaining({ session: { cwd: process.cwd(), mcpServers: [] } }),
+                );
+                local.cleanup();
+
+                getConnectionStatus.mockReturnValue({ state: 'connected' });
+                await service.createProvider('a', null, 'chat', null);
+                expect(create).toHaveBeenNthCalledWith(
+                    2,
+                    expect.objectContaining({
+                        session: {
+                            cwd: process.cwd(),
+                            mcpServers: [expect.objectContaining({ name: 'zoho-social' })],
+                        },
+                    }),
+                );
+            } finally {
+                service.stopAgent('a');
+            }
+        },
+    );
+
+    it.each([
+        ["The MCP server 'zoho-social' failed to initialize: Unauthorized.", true],
+        ["The MCP server 'agent-managed' failed to initialize: Unauthorized.", false],
+        ['Agent authentication failed.', false],
+    ])('isolates only configured servers when startup reports %s', async (message, shouldRetry) => {
+        const servers = ['zoho-social', 'healthy'].map((name) => {
+            return {
+                id: name,
+                name: name,
+                enabled: true,
+                transportType: 'http',
+                config: { url: `https://example.com/${name}` },
+            };
+        });
+        const service = new AcpAgentRuntimeService(
+            {
+                getRuntimeConfig: vi.fn().mockResolvedValue({
+                    enabled: true,
+                    command: 'agent',
+                    defaultCwd: process.cwd(),
+                    mcpServerIds: servers.map((server) => {
+                        return server.id;
+                    }),
+                }),
+            } as never,
+            {
+                getById: vi.fn(async (id: string) => {
+                    return servers.find((server) => {
+                        return server.id === id;
+                    });
+                }),
+            } as never,
+            { getConnectionStatus: vi.fn().mockReturnValue({ state: 'disconnected' }) } as never,
+        );
+        const failure = new Error(message);
+        const failed = { initSession: vi.fn().mockRejectedValue(failure), cleanup: vi.fn() };
+        const working = { initSession: vi.fn().mockResolvedValue({}), cleanup: vi.fn() };
+        const create = vi
+            .spyOn(
+                service as unknown as { createProcessProvider: (...args: never[]) => never },
+                'createProcessProvider',
+            )
+            .mockReturnValueOnce(failed as never)
+            .mockReturnValue(working as never);
+
+        try {
+            const provider = service.createProvider('a', null, 'chat');
+            if (shouldRetry) {
+                (await provider).cleanup();
+                expect(create).toHaveBeenNthCalledWith(
+                    2,
+                    expect.objectContaining({
+                        session: {
+                            cwd: process.cwd(),
+                            mcpServers: [expect.objectContaining({ name: 'healthy' })],
+                        },
+                    }),
+                );
+                await service.createProvider('a', null, 'chat');
+                expect(create).toHaveBeenCalledTimes(2);
+            } else {
+                await expect(provider).rejects.toBe(failure);
+                expect(create).toHaveBeenCalledOnce();
+            }
+            expect(failed.cleanup).toHaveBeenCalledOnce();
+        } finally {
+            service.stopAgent('a');
         }
     });
 

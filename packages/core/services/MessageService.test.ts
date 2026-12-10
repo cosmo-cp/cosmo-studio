@@ -93,7 +93,7 @@ describe('MessageService', () => {
         } as unknown as NewMessage;
 
         await expect(service.createMessage(newMessage)).resolves.toEqual(created);
-        expect(repository.create).toHaveBeenCalledWith(newMessage);
+        expect(repository.create).toHaveBeenCalledWith(newMessage, undefined);
 
         await expect(service.updateMessage('m', { text: 'updated' } as Partial<NewMessage>)).resolves.toEqual(updated);
         expect(repository.update).toHaveBeenCalledWith('m', { text: 'updated' });

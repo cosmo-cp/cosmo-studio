@@ -1,9 +1,11 @@
 import { eq } from 'drizzle-orm';
+import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DatabaseManager } from '../database/DatabaseManager';
-import { chat, message } from '../database/schema/schema';
+import { chat, message, workspace } from '../database/schema/schema';
 import type { NewMessage } from '../dto';
 import { createTestDb, type TestDb } from '../test-utils/testDb';
+import { toUiMessages } from '../uiMessageMapper';
 import { MessageRepository } from './MessageRepository';
 
 describe('MessageRepository', () => {
@@ -35,6 +37,52 @@ describe('MessageRepository', () => {
             title: 'Initial title',
             selected: true,
         });
+    });
+
+    it('keeps snapshots scoped to the message and chat after changing the active workspace', async () => {
+        const otherChatId = '00000000-0000-0000-0000-00000000c002';
+        const originalPath = path.resolve('workspace-a');
+        const nextPath = path.resolve('workspace-b');
+        const [original, next] = await testDb.db
+            .insert(workspace)
+            .values([
+                { name: 'A', rawPath: originalPath, canonicalPath: originalPath },
+                { name: 'B', rawPath: nextPath, canonicalPath: nextPath },
+            ])
+            .returning();
+        await testDb.db.insert(chat).values({ id: otherChatId, title: 'Other chat' });
+        await testDb.db.update(chat).set({ workspaceId: original.id }).where(eq(chat.id, chatId));
+        const legacy = await repository.create({ chatId: chatId, role: 'user' });
+        const userMessage = {
+            id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1',
+            chatId: chatId,
+            role: 'user',
+            text: 'Original',
+        } as const;
+        const firstUser = await repository.create(userMessage, { path: originalPath });
+        const first = await repository.create({ chatId: chatId, role: 'assistant' }, { path: originalPath });
+        await testDb.db.update(chat).set({ workspaceId: next.id }).where(eq(chat.id, chatId));
+        const second = await repository.create({ chatId: chatId, role: 'assistant' }, { path: nextPath });
+        const retry = await repository.create(userMessage, { path: nextPath });
+        expect(retry).toEqual(firstUser);
+        await expect(repository.create({ ...userMessage, chatId: otherChatId }, { path: nextPath })).rejects.toThrow(
+            'Message ID already belongs to another message',
+        );
+        const unlinked = await repository.create({ chatId: chatId, role: 'assistant' }, { path: null });
+
+        await expect(repository.getWorkspaceSnapshot(chatId, first.id)).resolves.toEqual({ path: originalPath });
+        await expect(repository.getWorkspaceSnapshot(chatId, userMessage.id)).resolves.toEqual({ path: originalPath });
+        expect(
+            (await repository.getMessagesByChatId(chatId)).filter((row) => {
+                return row.id === userMessage.id;
+            }),
+        ).toHaveLength(1);
+        await expect(repository.getWorkspaceSnapshot(chatId, second.id)).resolves.toEqual({ path: nextPath });
+        await expect(repository.getWorkspaceSnapshot(chatId, unlinked.id)).resolves.toEqual({ path: null });
+        await expect(repository.getWorkspaceSnapshot(chatId, legacy.id)).resolves.toBeNull();
+        await expect(repository.getWorkspaceSnapshot(otherChatId, first.id)).resolves.toBeUndefined();
+        await expect(repository.getWorkspaceSnapshot(otherChatId, userMessage.id)).resolves.toBeUndefined();
+        await expect(repository.getWorkspaceSnapshot(chatId, 'optimistic-message')).resolves.toBeUndefined();
     });
 
     it('creates messages and updates chat title/lastMessage for the first message only', async () => {
@@ -120,5 +168,23 @@ describe('MessageRepository', () => {
         expect(updatedChat.title).toBe('hello');
         expect(updatedChat.lastMessage).toBe('hello');
         expect(new Date(updatedChat.lastMessageAt as unknown as Date).toISOString()).toBe('2024-01-01T00:00:10.000Z');
+    });
+
+    it('restores file changes with the assistant message after reloading chat', async () => {
+        const changedFiles = [{ path: 'README.md', url: 'file:///tmp/README.md', additions: 3, deletions: 1 }];
+        const patch = '@@ -1 +1 @@\n-old\n+new';
+        const created = await repository.create({
+            chatId: chatId,
+            role: 'assistant',
+            text: 'Updated README.',
+            changedFiles: [{ ...changedFiles[0], patch: patch }],
+        });
+        const messages = toUiMessages(await repository.getMessagesByChatId(chatId));
+        expect(messages[0].metadata).toEqual({ changedFiles: [{ ...changedFiles[0], hasDiff: true }] });
+        expect(await repository.getFileDiff(chatId, created.id, 'README.md')).toBe(patch);
+        expect(await repository.getFileDiff(chatId, created.id, 'other.md')).toBeNull();
+        expect(
+            await repository.getFileDiff('00000000-0000-0000-0000-00000000c002', created.id, 'README.md'),
+        ).toBeNull();
     });
 });

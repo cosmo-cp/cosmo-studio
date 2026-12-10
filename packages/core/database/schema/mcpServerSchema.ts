@@ -22,3 +22,17 @@ export const mcpServer = pgTable(
         };
     },
 );
+
+// Keep OAuth credentials out of the server records returned to the renderer.
+export const mcpOAuthGrant = pgTable('McpOAuthGrant', {
+    serverId: uuid('server_id')
+        .primaryKey()
+        .references(
+            () => {
+                return mcpServer.id;
+            },
+            { onDelete: 'cascade' },
+        ),
+    binding: text('binding').notNull(),
+    encryptedGrant: text('encrypted_grant').notNull(),
+});

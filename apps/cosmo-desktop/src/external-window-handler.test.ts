@@ -1,6 +1,6 @@
 import type { WebContents } from 'electron';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { registerExternalWindowHandler } from './external-window-handler';
+import { openMcpOAuthPage, registerExternalWindowHandler } from './external-window-handler';
 
 const { openExternal, warn } = vi.hoisted(() => {
     return { openExternal: vi.fn(), warn: vi.fn() };
@@ -43,5 +43,14 @@ describe('external window handler', () => {
         await vi.waitFor(() => {
             return expect(warn).toHaveBeenCalled();
         });
+    });
+
+    it('opens only secure MCP consent URLs in the system browser', async () => {
+        await expect(openMcpOAuthPage('http://accounts.example.com/authorize')).rejects.toThrow(
+            'Invalid MCP OAuth consent URL.',
+        );
+        expect(openExternal).not.toHaveBeenCalled();
+        await openMcpOAuthPage('https://accounts.example.com/authorize');
+        expect(openExternal).toHaveBeenCalledWith('https://accounts.example.com/authorize');
     });
 });

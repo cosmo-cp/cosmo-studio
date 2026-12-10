@@ -61,6 +61,7 @@ const PRELOAD_TYPE_IMPORTS = [
     { name: 'McpServerCreateInput', source: PRELOAD_CORE_DTO_IMPORT },
     { name: 'McpServerUpdateInput', source: PRELOAD_CORE_DTO_IMPORT },
     { name: 'McpToolDefinition', source: PRELOAD_CORE_DTO_IMPORT },
+    { name: 'McpConnectionStatus', source: PRELOAD_CORE_DTO_IMPORT },
     { name: 'CommandCreateInput', source: PRELOAD_CORE_DTO_IMPORT },
     { name: 'CommandDefinition', source: PRELOAD_CORE_DTO_IMPORT },
     { name: 'CommandExecution', source: PRELOAD_CORE_DTO_IMPORT },

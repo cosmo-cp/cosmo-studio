@@ -58,6 +58,9 @@ export class ChatSessionRegistry {
                 if (this.chats.get(id) !== pending) throw new Error('Chat session is no longer available');
                 const chat = new Chat<UIMessage>({
                     id: id,
+                    generateId: () => {
+                        return crypto.randomUUID();
+                    },
                     messages: messages,
                     transport: createChatTransport(),
                     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,

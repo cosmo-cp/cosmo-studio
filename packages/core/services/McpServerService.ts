@@ -1,4 +1,5 @@
 import { inject, injectable } from 'inversify';
+import { z } from 'zod';
 import {
     HttpTransportConfig,
     McpServer,
@@ -9,6 +10,8 @@ import {
 } from '../dto';
 import { McpServerRepository } from '../repositories/McpServerRepository';
 import { CORETYPES } from '../types/types';
+
+const oauthConfigSchema = z.strictObject({ clientId: z.string().trim().min(1).max(2048) });
 
 const normalizeRequired = (value: string | null | undefined, field: string) => {
     if (!value || value.trim().length === 0) {
@@ -35,6 +38,9 @@ const validateTransportConfig = (transportType: string, config: unknown) => {
             const httpConfig = config as HttpTransportConfig;
             if (!httpConfig.url || typeof httpConfig.url !== 'string') {
                 throw new Error('HTTP transport requires a valid URL.');
+            }
+            if (httpConfig.oauth !== undefined && !oauthConfigSchema.safeParse(httpConfig.oauth).success) {
+                throw new Error('OAuth configuration requires a public client ID.');
             }
             break;
         }

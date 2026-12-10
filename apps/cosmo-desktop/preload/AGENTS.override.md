@@ -4,7 +4,7 @@ This file applies under `preload/`. Follow the [desktop guide](../AGENTS.md) for
 
 ## Boundary and ownership
 
-- `index.ts` exposes the generated `rpcApi` as `window.api` through `contextBridge`. The renderer's `Window.api` type comes from `CosmoApi` in `contracts/api`, via `apps/cosmo-web/src/globals.d.ts`.
+- `index.ts` exposes the generated `rpcApi` and desktop file capabilities as `window.api` through `contextBridge`. The renderer's `Window.api` type combines `CosmoApi` and `DesktopApi` via `apps/cosmo-web/src/globals.d.ts`.
 - Expose minimal, serializable capabilities. Never expose raw `ipcRenderer`, Node or Electron modules, or secrets. Do not add window globals unless explicitly required.
 - Renderer input is untrusted: shared controller handlers must validate inbound arguments with Zod at the runtime boundary. See the [backend-common guide](../../../packages/backend-common/AGENTS.md).
 - `rpc-api.ts` and `api/*.ts` are generated. Change controllers or `scripts/generate-api.ts` / `scripts/generate-api-lib.ts`, run `pnpm run generate-api` from the root, and review the shared contracts, HTTP clients, and RPC manifest as well. `packages/contracts/http-api/common.ts` is handwritten.

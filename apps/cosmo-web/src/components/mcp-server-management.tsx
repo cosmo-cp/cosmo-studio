@@ -1,6 +1,8 @@
 'use client';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { McpConnectionIndicator } from '@/components/mcp-connection-indicator';
+import { McpHttpConnection } from '@/components/mcp-http-connection';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -16,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { CONFIG_PLACEHOLDER, useMcpServerPageState } from '@/features/mcp-servers/use-mcp-server-page-state';
 import { ChevronDown, ChevronRight, Edit, Plus, RefreshCw, Trash2, Wrench } from 'lucide-react';
 // biome-ignore lint/correctness/noUnresolvedImports: Biome does not recognize React's Fragment export.
@@ -36,6 +39,7 @@ export function McpServerManagement() {
         expandedServerId,
         serverTools,
         loadingToolsFor,
+        refreshTarget,
         setFormState,
         setTransportType,
         setJsonError,
@@ -50,6 +54,7 @@ export function McpServerManagement() {
         toggleServerEnabled,
         toggleServerTools,
         refreshServerTools,
+        refreshConnections,
         updateToolApproval,
     } = useMcpServerPageState();
 
@@ -64,17 +69,37 @@ export function McpServerManagement() {
                     {error}
                 </div>
             ) : null}
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                     <h2 className="text-lg font-medium">MCP Servers</h2>
                     <p className="text-xs text-muted-foreground mt-1">
                         Configure Model Context Protocol servers to extend AI capabilities with external tools.
                     </p>
                 </div>
-                <Button onClick={openCreateDialog}>
-                    <Plus className="h-4 w-4 mr-1" />
-                    Add Server
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                        variant="outline"
+                        onClick={() => {
+                            return refreshConnections();
+                        }}
+                        disabled={
+                            refreshTarget !== null ||
+                            !servers.some((server) => {
+                                return server.enabled;
+                            })
+                        }
+                    >
+                        <RefreshCw
+                            className={`size-4 ${refreshTarget?.all ? 'animate-spin' : ''}`}
+                            aria-hidden="true"
+                        />
+                        Refresh all
+                    </Button>
+                    <Button onClick={openCreateDialog}>
+                        <Plus className="h-4 w-4 mr-1" />
+                        Add Server
+                    </Button>
+                </div>
             </div>
 
             {hasServers ? (
@@ -85,6 +110,7 @@ export function McpServerManagement() {
                                 <TableHead className="w-[40px]"></TableHead>
                                 <TableHead className="w-[20px] pr-2"></TableHead>
                                 <TableHead className="w-[200px] pl-2">Name</TableHead>
+                                <TableHead className="w-[120px]">Status</TableHead>
                                 <TableHead className="w-[120px]">Transport</TableHead>
                                 <TableHead className="w-[120px] text-right">Actions</TableHead>
                             </TableRow>
@@ -94,6 +120,50 @@ export function McpServerManagement() {
                                 const isExpanded = expandedServerId === server.id;
                                 const tools = serverTools[server.id];
                                 const isLoadingTools = loadingToolsFor === server.id;
+                                const isRefreshing = refreshTarget?.serverIds.includes(server.id) ?? false;
+                                const rowActions = (
+                                    <div className="inline-flex shrink-0 items-center gap-1 align-middle">
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
+                                                <Button
+                                                    size="icon"
+                                                    variant="ghost"
+                                                    aria-label={`Refresh ${server.name}`}
+                                                    disabled={!server.enabled || refreshTarget !== null}
+                                                    onClick={() => {
+                                                        return refreshConnections(server.id);
+                                                    }}
+                                                >
+                                                    <RefreshCw
+                                                        className={`size-4 ${isRefreshing ? 'animate-spin' : ''}`}
+                                                        aria-hidden="true"
+                                                    />
+                                                </Button>
+                                            </TooltipTrigger>
+                                            <TooltipContent>Refresh connection</TooltipContent>
+                                        </Tooltip>
+                                        <Button
+                                            size="icon"
+                                            variant="ghost"
+                                            aria-label={`Edit ${server.name}`}
+                                            onClick={() => {
+                                                return editServer(server);
+                                            }}
+                                        >
+                                            <Edit className="size-4" />
+                                        </Button>
+                                        <Button
+                                            size="icon"
+                                            variant="ghost"
+                                            aria-label={`Delete ${server.name}`}
+                                            onClick={() => {
+                                                return requestDeleteServer(server.id);
+                                            }}
+                                        >
+                                            <Trash2 className="size-4" />
+                                        </Button>
+                                    </div>
+                                );
 
                                 return (
                                     <Fragment key={server.id}>
@@ -120,6 +190,7 @@ export function McpServerManagement() {
                                                 <Switch
                                                     size="sm"
                                                     checked={server.enabled}
+                                                    disabled={isRefreshing}
                                                     onCheckedChange={() => {
                                                         return void toggleServerEnabled(server);
                                                     }}
@@ -139,34 +210,30 @@ export function McpServerManagement() {
                                                 </div>
                                             </TableCell>
                                             <TableCell>
+                                                <McpConnectionIndicator serverId={server.id} enabled={server.enabled} />
+                                            </TableCell>
+                                            <TableCell>
                                                 <Badge variant="secondary">{server.transportType}</Badge>
                                             </TableCell>
                                             <TableCell className="text-right">
-                                                <Button
-                                                    size="icon"
-                                                    variant="ghost"
-                                                    aria-label={`Edit ${server.name}`}
-                                                    onClick={() => {
-                                                        return editServer(server);
-                                                    }}
-                                                >
-                                                    <Edit className="size-4" />
-                                                </Button>
-                                                <Button
-                                                    size="icon"
-                                                    variant="ghost"
-                                                    aria-label={`Delete ${server.name}`}
-                                                    onClick={() => {
-                                                        return requestDeleteServer(server.id);
-                                                    }}
-                                                >
-                                                    <Trash2 className="size-4" />
-                                                </Button>
+                                                {server.enabled && server.transportType === 'http' ? (
+                                                    <McpHttpConnection
+                                                        serverId={server.id}
+                                                        isRefreshing={isRefreshing}
+                                                        onToolsChanged={() => {
+                                                            return refreshServerTools(server.id);
+                                                        }}
+                                                    >
+                                                        {rowActions}
+                                                    </McpHttpConnection>
+                                                ) : (
+                                                    rowActions
+                                                )}
                                             </TableCell>
                                         </TableRow>
                                         {isExpanded && (
                                             <TableRow key={`${server.id}-tools`}>
-                                                <TableCell colSpan={5} className="bg-muted/30 p-0">
+                                                <TableCell colSpan={6} className="bg-muted/30 p-0">
                                                     <div className="px-6 py-3">
                                                         <div className="flex items-center justify-between mb-2">
                                                             <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
@@ -252,7 +319,9 @@ export function McpServerManagement() {
                                                             </div>
                                                         ) : (
                                                             <p className="text-xs text-muted-foreground">
-                                                                No tools available. The server may not be connected.
+                                                                {server.transportType === 'http'
+                                                                    ? 'No tools available.'
+                                                                    : 'No tools available. The server may not be connected.'}
                                                             </p>
                                                         )}
                                                     </div>
@@ -352,7 +421,9 @@ export function McpServerManagement() {
                             <p className="text-[11px] text-muted-foreground">
                                 {formState.transportType === 'stdio'
                                     ? 'Requires "command". Optional: "args", "env", "cwd".'
-                                    : 'Requires "url". Optional: "headers".'}
+                                    : formState.transportType === 'http'
+                                      ? 'Requires "url". Optional: "headers" and "oauth" with a public "clientId".'
+                                      : 'Requires "url". Optional: "headers".'}
                             </p>
                         </div>
                         <div className="flex items-center justify-between">

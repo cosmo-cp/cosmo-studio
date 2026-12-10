@@ -9,6 +9,7 @@ const TYPES = {
     WorkflowExecutionService: Symbol.for('WorkflowExecutionService'),
     TaskExecutionService: Symbol.for('TaskExecutionService'),
     WorkspaceExecutionLockService: Symbol.for('WorkspaceExecutionLockService'),
+    OpenMcpOAuthPage: Symbol.for('OpenMcpOAuthPage'),
 };
 
 export { TYPES };

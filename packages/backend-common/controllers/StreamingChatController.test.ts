@@ -95,7 +95,7 @@ interface StreamTextMockOptions {
 
 function createUserMessage(parts: MessagePart): ChatSendMessageArgs['messages'][number] {
     return {
-        id: 'm1',
+        id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1',
         role: 'user',
         parts: parts,
     };
@@ -346,21 +346,29 @@ describe('StreamingChatController', () => {
         expect(streamOptions.messages).toEqual([{ role: 'user', content: 'hi' }]);
         expect(streamOptions.stopWhen).toBeUndefined();
 
-        expect(messageService.createMessage).toHaveBeenCalledWith({
-            chatId: 'chat-id',
-            role: 'user',
-            text: 'Hello',
-            reasoning: 'Think',
-            modelIdentifier: 'provider:model',
-        });
-        expect(messageService.createMessage).toHaveBeenCalledWith({
-            chatId: 'chat-id',
-            role: 'assistant',
-            text: 'assistant',
-            personaName: null,
-            reasoning: 'reasoning',
-            modelIdentifier: 'provider:model',
-        });
+        expect(messageService.createMessage).toHaveBeenCalledWith(
+            {
+                chatId: 'chat-id',
+                id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1',
+                role: 'user',
+                text: 'Hello',
+                reasoning: 'Think',
+                modelIdentifier: 'provider:model',
+            },
+            { path: null },
+        );
+        expect(messageService.createMessage).toHaveBeenCalledWith(
+            {
+                id: expect.any(String),
+                chatId: 'chat-id',
+                role: 'assistant',
+                text: 'assistant',
+                personaName: null,
+                reasoning: 'reasoning',
+                modelIdentifier: 'provider:model',
+            },
+            { path: null },
+        );
 
         expect(webContents.send).toHaveBeenCalledWith('chan-data', { chunk: 1 });
         expect(webContents.send).toHaveBeenCalledWith('chan-data', { chunk: 2 });

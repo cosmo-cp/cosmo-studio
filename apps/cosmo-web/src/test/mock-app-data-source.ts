@@ -78,6 +78,9 @@ export function createMockAppDataSource(overrides: AppDataSourceOverrides = {}):
             ...overrides.chat,
         },
         message: {
+            getFileDiff: async (): Promise<string | null> => {
+                return null;
+            },
             getByChat: async () => {
                 return [];
             },
@@ -209,6 +212,18 @@ export function createMockAppDataSource(overrides: AppDataSourceOverrides = {}):
             },
             getServerTools: async () => {
                 return [];
+            },
+            getConnectionStatus: async () => {
+                return { state: 'disconnected', signedIn: false };
+            },
+            startOAuth: async () => {
+                throw new Error('mcpServer.startOAuth not mocked');
+            },
+            cancelOAuth: async () => {
+                return undefined;
+            },
+            signOutOAuth: async () => {
+                return undefined;
             },
             updateToolApproval: async () => {
                 throw new Error('mcpServer.updateToolApproval not mocked');

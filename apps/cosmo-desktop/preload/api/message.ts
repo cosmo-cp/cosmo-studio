@@ -6,6 +6,9 @@ export const messageApi: MessageApi = {
     getByChat: (chatId: string) => {
         return ipcRenderer.invoke('message:getByChat', chatId);
     },
+    getFileDiff: (chatId: string, messageId: string, path: string) => {
+        return ipcRenderer.invoke('message:getFileDiff', chatId, messageId, path);
+    },
     save: (newMessage: NewMessage) => {
         return ipcRenderer.invoke('message:save', newMessage);
     },

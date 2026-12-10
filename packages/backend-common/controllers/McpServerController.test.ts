@@ -41,6 +41,7 @@ describe('McpServerController', () => {
         mcpClientManager = {
             createClient: vi.fn(),
             refreshClient: vi.fn(),
+            getConnectionStatus: vi.fn().mockReturnValue({ state: 'disconnected', signedIn: false }),
             removeClient: vi.fn(),
             getClientCount: vi.fn(),
         } as unknown as McpClientManager;
@@ -181,5 +182,14 @@ describe('McpServerController', () => {
         expect(mcpClientManager.refreshClient).toHaveBeenCalledWith('server-id');
 
         await expect(controller.getClientCount()).resolves.toBe(3);
+    });
+
+    it('keeps a pending OAuth sign-in open when a client refresh is requested', async () => {
+        vi.mocked(mcpClientManager.getConnectionStatus).mockReturnValue({ state: 'signing-in', signedIn: false });
+
+        const controller = new McpServerController(mcpServerService, mcpClientManager);
+        await controller.refreshClient('server-id');
+
+        expect(mcpClientManager.refreshClient).not.toHaveBeenCalled();
     });
 });

@@ -76,4 +76,22 @@ describe('McpServerRepository', () => {
         const remaining = await testDb.db.select().from(mcpServer).where(eq(mcpServer.id, serverA.id));
         expect(remaining).toEqual([]);
     });
+
+    it('keeps grants out of server records, guards against stale deletion, and cascades on server deletion', async () => {
+        const server = await repository.create({
+            name: 'OAuth server',
+            transportType: 'http',
+            config: { url: 'https://example.com/mcp' },
+        });
+        await repository.saveOAuthGrant(server.id, 'binding', 'first-ciphertext');
+        await repository.saveOAuthGrant(server.id, 'binding', 'rotated-ciphertext');
+        await repository.deleteOAuthGrant(server.id, 'first-ciphertext');
+        await expect(repository.getOAuthGrant(server.id)).resolves.toMatchObject({
+            encryptedGrant: 'rotated-ciphertext',
+        });
+        await expect(repository.getById(server.id)).resolves.not.toHaveProperty('encryptedGrant');
+
+        await repository.delete(server.id);
+        await expect(repository.getOAuthGrant(server.id)).resolves.toBeUndefined();
+    });
 });

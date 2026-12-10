@@ -41,6 +41,15 @@ export class ChatRepository {
             : undefined;
     }
 
+    // Resolve the workspace for a local file preview without loading the conversation history.
+    public async getWorkspaceId(chatId: string): Promise<string | null> {
+        const result = await this.db.query.chat.findFirst({
+            where: eq(chat.id, chatId),
+            columns: { workspaceId: true },
+        });
+        return result?.workspaceId ?? null;
+    }
+
     private convertToUiMessage(messages: Message[]): UIMessage[] {
         return toUiMessages(messages);
     }

@@ -28,6 +28,7 @@ import { ChatService } from './services/ChatService';
 import { CommandService } from './services/CommandService';
 import { GuardrailsService } from './services/GuardrailsService';
 import { McpClientManager } from './services/McpClientManager';
+import { McpOAuthService } from './services/McpOAuthService';
 import { McpServerService } from './services/McpServerService';
 import { MessageService } from './services/MessageService';
 import { ModelProviderService } from './services/ModelProviderService';
@@ -89,6 +90,7 @@ coreContainer.bind<PersonaService>(CORETYPES.PersonaService).to(PersonaService).
 coreContainer.bind<CommandService>(CORETYPES.CommandService).to(CommandService).inSingletonScope();
 coreContainer.bind<McpServerService>(CORETYPES.McpServerService).to(McpServerService).inSingletonScope();
 coreContainer.bind<McpClientManager>(CORETYPES.McpClientManager).to(McpClientManager).inSingletonScope();
+coreContainer.bind<McpOAuthService>(CORETYPES.McpOAuthService).to(McpOAuthService).inSingletonScope();
 coreContainer.bind<AcpAgentService>(CORETYPES.AcpAgentService).to(AcpAgentService).inSingletonScope();
 coreContainer.bind<AcpRegistryService>(CORETYPES.AcpRegistryService).to(AcpRegistryService).inSingletonScope();
 coreContainer

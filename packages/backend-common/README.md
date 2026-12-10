@@ -28,7 +28,9 @@ Electron and HTTP each deliver responses through their own transport. Shared exe
 
 ACP agent chats and background agent tasks receive installed Cosmo skill instructions and resource directories on each run. When a chat persona is active, only its selected installed skills are included. Model calls do not receive Cosmo skills.
 
-Chat with a model or ACP agent uses all enabled MCP servers by default. Persona chat uses the selected model or ACP agent and the persona instructions. Persona MCP access can include all enabled servers, selected servers, or none; the server selection is passed to the model tool registry or the ACP session. When individual MCP tools are deselected for an ACP agent, a loopback MCP proxy restricts discovery and calls to the selected tools within the permitted servers; the agent must support HTTP MCP servers. The proxy lives with the pooled agent session. ACP agents may also expose their own capabilities independently of these MCP settings. Existing personas without an intelligence selection continue to use the chat selection until edited.
+Chat with a model or ACP agent uses all enabled MCP servers by default. Persona chat uses the selected model or ACP agent and the persona instructions. Persona MCP access can include all enabled servers, selected servers, or none; the server selection is passed to the model tool registry or the ACP session. When individual MCP tools are deselected for an ACP agent, a loopback MCP proxy restricts discovery and calls to the selected tools within the permitted servers; the agent must support HTTP MCP servers. ACP agents also use the loopback proxy for signed-in HTTP MCP servers so Cosmo can use its saved OAuth grant without passing credentials to the agent. The proxy lives with the pooled agent session. ACP agents may also expose their own capabilities independently of these MCP settings. Existing personas without an intelligence selection continue to use the chat selection until edited.
+
+Cosmo skips MCP servers with a known connection or sign-in failure when starting an ACP session. If the agent reports that a configured MCP server failed to initialize, Cosmo retries session startup without that server and keeps the other selected servers.
 
 The shared request controllers also define the API that the renderer uses. The generator derives the client interfaces and transport bindings from those definitions. [Contracts workspace](../contracts/README.md)
 
@@ -41,3 +43,7 @@ The shared request controllers also define the API that the renderer uses. The g
 Agent model and effort discovery leases the chat’s ACP session configuration and returns its advertised model and `thought_level` choices, including legacy ACP model lists. Before a chat turn, selected configuration IDs and values are checked against that session again; the model is applied before the thought level.
 
 Workspace execution leases default to exclusive access. A workspace can opt into concurrent sessions; active sessions remain tracked and overlapping parent or child workspaces remain exclusive. Enabling concurrency allows new executions even if an exclusive execution is already active; disabling it blocks new executions until active leases finish.
+
+Chat turns save the selected workspace path with their messages. Desktop file links use that saved workspace when previewed from the conversation. The workspace tree and live Git changes follow the chat's current selection.
+
+The renderer generates each user message's UUID. The backend stores that UUID as the message ID and keeps the original user message and workspace snapshot when the message is retried.

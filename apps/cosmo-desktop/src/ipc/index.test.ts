@@ -1,12 +1,14 @@
 import { ChatRunRegistry } from 'backend-common/services/ChatRunRegistry';
 import 'reflect-metadata';
 import { ChatController } from 'backend-common/controllers/ChatController';
+import { McpServerController } from 'backend-common/controllers/McpServerController';
 import {
     IPC_CONTROLLER_METADATA_KEY,
     IPC_HANDLE_METADATA_KEY,
     IPC_ON_METADATA_KEY,
 } from 'backend-common/ipc/Decorators';
 import type { ChatService } from 'core/services/ChatService';
+import type { McpClientManager } from 'core/services/McpClientManager';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IpcHandlerRegistry } from './index';
 
@@ -80,6 +82,31 @@ describe('IpcHandlerRegistry', () => {
 
         expect(ipcMain.handle).not.toHaveBeenCalled();
         expect(ipcMain.on).not.toHaveBeenCalled();
+    });
+
+    it('opens desktop MCP OAuth only for a valid server ID and cancels when launching fails', async () => {
+        const authorizationUrl = 'https://example.com/authorize';
+        const serverId = '41079f8b-5c13-44cd-90c5-5fd16a25660c';
+        const startOAuth = vi.fn().mockResolvedValue(authorizationUrl);
+        const cancelOAuth = vi.fn();
+        const openOAuthPage = vi.fn().mockResolvedValue(undefined);
+        const manager = { startOAuth: startOAuth, cancelOAuth: cancelOAuth } as unknown as McpClientManager;
+        const registry = new IpcHandlerRegistry([new McpServerController({} as never, manager, openOAuthPage)]);
+        registry.registerIpcHandlers();
+        const listener = ipcMain.handle.mock.calls.find(([channel]) => {
+            return channel === 'mcpServer:startOAuth';
+        })![1];
+
+        await expect(listener({}, 'bad-id')).rejects.toThrow();
+        expect(startOAuth).not.toHaveBeenCalled();
+        expect(openOAuthPage).not.toHaveBeenCalled();
+        await expect(listener({}, serverId)).resolves.toBeNull();
+        expect(openOAuthPage).toHaveBeenCalledWith(authorizationUrl);
+        expect(cancelOAuth).not.toHaveBeenCalled();
+
+        openOAuthPage.mockRejectedValueOnce(new Error('Browser unavailable'));
+        await expect(listener({}, serverId)).rejects.toThrow('Could not open the browser for MCP sign-in.');
+        expect(cancelOAuth).toHaveBeenCalledWith(serverId);
     });
 
     it('normalizes chat agent selections through IPC and propagates validation and service errors', async () => {

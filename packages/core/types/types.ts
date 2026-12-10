@@ -29,6 +29,7 @@ const CORETYPES = {
     CommandService: Symbol.for('CommandService'),
     McpServerService: Symbol.for('McpServerService'),
     McpClientManager: Symbol.for('McpClientManager'),
+    McpOAuthService: Symbol.for('McpOAuthService'),
     AcpAgentService: Symbol.for('AcpAgentService'),
     AcpRegistryService: Symbol.for('AcpRegistryService'),
     WebSearchConfigService: Symbol.for('WebSearchConfigService'),

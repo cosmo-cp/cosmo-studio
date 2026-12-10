@@ -7,6 +7,7 @@ Read the [repository guide](../../AGENTS.md) and the [shared package guide](../A
 | Path | Ownership |
 | --- | --- |
 | `api.ts` | Generated `CosmoApi` interface, API type exports, and assembled `httpApi` client. |
+| `desktop-api.ts` | Handwritten contracts and IPC channels for desktop file previews, workspace browsing, and native file opening. |
 | `contracts/*.ts` | Generated interfaces for feature API groups and streaming. |
 | `http-api/<group>.ts` | Generated HTTP RPC clients, including streaming stubs that match the API shape. |
 | `http-api/common.ts` | Handwritten shared HTTP client for RPC URLs, SuperJSON envelopes, and errors. |
@@ -14,6 +15,8 @@ Read the [repository guide](../../AGENTS.md) and the [shared package guide](../A
 | `../../apps/cosmo-http/src/rpc-manifest.ts` | Generated controller manifest consumed by the HTTP container. |
 
 ## Making changes
+
+Desktop preview, tree, and Git requests can carry a message ID scoped to the owning chat. Return file paths relative to the resolved workspace for tree selection.
 
 1. Edit the handler, signature, or Zod tuple in [backend-common](../backend-common/AGENTS.md). Change shared domain DTOs in [core](../core/dto.ts). For a generation rule, edit [the generator](../../scripts/generate-api.ts) or [its generator library](../../scripts/generate-api-lib.ts).
 2. Run `pnpm run generate-api` from the repository root and review all affected outputs. Apply generated changes at their source so regeneration reproduces them. Changes to `http-api/common.ts` are made directly and coordinated with [the HTTP RPC dispatcher](../../apps/cosmo-http/src/RpcController.ts).

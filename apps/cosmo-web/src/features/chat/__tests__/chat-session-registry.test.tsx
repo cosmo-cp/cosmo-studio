@@ -60,6 +60,7 @@ describe('ChatSessionRegistry', () => {
         });
         expect(registry.isRunning('one')).toBe(true);
         expect(registry.isRunning('two')).toBe(true);
+        expect(one.messages[0].id).toMatch(/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i);
         streams.get('one')!.enqueue({ type: 'start', messageId: 'answer' });
         streams.get('one')!.enqueue({ type: 'text-start', id: 'part' });
         streams.get('one')!.enqueue({ type: 'text-delta', id: 'part', delta: 'still running' });

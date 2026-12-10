@@ -10,13 +10,14 @@ import type {
     SseTransportConfig,
     StdioTransportConfig,
 } from 'core/dto';
+import { getCoreLogger } from 'core/platform/CoreLogger';
 import { AcpAgentService } from 'core/services/AcpAgentService';
 import { ensureAcpNodeRuntime, nodeRuntimeEnv } from 'core/services/AcpNodeRuntime';
 import { McpClientManager } from 'core/services/McpClientManager';
-import { startAcpMcpProxy } from './AcpMcpProxy';
 import { McpServerService } from 'core/services/McpServerService';
 import { CORETYPES } from 'core/types/types';
 import { inject, injectable } from 'inversify';
+import { startAcpMcpProxy } from './AcpMcpProxy';
 import { isPathOverlapping } from './WorkspaceExecutionLockService';
 
 interface ACPProvider {
@@ -74,6 +75,11 @@ export class AcpAgentRuntimeService {
     ) {}
 
     // Leases an initialized process exclusively until the caller releases it.
+    // Report the exact directory selected for this leased ACP session.
+    public getWorkingDirectory(provider: ACPProvider): string | undefined {
+        return this.providerCwds.get(provider);
+    }
+
     public async createProvider(
         agentId: string,
         cwdOverride?: string | null,
@@ -94,13 +100,12 @@ export class AcpAgentRuntimeService {
         const useNodeRuntime = agent.command === 'npx';
         const runtime = useNodeRuntime ? await ensureAcpNodeRuntime() : undefined;
         const servers = this.normalizeMcpServerNames(await this.resolveMcpServers(agent, mcpServerIds));
+        const { availableServers, proxiedServerIds } = this.selectMcpServersForSession(servers, selectedTools);
         const permitted = selectedTools?.filter((tool) => {
-            return servers.some((server) => {
+            return availableServers.some((server) => {
                 return server.id === tool.serverId;
             });
         });
-        const proxy =
-            permitted && permitted.length > 0 ? await startAcpMcpProxy(this.mcpClientManager, permitted) : undefined;
         const settings: ACPProviderSettings = {
             command: runtime?.node ?? agent.command,
             persistSession: true,
@@ -109,114 +114,60 @@ export class AcpAgentRuntimeService {
             authMethodId: agent.authMethodId ?? undefined,
             session: {
                 cwd: cwd,
-                mcpServers: permitted
-                    ? servers
-                          .filter((server) => {
-                              return permitted.some((tool) => {
-                                  return tool.serverId === server.id;
-                              });
-                          })
-                          .map((server): ACPMcpServer => {
-                              return {
-                                  type: 'http',
-                                  name: server.name,
-                                  url: proxy!.urlForServer(server.id),
-                                  headers: [],
-                              };
-                          })
-                    : servers.map((server) => {
-                          return this.mapMcpServer(server);
-                      }),
+                mcpServers: availableServers.map((server) => {
+                    return this.mapMcpServer(server);
+                }),
             },
         };
+        // A conversation owns its session history; concurrent turns get separate processes.
+        const key = JSON.stringify([agentId, conversationId ?? null, settings, permitted, [...proxiedServerIds]]);
         if ((this.generations.get(agentId) ?? 0) !== generation) {
-            proxy?.close();
             throw new Error('ACP agent was removed while starting.');
         }
-        // A conversation owns its session history; concurrent turns get separate processes.
-        const key = JSON.stringify([
-            agentId,
-            conversationId ?? null,
-            {
-                ...settings,
-                session: {
-                    ...settings.session,
-                    mcpServers: servers.map((server) => {
-                        return this.mapMcpServer(server);
-                    }),
-                },
-            },
-            permitted,
-        ]);
         const idle = this.idleProviders.get(key);
         const entry = idle?.pop();
-        if (idle?.length === 0) {
-            this.idleProviders.delete(key);
-        }
-        if (entry) {
-            clearTimeout(entry.timer);
-        }
+        if (idle?.length === 0) this.idleProviders.delete(key);
+        if (entry) clearTimeout(entry.timer);
+
         let provider: ACPProvider;
-        try {
-            const raw = entry?.provider ?? this.createProcessProvider(settings);
-            if (entry) proxy?.close();
-            if (proxy && !entry) {
-                let closed = false;
-                provider = {
-                    languageModel: (modelId, modeId) => {
-                        return raw.languageModel(modelId, modeId);
-                    },
-                    initSession: (tools) => {
-                        return raw.initSession(tools);
-                    },
-                    authenticate: (methodId) => {
-                        return raw.authenticate(methodId);
-                    },
-                    setModel: async (modelId) => {
-                        if (!raw.setModel) throw new Error('Agent model selection is unavailable');
-                        await raw.setModel(modelId);
-                    },
-                    getConfigOptions: (category) => {
-                        return raw.getConfigOptions?.(category) ?? [];
-                    },
-                    setConfigOption: async (id, value) => {
-                        if (!raw.setConfigOption) throw new Error('Agent configuration is unavailable');
-                        return raw.setConfigOption(id, value);
-                    },
-                    get tools() {
-                        return raw.tools;
-                    },
-                    cleanup: () => {
-                        if (!closed) {
-                            closed = true;
-                            try {
-                                raw.cleanup();
-                            } finally {
-                                proxy.close();
-                            }
-                        }
-                    },
-                };
-            } else provider = raw;
-        } catch (error) {
-            proxy?.close();
-            throw error;
-        }
-        this.providerCwds.set(provider, cwd);
-        const active = this.activeProviders.get(agentId) ?? new Set<ACPProvider>();
-        active.add(provider);
-        this.activeProviders.set(agentId, active);
-        try {
-            await provider.initSession();
+        let active: Set<ACPProvider>;
+        let remaining = availableServers;
+        while (true) {
+            provider = entry?.provider ?? (await this.startProvider(settings, remaining, proxiedServerIds, permitted));
             if ((this.generations.get(agentId) ?? 0) !== generation) {
+                provider.cleanup();
                 throw new Error('ACP agent was removed while starting.');
             }
-        } catch (error) {
-            if (active.delete(provider)) provider.cleanup();
-            if (active.size === 0 && this.activeProviders.get(agentId) === active) {
-                this.activeProviders.delete(agentId);
+            this.providerCwds.set(provider, cwd);
+            active = this.activeProviders.get(agentId) ?? new Set<ACPProvider>();
+            active.add(provider);
+            this.activeProviders.set(agentId, active);
+            try {
+                await provider.initSession();
+                if (!active.has(provider)) throw new Error('ACP agent session was stopped while starting.');
+                break;
+            } catch (error) {
+                const wasActive = active.delete(provider);
+                if (wasActive) provider.cleanup();
+                if (active.size === 0 && this.activeProviders.get(agentId) === active) {
+                    this.activeProviders.delete(agentId);
+                }
+                // Retry session initialization only, before a prompt can make changes.
+                const failedName =
+                    error instanceof Error
+                        ? /MCP server ['"]([a-zA-Z0-9_-]+)['"] failed to initialize/i.exec(error.message)?.[1]
+                        : undefined;
+                const failedServer = remaining.find((server) => {
+                    return server.name === failedName;
+                });
+                if (!wasActive || entry || !failedServer) throw error;
+                getCoreLogger().warn('Skipping ACP MCP server after initialization failure', {
+                    serverId: failedServer.id,
+                });
+                remaining = remaining.filter((server) => {
+                    return server !== failedServer;
+                });
             }
-            throw error;
         }
         let released = false;
         return {
@@ -265,6 +216,138 @@ export class AcpAgentRuntimeService {
                 this.idleProviders.set(key, entries);
             },
         };
+    }
+
+    /**
+     * Keeps unavailable servers out of ACP startup and routes signed-in HTTP or
+     * tool-restricted connections through Cosmo's MCP clients.
+     */
+    private selectMcpServersForSession(
+        servers: McpServer[],
+        selectedTools?: { serverId: string; name: string }[],
+    ): { availableServers: McpServer[]; proxiedServerIds: Set<string> } {
+        const selectedServerIds =
+            selectedTools &&
+            new Set(
+                selectedTools.map((tool) => {
+                    return tool.serverId;
+                }),
+            );
+        const availableServers: McpServer[] = [];
+        const proxiedServerIds = new Set<string>();
+
+        for (const server of servers) {
+            if (selectedServerIds && !selectedServerIds.has(server.id)) continue;
+
+            const { state, signedIn } = this.mcpClientManager.getConnectionStatus(server.id);
+            const useProxy = selectedTools !== undefined || (server.transportType === 'http' && signedIn);
+            if (
+                state === 'sign-in-required' ||
+                state === 'signing-in' ||
+                state === 'error' ||
+                (useProxy && !this.mcpClientManager.getClient(server.id))
+            ) {
+                getCoreLogger().warn('Skipping unavailable ACP MCP server', { serverId: server.id });
+                continue;
+            }
+
+            availableServers.push(server);
+            if (useProxy) proxiedServerIds.add(server.id);
+        }
+
+        return { availableServers: availableServers, proxiedServerIds: proxiedServerIds };
+    }
+
+    // Keeps authenticated or tool-filtered MCP connections available for the agent process.
+    private async startProvider(
+        settings: ACPProviderSettings,
+        servers: McpServer[],
+        proxiedServerIds: ReadonlySet<string>,
+        permitted?: { serverId: string; name: string }[],
+    ): Promise<ACPProvider> {
+        const proxyIds = new Set(
+            servers
+                .filter((server) => {
+                    return proxiedServerIds.has(server.id);
+                })
+                .map((server) => {
+                    return server.id;
+                }),
+        );
+        if (proxyIds.size === 0) {
+            return this.createProcessProvider({
+                ...settings,
+                session: {
+                    ...settings.session,
+                    mcpServers: servers.map((server) => {
+                        return this.mapMcpServer(server);
+                    }),
+                },
+            });
+        }
+        const proxy = await startAcpMcpProxy(
+            this.mcpClientManager,
+            permitted?.filter((tool) => {
+                return proxyIds.has(tool.serverId);
+            }) ?? [],
+            permitted === undefined ? proxyIds : undefined,
+        );
+        try {
+            const raw = this.createProcessProvider({
+                ...settings,
+                session: {
+                    ...settings.session,
+                    mcpServers: servers.map((server): ACPMcpServer => {
+                        if (!proxyIds.has(server.id)) return this.mapMcpServer(server);
+                        return {
+                            type: 'http',
+                            name: server.name,
+                            url: proxy.urlForServer(server.id),
+                            headers: [],
+                        };
+                    }),
+                },
+            });
+            let closed = false;
+            return {
+                languageModel: (modelId, modeId) => {
+                    return raw.languageModel(modelId, modeId);
+                },
+                initSession: (tools) => {
+                    return raw.initSession(tools);
+                },
+                authenticate: (methodId) => {
+                    return raw.authenticate(methodId);
+                },
+                setModel: async (modelId) => {
+                    if (!raw.setModel) throw new Error('Agent model selection is unavailable');
+                    await raw.setModel(modelId);
+                },
+                getConfigOptions: (category) => {
+                    return raw.getConfigOptions?.(category) ?? [];
+                },
+                setConfigOption: async (id, value) => {
+                    if (!raw.setConfigOption) throw new Error('Agent configuration is unavailable');
+                    return raw.setConfigOption(id, value);
+                },
+                get tools() {
+                    return raw.tools;
+                },
+                cleanup: () => {
+                    if (!closed) {
+                        closed = true;
+                        try {
+                            raw.cleanup();
+                        } finally {
+                            proxy.close();
+                        }
+                    }
+                },
+            };
+        } catch (error) {
+            proxy.close();
+            throw error;
+        }
     }
 
     // Only expose the agent-advertised thought-level IDs and labels to the renderer.

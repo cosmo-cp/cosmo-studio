@@ -31,7 +31,7 @@ export type Chat = InferSelectModel<typeof chat>;
 
 // DTOs for new database entry
 export type NewChat = Omit<InferInsertModel<typeof chat>, TenantAuditFields>;
-export type NewMessage = Omit<InferInsertModel<typeof message>, TenantAuditFields>;
+export type NewMessage = Omit<InferInsertModel<typeof message>, TenantAuditFields | 'workspaceSnapshot'>;
 
 // The full model, retrieved from the database with a decrypted apiKey.
 export type ModelProvider = InferSelectModel<typeof modelProvider>;
@@ -188,6 +188,13 @@ export interface SseTransportConfig {
 export interface HttpTransportConfig {
     url: string;
     headers?: Record<string, string>;
+    oauth?: { clientId: string };
+}
+
+export interface McpConnectionStatus {
+    state: 'disconnected' | 'connected' | 'sign-in-required' | 'signing-in' | 'error';
+    signedIn: boolean;
+    message?: string;
 }
 
 export interface StdioTransportConfig {

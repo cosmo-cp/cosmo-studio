@@ -2,6 +2,7 @@ import { createMCPClient } from '@ai-sdk/mcp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { McpServer } from '../dto';
 import { McpClientManager } from './McpClientManager';
+import type { McpOAuthService } from './McpOAuthService';
 import type { McpServerService } from './McpServerService';
 
 vi.mock('@ai-sdk/mcp', () => {
@@ -12,7 +13,9 @@ vi.mock('@ai-sdk/mcp', () => {
 
 describe('McpClientManager', () => {
     let mcpServerService: McpServerService;
+    let oauth: McpOAuthService;
     let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
+    let consoleWarnSpy: ReturnType<typeof vi.spyOn>;
 
     const createServer = (overrides: Partial<McpServer> = {}): McpServer => {
         const now = new Date();
@@ -35,6 +38,15 @@ describe('McpClientManager', () => {
     beforeEach(() => {
         // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
         consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation((): void => {
+            return undefined;
+        });
+        oauth = {
+            restore: vi.fn(),
+            cancel: vi.fn(),
+            forget: vi.fn(),
+            reconcile: vi.fn(),
+        } as unknown as McpOAuthService;
         mcpServerService = {
             getAllEnabled: vi.fn(),
             getById: vi.fn(),
@@ -43,6 +55,7 @@ describe('McpClientManager', () => {
 
     afterEach(() => {
         consoleErrorSpy.mockRestore();
+        consoleWarnSpy.mockRestore();
     });
 
     it('initializes enabled servers and continues after failures', async () => {
@@ -51,7 +64,7 @@ describe('McpClientManager', () => {
             createServer({ id: 'b', name: 'B' }),
         ]);
 
-        const manager = new McpClientManager(mcpServerService);
+        const manager = new McpClientManager(mcpServerService, oauth);
         const createClientSpy = vi.spyOn(manager, 'createClient');
         createClientSpy.mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce();
 
@@ -59,10 +72,7 @@ describe('McpClientManager', () => {
 
         expect(createClientSpy).toHaveBeenCalledWith('a');
         expect(createClientSpy).toHaveBeenCalledWith('b');
-        expect(consoleErrorSpy).toHaveBeenCalledWith(
-            'Failed to initialize MCP client for server A:',
-            expect.any(Error),
-        );
+        expect(consoleErrorSpy).toHaveBeenCalledWith('Could not initialize MCP server a.');
     });
 
     it('creates and caches an SSE transport client', async () => {
@@ -77,7 +87,7 @@ describe('McpClientManager', () => {
         (mcpServerService.getById as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(server);
         (createMCPClient as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(client);
 
-        const manager = new McpClientManager(mcpServerService);
+        const manager = new McpClientManager(mcpServerService, oauth);
 
         await manager.createClient('sse-id');
 
@@ -90,6 +100,7 @@ describe('McpClientManager', () => {
         });
         expect(manager.getClient('sse-id')).toBe(client);
         expect(manager.getClientCount()).toBe(1);
+        expect(manager.getConnectionStatus('sse-id')).toEqual({ state: 'connected', signedIn: false });
     });
 
     it('creates an HTTP transport client', async () => {
@@ -104,7 +115,7 @@ describe('McpClientManager', () => {
         (mcpServerService.getById as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(server);
         (createMCPClient as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(client);
 
-        const manager = new McpClientManager(mcpServerService);
+        const manager = new McpClientManager(mcpServerService, oauth);
 
         await manager.createClient('http-id');
 
@@ -130,7 +141,7 @@ describe('McpClientManager', () => {
         (mcpServerService.getById as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(server);
         (createMCPClient as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(client);
 
-        const manager = new McpClientManager(mcpServerService);
+        const manager = new McpClientManager(mcpServerService, oauth);
 
         await manager.createClient('stdio-id');
 
@@ -145,6 +156,7 @@ describe('McpClientManager', () => {
             },
         });
         expect(manager.getClient('stdio-id')).toBe(client);
+        expect(manager.getConnectionStatus('stdio-id')).toEqual({ state: 'connected', signedIn: false });
     });
 
     it('does not recreate a cached client', async () => {
@@ -154,7 +166,7 @@ describe('McpClientManager', () => {
         (mcpServerService.getById as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(server);
         (createMCPClient as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(client);
 
-        const manager = new McpClientManager(mcpServerService);
+        const manager = new McpClientManager(mcpServerService, oauth);
 
         await manager.createClient('cached-id');
         await manager.createClient('cached-id');
@@ -166,7 +178,7 @@ describe('McpClientManager', () => {
 
     it('throws when the server is missing', async () => {
         (mcpServerService.getById as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(undefined);
-        const manager = new McpClientManager(mcpServerService);
+        const manager = new McpClientManager(mcpServerService, oauth);
 
         await expect(manager.createClient('missing-id')).rejects.toThrow('MCP server with ID missing-id not found.');
         expect(createMCPClient).not.toHaveBeenCalled();
@@ -176,7 +188,7 @@ describe('McpClientManager', () => {
         const server = createServer({ id: 'disabled-id', name: 'Disabled', enabled: false });
         (mcpServerService.getById as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(server);
 
-        const manager = new McpClientManager(mcpServerService);
+        const manager = new McpClientManager(mcpServerService, oauth);
 
         await expect(manager.createClient('disabled-id')).rejects.toThrow('MCP server Disabled is disabled.');
         expect(createMCPClient).not.toHaveBeenCalled();
@@ -186,7 +198,7 @@ describe('McpClientManager', () => {
         const server = createServer({ id: 'bad-id', transportType: 'weird' } as Partial<McpServer>);
         (mcpServerService.getById as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(server);
 
-        const manager = new McpClientManager(mcpServerService);
+        const manager = new McpClientManager(mcpServerService, oauth);
 
         await expect(manager.createClient('bad-id')).rejects.toThrow('Unsupported transport type: weird');
         expect(createMCPClient).not.toHaveBeenCalled();
@@ -209,7 +221,7 @@ describe('McpClientManager', () => {
             .mockResolvedValueOnce(clientA)
             .mockResolvedValueOnce(clientB);
 
-        const manager = new McpClientManager(mcpServerService);
+        const manager = new McpClientManager(mcpServerService, oauth);
         await manager.createClient('a');
         await manager.createClient('b');
 
@@ -219,7 +231,12 @@ describe('McpClientManager', () => {
         const allTools = await manager.getAllTools();
         expect(allTools.alpha).toMatchObject({ needsApproval: true });
         expect(allTools.shared).toMatchObject({ needsApproval: true });
-        expect(consoleErrorSpy).toHaveBeenCalledWith('Failed to get tools from MCP server B:', expect.any(Error));
+        expect(consoleWarnSpy).toHaveBeenCalledWith('Could not load MCP tools for server b.');
+        expect(manager.getConnectionStatus('b').state).toBe('error');
+
+        clientB.tools.mockResolvedValueOnce({});
+        await expect(manager.getToolsForServer('b')).resolves.toEqual([]);
+        expect(manager.getConnectionStatus('b').state).toBe('connected');
     });
 
     it('respects per-tool approval overrides from toolApprovals', async () => {
@@ -237,7 +254,7 @@ describe('McpClientManager', () => {
         };
         (createMCPClient as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(client);
 
-        const manager = new McpClientManager(mcpServerService);
+        const manager = new McpClientManager(mcpServerService, oauth);
         await manager.createClient('a');
 
         const allTools = await manager.getAllTools();
@@ -263,7 +280,7 @@ describe('McpClientManager', () => {
             .mockResolvedValueOnce(client2)
             .mockResolvedValueOnce(client3);
 
-        const manager = new McpClientManager(mcpServerService);
+        const manager = new McpClientManager(mcpServerService, oauth);
         await manager.createClient('id');
         expect(manager.getClient('id')).toBe(client1);
 
@@ -272,6 +289,7 @@ describe('McpClientManager', () => {
 
         await manager.removeClient('id');
         expect(manager.getClient('id')).toBeUndefined();
+        expect(manager.getConnectionStatus('id').state).toBe('disconnected');
         expect(manager.getClientCount()).toBe(0);
 
         await manager.createClient('id');

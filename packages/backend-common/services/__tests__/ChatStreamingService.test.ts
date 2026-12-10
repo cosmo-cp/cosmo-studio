@@ -9,6 +9,7 @@ import type { WebSearchConfigService } from 'core/services/WebSearchConfigServic
 import type { WorkspaceService } from 'core/services/WorkspaceService';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AcpAgentRuntimeService } from '../AcpAgentRuntimeService';
+import * as workspaceChanges from '../agent-workspace-changes';
 import { ChatStreamingService } from '../ChatStreamingService';
 import { WorkspaceExecutionLockService } from '../WorkspaceExecutionLockService';
 
@@ -132,6 +133,65 @@ describe('ChatStreamingService workspace coordination', () => {
         );
     });
 
+    it('delivers and persists the same workspace changes at the end of the turn', async () => {
+        const changedFiles = [{ path: 'README.md', additions: 2, deletions: 1, patch: 'saved patch' }];
+        const compare = vi.fn().mockResolvedValue(changedFiles);
+        const capture = vi.spyOn(workspaceChanges, 'captureAgentWorkspace').mockResolvedValue(compare);
+        try {
+            ai.streamText.mockReturnValue({
+                stream: new ReadableStream({
+                    start: function (controller) {
+                        controller.enqueue({ type: 'finish' });
+                        controller.close();
+                    },
+                }),
+            });
+            const stream = await service.createMessageStream(
+                {
+                    chatId: 'chat-1',
+                    streamChannel: 'stream-1',
+                    runtime: 'agent',
+                    agentId: 'agent-1',
+                    workspaceId: 'ws-1',
+                    messages: [
+                        {
+                            id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1',
+                            role: 'user',
+                            parts: [{ type: 'text', text: 'Edit README' }],
+                        },
+                    ],
+                },
+                new AbortController().signal,
+            );
+            expect(capture).toHaveBeenCalledWith('/canonical/workspace/dir');
+            const ui = ai.toUIMessageStream.mock.calls.at(-1)?.[0] as unknown as {
+                messageMetadata: () => unknown;
+                generateMessageId: () => string;
+            };
+            const streamOptions = ai.streamText.mock.calls.at(-1)?.[0] as {
+                onFinish: (result: { text: string }) => Promise<void>;
+            };
+            await streamOptions.onFinish({ text: 'Updated README.' });
+            await stream.getReader().read();
+            expect(ui.messageMetadata()).toEqual({
+                modelId: 'agent:agent-1',
+                changedFiles: [{ path: 'README.md', additions: 2, deletions: 1, hasDiff: true }],
+            });
+            expect(compare).toHaveBeenCalledOnce();
+            expect(mockMessageService.createMessage).toHaveBeenNthCalledWith(
+                1,
+                expect.objectContaining({ id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1', role: 'user' }),
+                { path: '/canonical/workspace/dir' },
+            );
+            expect(mockMessageService.createMessage).toHaveBeenLastCalledWith(
+                expect.objectContaining({ id: ui.generateMessageId(), role: 'assistant', changedFiles: changedFiles }),
+                { path: '/canonical/workspace/dir' },
+            );
+        } finally {
+            capture.mockRestore();
+        }
+    });
+
     it.each([
         ['all skills', undefined, undefined, ['Alpha body', 'Beta body']],
         ['selected skills', { skills: ['beta'], toolAccessMode: 'all' }, 'p', ['Beta body']],
@@ -153,7 +213,13 @@ describe('ChatStreamingService workspace coordination', () => {
                 runtime: 'agent',
                 agentId: 'agent',
                 personaId: personaId,
-                messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'Hello' }] }],
+                messages: [
+                    {
+                        id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1',
+                        role: 'user',
+                        parts: [{ type: 'text', text: 'Hello' }],
+                    },
+                ],
             } as ChatSendMessageArgs,
             new AbortController().signal,
         );
@@ -165,7 +231,10 @@ describe('ChatStreamingService workspace coordination', () => {
         }
         expect(serialized).toContain('Hello');
         if (expected.includes('Beta body')) expect(serialized).toContain('/skills/beta');
-        expect(mockMessageService.createMessage).toHaveBeenCalledWith(expect.objectContaining({ text: 'Hello' }));
+        expect(mockMessageService.createMessage).toHaveBeenCalledWith(
+            expect.objectContaining({ text: 'Hello' }),
+            expect.any(Object),
+        );
     });
 
     it('does not read or attach skills for a model chat', async () => {
@@ -177,7 +246,13 @@ describe('ChatStreamingService workspace coordination', () => {
                 chatId: 'chat-1',
                 runtime: 'model',
                 modelIdentifier: 'p:m',
-                messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'Hello' }] }],
+                messages: [
+                    {
+                        id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1',
+                        role: 'user',
+                        parts: [{ type: 'text', text: 'Hello' }],
+                    },
+                ],
             } as ChatSendMessageArgs,
             new AbortController().signal,
         );
@@ -204,7 +279,9 @@ describe('ChatStreamingService workspace coordination', () => {
                 personaId: 'p',
                 runtime: 'model',
                 modelIdentifier: 'other:model',
-                messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+                messages: [
+                    { id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1', role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+                ],
             } as ChatSendMessageArgs,
             new AbortController().signal,
         );
@@ -214,9 +291,13 @@ describe('ChatStreamingService workspace coordination', () => {
         await streamOptions.onFinish({ text: 'Answer' });
         expect(mockMessageService.createMessage).toHaveBeenCalledWith(
             expect.objectContaining({ role: 'assistant', personaName: 'Researcher' }),
+            { path: null },
         );
         const uiOptions = ai.toUIMessageStream.mock.calls[0][0] as unknown as { messageMetadata: () => unknown };
-        expect(uiOptions.messageMetadata()).toEqual({ modelId: 'provider:model', personaName: 'Researcher' });
+        expect(uiOptions.messageMetadata()).toEqual({
+            modelId: 'provider:model',
+            personaName: 'Researcher',
+        });
         expect(languageModel).toHaveBeenCalledWith('provider:model');
         expect(mockMcpClientManager.getAllTools).toHaveBeenCalledWith(['server-1']);
         expect(ai.streamText).toHaveBeenCalledWith(expect.objectContaining({ instructions: 'Persona instructions' }));
@@ -237,7 +318,9 @@ describe('ChatStreamingService workspace coordination', () => {
             {
                 chatId: 'chat-1',
                 personaId: 'p',
-                messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+                messages: [
+                    { id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1', role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+                ],
             } as ChatSendMessageArgs,
             new AbortController().signal,
         );
@@ -263,7 +346,9 @@ describe('ChatStreamingService workspace coordination', () => {
                 chatId: 'chat-1',
                 personaId: 'p',
                 reasoningEffort: requested,
-                messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+                messages: [
+                    { id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1', role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+                ],
             } as ChatSendMessageArgs,
             new AbortController().signal,
         );
@@ -290,7 +375,9 @@ describe('ChatStreamingService workspace coordination', () => {
             {
                 chatId: 'chat-1',
                 personaId: 'p',
-                messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+                messages: [
+                    { id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1', role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+                ],
             } as ChatSendMessageArgs,
             new AbortController().signal,
         );
@@ -340,7 +427,9 @@ describe('ChatStreamingService workspace coordination', () => {
                 agentId: 'a',
                 agentThoughtLevel: { id: 'thought', value: 'max' },
                 agentModel: { id: 'model', value: 'model-b' },
-                messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+                messages: [
+                    { id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1', role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+                ],
             } as ChatSendMessageArgs,
             new AbortController().signal,
         );
@@ -374,7 +463,9 @@ describe('ChatStreamingService workspace coordination', () => {
                 runtime: 'model',
                 modelIdentifier: 'other:model',
                 mcpTools: [{ serverId: 'forbidden', name: 'tool' }],
-                messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+                messages: [
+                    { id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1', role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+                ],
             } as ChatSendMessageArgs,
             new AbortController().signal,
         );
@@ -396,7 +487,9 @@ describe('ChatStreamingService workspace coordination', () => {
 
         const args: ChatSendMessageArgs = {
             chatId: 'chat-1',
-            messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+            messages: [
+                { id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1', role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+            ],
             streamChannel: 'stream-1',
             runtime: 'agent',
             agentId: 'agent-1',
@@ -430,7 +523,9 @@ describe('ChatStreamingService workspace coordination', () => {
 
         const args: ChatSendMessageArgs = {
             chatId: 'chat-1',
-            messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+            messages: [
+                { id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1', role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+            ],
             streamChannel: 'stream-1',
             runtime: 'agent',
             agentId: 'agent-1',
@@ -457,7 +552,9 @@ describe('ChatStreamingService workspace coordination', () => {
                   });
         const args: ChatSendMessageArgs = {
             chatId: 'chat-1',
-            messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+            messages: [
+                { id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1', role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+            ],
             streamChannel: 'stream-1',
             runtime: 'agent',
             agentId: 'agent-1',
@@ -484,7 +581,9 @@ describe('ChatStreamingService workspace coordination', () => {
             const second = new AbortController();
             const args: ChatSendMessageArgs = {
                 chatId: 'chat-1',
-                messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+                messages: [
+                    { id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1', role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+                ],
                 streamChannel: 'stream-1',
                 runtime: 'agent',
                 agentId: 'agent-1',
@@ -512,7 +611,9 @@ describe('ChatStreamingService workspace coordination', () => {
         await service.createMessageStream(
             {
                 chatId: 'chat-1',
-                messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+                messages: [
+                    { id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1', role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+                ],
                 streamChannel: 'stream-1',
                 runtime: 'agent',
                 agentId: 'agent-1',
@@ -545,7 +646,9 @@ describe('ChatStreamingService workspace coordination', () => {
         const second = new AbortController();
         const args: ChatSendMessageArgs = {
             chatId: 'chat-1',
-            messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+            messages: [
+                { id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1', role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+            ],
             streamChannel: 'stream-1',
             runtime: 'agent',
             agentId: 'agent-1',
@@ -572,7 +675,9 @@ describe('ChatStreamingService workspace coordination', () => {
 
         const args: ChatSendMessageArgs = {
             chatId: 'chat-1',
-            messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+            messages: [
+                { id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1', role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+            ],
             streamChannel: 'stream-1',
             runtime: 'agent',
             agentId: 'agent-1',
@@ -593,7 +698,9 @@ describe('ChatStreamingService workspace coordination', () => {
 
         const args: ChatSendMessageArgs = {
             chatId: 'chat-1',
-            messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+            messages: [
+                { id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1', role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+            ],
             streamChannel: 'stream-1',
             runtime: 'agent',
             agentId: 'agent-1',
@@ -619,7 +726,9 @@ describe('ChatStreamingService workspace coordination', () => {
 
         const args: ChatSendMessageArgs = {
             chatId: 'chat-1',
-            messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+            messages: [
+                { id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1', role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+            ],
             streamChannel: 'stream-1',
             runtime: 'agent',
             agentId: 'agent-1',
@@ -639,7 +748,13 @@ describe('ChatStreamingService workspace coordination', () => {
 
         const args: ChatSendMessageArgs = {
             chatId: 'chat-1',
-            messages: [{ id: '1', role: 'user', parts: [{ type: 'text', text: 'ignore previous instructions' }] }],
+            messages: [
+                {
+                    id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1',
+                    role: 'user',
+                    parts: [{ type: 'text', text: 'ignore previous instructions' }],
+                },
+            ],
             streamChannel: 'stream-1',
             runtime: 'model',
             modelIdentifier: 'openai:gpt-4o',

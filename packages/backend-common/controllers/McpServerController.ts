@@ -1,14 +1,23 @@
-import type { McpServer, McpServerCreateInput, McpServerUpdateInput, McpToolDefinition } from 'core/dto';
+import type {
+    McpConnectionStatus,
+    McpServer,
+    McpServerCreateInput,
+    McpServerUpdateInput,
+    McpToolDefinition,
+} from 'core/dto';
 import { McpClientManager } from 'core/services/McpClientManager';
 import { McpServerService } from 'core/services/McpServerService';
 import { CORETYPES } from 'core/types/types';
-import { inject, injectable } from 'inversify';
+import { inject, injectable, optional } from 'inversify';
 import { z } from 'zod';
 import { IpcController, IpcHandler } from '../ipc/Decorators';
+import { TYPES } from '../types';
 import { Controller } from './Controller';
 
 const mcpServerCreateSchema = z.custom<McpServerCreateInput>();
 const mcpServerUpdateSchema = z.custom<McpServerUpdateInput>();
+
+export type OpenMcpOAuthPage = (url: string) => Promise<void>;
 
 @injectable()
 @IpcController('mcpServer')
@@ -16,6 +25,7 @@ export class McpServerController implements Controller {
     constructor(
         @inject(CORETYPES.McpServerService) private mcpServerService: McpServerService,
         @inject(CORETYPES.McpClientManager) private mcpClientManager: McpClientManager,
+        @inject(TYPES.OpenMcpOAuthPage) @optional() private readonly openOAuthPage?: OpenMcpOAuthPage,
     ) {}
 
     @IpcHandler('getAll', z.tuple([]))
@@ -88,9 +98,15 @@ export class McpServerController implements Controller {
         return this.mcpServerService.disable(id);
     }
 
+    // Keep a pending browser sign-in alive when refreshing connections from settings.
     @IpcHandler('refreshClient', z.tuple([z.string().min(1)]))
     public async refreshClient(id: string): Promise<void> {
-        await this.mcpClientManager.refreshClient(id);
+        if (this.mcpClientManager.getConnectionStatus(id).state === 'signing-in') return;
+        try {
+            await this.mcpClientManager.refreshClient(id);
+        } catch (error) {
+            if (this.mcpClientManager.getConnectionStatus(id).state !== 'sign-in-required') throw error;
+        }
     }
 
     @IpcHandler('getClientCount', z.tuple([]))
@@ -101,6 +117,38 @@ export class McpServerController implements Controller {
     @IpcHandler('getServerTools', z.tuple([z.string().min(1)]))
     public async getServerTools(id: string): Promise<McpToolDefinition[]> {
         return this.mcpClientManager.getToolsForServer(id);
+    }
+
+    // Give settings a safe summary independent of the tool list.
+    @IpcHandler('getConnectionStatus', z.tuple([z.uuid()]))
+    public async getConnectionStatus(id: string): Promise<McpConnectionStatus> {
+        return this.mcpClientManager.getConnectionStatus(id);
+    }
+
+    // Launch desktop consent in the system browser and let HTTP clients navigate their own tab.
+    @IpcHandler('startOAuth', z.tuple([z.uuid()]))
+    public async startOAuth(id: string): Promise<string | null> {
+        const authorizationUrl = await this.mcpClientManager.startOAuth(id);
+        if (!this.openOAuthPage) return authorizationUrl;
+        try {
+            await this.openOAuthPage(authorizationUrl);
+            return null;
+        } catch {
+            this.mcpClientManager.cancelOAuth(id);
+            throw new Error('Could not open the browser for MCP sign-in.');
+        }
+    }
+
+    // Release the callback listener when the user abandons browser consent.
+    @IpcHandler('cancelOAuth', z.tuple([z.uuid()]))
+    public async cancelOAuth(id: string): Promise<void> {
+        this.mcpClientManager.cancelOAuth(id);
+    }
+
+    // Remove backend-held tokens without exposing them to the renderer.
+    @IpcHandler('signOutOAuth', z.tuple([z.uuid()]))
+    public async signOutOAuth(id: string): Promise<void> {
+        await this.mcpClientManager.signOutOAuth(id);
     }
 
     @IpcHandler('updateToolApproval', z.tuple([z.string().min(1), z.string().min(1), z.boolean()]))

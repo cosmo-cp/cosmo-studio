@@ -929,8 +929,8 @@ function PromptInputContent({
                         value={input}
                     />
                 </div>
-                <InputGroupAddon align="block-end" className="justify-between gap-1">
-                    <div className="flex min-w-0 items-center gap-1">
+                <InputGroupAddon align="block-end" className="min-w-0 flex-wrap justify-start gap-1">
+                    <div className="contents">
                         <Tooltip>
                             <TooltipTrigger asChild>
                                 <Button
@@ -951,7 +951,7 @@ function PromptInputContent({
                             </TooltipContent>
                         </Tooltip>
 
-                        <div className="flex h-8 items-center gap-0.5 rounded-lg border bg-muted/40 p-0.5">
+                        <div className="flex max-w-full flex-wrap items-center gap-0.5 rounded-lg border bg-muted/40 p-0.5">
                             <IntelligenceSelector
                                 providers={providers}
                                 showAddProvider={showAddProvider}
@@ -1109,7 +1109,7 @@ function PromptInputContent({
                         (!hideAgentControls || personaIntelligence?.startsWith('agent:')) ? (
                             <WorkspaceSelector
                                 aria-label="Agent workspace"
-                                className="h-8 max-w-48 text-xs"
+                                className="h-8 max-w-[min(100%,12rem)] text-xs"
                                 disabled={status === 'submitted' || status === 'streaming'}
                                 locked={isWorkspaceLocked}
                                 lockedReason="Workspace is locked while agent execution is in progress."
@@ -1128,7 +1128,7 @@ function PromptInputContent({
                                 open={webSearchSelectorOpen}
                                 value={selectedWebSearchValue}
                             >
-                                <SelectTrigger aria-label="Web search" className="w-max">
+                                <SelectTrigger aria-label="Web search" className="w-max max-w-full">
                                     <SelectValue placeholder="Web Search" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -1156,7 +1156,7 @@ function PromptInputContent({
                                 <DropdownMenuTrigger asChild>
                                     <button
                                         aria-label="Persona"
-                                        className="inline-flex h-8 max-w-40 items-center justify-center rounded-md px-2 text-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none"
+                                        className="inline-flex h-8 max-w-[min(100%,10rem)] items-center justify-center rounded-md px-2 text-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] outline-none"
                                         ref={personaTriggerRef}
                                         type="button"
                                     >
@@ -1205,7 +1205,7 @@ function PromptInputContent({
                     </div>
 
                     {/* Right actions toolbar */}
-                    <div className="flex items-center gap-2 shrink-0 ml-auto">
+                    <div className="ml-auto flex min-w-0 max-w-full items-center gap-2">
                         <Tooltip>
                             <TooltipTrigger asChild>
                                 <Button
@@ -1250,6 +1250,7 @@ function PromptInputContent({
                         </span>
 
                         <InputGroupButton
+                            className="shrink-0"
                             aria-label={status === 'submitted' || status === 'streaming' ? 'Stop' : 'Submit'}
                             type={status === 'submitted' || status === 'streaming' ? 'button' : 'submit'}
                             onClick={status === 'submitted' || status === 'streaming' ? stop : undefined}

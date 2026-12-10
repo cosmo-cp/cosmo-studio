@@ -37,7 +37,8 @@
         "electron-squirrel-startup": "1.0.1",
         "inversify": "8.2.3",
         "reflect-metadata": "0.2.2",
-        "update-electron-app": "^3.3.0"
+        "update-electron-app": "^3.3.0",
+        "zod": "^4.6.7"
     },
     "devDependencies": {
         "@electron-forge/cli": "^8.0.1",

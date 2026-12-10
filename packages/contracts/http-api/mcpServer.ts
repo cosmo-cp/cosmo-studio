@@ -1,4 +1,10 @@
-import type { McpServer, McpServerCreateInput, McpServerUpdateInput, McpToolDefinition } from 'core/dto';
+import type {
+    McpServer,
+    McpServerCreateInput,
+    McpServerUpdateInput,
+    McpToolDefinition,
+    McpConnectionStatus,
+} from 'core/dto';
 import type { McpServerApi } from '../contracts/mcpServer';
 import { callRpc } from './common';
 
@@ -38,6 +44,18 @@ export const mcpServerHttpApi: McpServerApi = {
     },
     getServerTools: (id: string) => {
         return callRpc<McpToolDefinition[]>('mcpServer', 'getServerTools', [id]);
+    },
+    getConnectionStatus: (id: string) => {
+        return callRpc<McpConnectionStatus>('mcpServer', 'getConnectionStatus', [id]);
+    },
+    startOAuth: (id: string) => {
+        return callRpc<string | null>('mcpServer', 'startOAuth', [id]);
+    },
+    cancelOAuth: (id: string) => {
+        return callRpc<void>('mcpServer', 'cancelOAuth', [id]);
+    },
+    signOutOAuth: (id: string) => {
+        return callRpc<void>('mcpServer', 'signOutOAuth', [id]);
     },
     updateToolApproval: (serverId: string, toolName: string, needsApproval: boolean) => {
         return callRpc<McpServer>('mcpServer', 'updateToolApproval', [serverId, toolName, needsApproval]);

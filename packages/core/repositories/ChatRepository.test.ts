@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DatabaseManager } from '../database/DatabaseManager';
-import { chat, message } from '../database/schema/schema';
+import { chat, message, workspace } from '../database/schema/schema';
 import type { NewChat } from '../dto';
 import { createTestDb, type TestDb } from '../test-utils/testDb';
 import { ChatRepository } from './ChatRepository';
@@ -54,6 +54,20 @@ describe('ChatRepository', () => {
                 return c.title === 'Old';
             })?.selected,
         ).toBe(false);
+    });
+
+    it('looks up only the workspace assigned to the requested chat', async () => {
+        const [linked] = await testDb.db
+            .insert(workspace)
+            .values({ name: 'Files', canonicalPath: '/files', rawPath: '/files' })
+            .returning();
+        const [withWorkspace, withoutWorkspace] = await testDb.db
+            .insert(chat)
+            .values([{ title: 'Linked', workspaceId: linked.id }, { title: 'Unlinked' }])
+            .returning();
+        await expect(repository.getWorkspaceId(withWorkspace.id)).resolves.toBe(linked.id);
+        await expect(repository.getWorkspaceId(withoutWorkspace.id)).resolves.toBeNull();
+        await expect(repository.getWorkspaceId('00000000-0000-0000-0000-00000000d099')).resolves.toBeNull();
     });
 
     it('filters chats by search query and orders pinned chats first', async () => {
