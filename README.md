@@ -14,23 +14,19 @@ Cosmo Studio is a local-first AI workspace and chat application for Windows, mac
 - **Tasks & Workflows (Optional):** Turn on experimental Tasks and Workflows in Settings to run background tasks and build multi-step visual workflows.
 - **Light & Dark Themes:** Switch effortlessly between light and dark appearance modes.
 
-## Connect an MCP server with OAuth
-
-In **Settings → MCP Servers**, add an **HTTP (Streamable HTTP)** server with its endpoint in `{"url": "https://mcp.example.com/mcp"}`. If the endpoint requires OAuth, select the **Sign in** icon next to **Edit** and **Delete** to open the consent page. After granting access in your browser, Cosmo reconnects and lists the tools. Existing URL-only and static-header configurations work as before.
-
-For an authorization server that requires a registered public client, register `http://127.0.0.1:47321/mcp/oauth/callback` and add `"oauth": { "clientId": "your-client-id" }` to the configuration. You can also supply a Client ID Metadata Document URL where the authorization server supports it. With no configured client ID, Cosmo can use dynamic registration if the authorization server offers it.
-
-The callback runs on the same machine as the Cosmo backend, so the browser must be on that machine. Cosmo stores OAuth grants encrypted when encryption is available. Use **Sign out** to clear the saved grant for a server.
-
 ## Development setup
 
-After installing dependencies with `pnpm install`, follow the [desktop setup](apps/cosmo-desktop/README.md#run-and-package) or [HTTP setup](apps/cosmo-http/README.md#run-locally) for app-specific environment configuration and launch commands. Configure model provider credentials in the app.
+From the repository root, enable Corepack and install the workspace dependencies.
 
-PR and main CI cache the pnpm store and Turbo task results separately for each runner OS, architecture, and Node version. Turbo hashes renderer environment inputs and workspace dependencies; Electron packaging and release publishing always run without task caching.
+```sh
+corepack enable
+pnpm install
+```
 
-Run `pnpm run typecheck` to check all workspace TypeScript configurations in parallel, or `pnpm --filter <workspace> run typecheck` for one workspace.
+Choose how to run Cosmo Studio locally.
 
-For Amazon Bedrock, configure a Bedrock API key and AWS region in the app. The AWS account must have access to the selected models in that region.
+- **Desktop:** Follow the [desktop setup](apps/cosmo-desktop/README.md#run-and-package) to configure the Electron app, then run `pnpm run dev:electron`.
+- **HTTP:** Run `pnpm run dev:http`, then open `http://localhost:3000`. See the [HTTP setup](apps/cosmo-http/README.md#run-locally) for optional environment settings.
 
 ## Download & Resources
 
