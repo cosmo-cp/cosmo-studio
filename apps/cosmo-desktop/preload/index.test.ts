@@ -1,6 +1,7 @@
 import {
     FILE_PREVIEW_CHANNEL,
     OPEN_LOCAL_FILE_CHANNEL,
+    POWER_MODE_LAYOUT_CHANNEL,
     WORKSPACE_GIT_CHANNEL,
     WORKSPACE_TREE_CHANNEL,
 } from 'contracts/desktop-api';
@@ -45,6 +46,7 @@ describe('preload index', () => {
 
         expect(exposeInMainWorld).toHaveBeenCalledWith('api', {
             ...rpcApi,
+            powerModeLayout: expect.any(Function),
             openLocalFile: expect.any(Function),
             filePreview: expect.any(Function),
             listWorkspaceFiles: expect.any(Function),
@@ -71,6 +73,9 @@ describe('preload index', () => {
         expect(rpcApi).not.toHaveProperty('ipcRenderer');
 
         const [, api] = exposeInMainWorld.mock.calls[0];
+        invoke.mockResolvedValueOnce({ status: 'loaded', profile: 'test', stored: null });
+        await expect(api.powerModeLayout({ action: 'get' })).resolves.toMatchObject({ status: 'loaded' });
+        expect(invoke).toHaveBeenCalledWith(POWER_MODE_LAYOUT_CHANNEL, { action: 'get' });
         invoke.mockResolvedValue(true);
 
         await expect(api.openLocalFile('file:///tmp/report.md')).resolves.toBe(true);

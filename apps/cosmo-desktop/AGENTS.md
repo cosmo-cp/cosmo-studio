@@ -19,6 +19,8 @@ Follow the [repository agent guide](../../AGENTS.md). Read the [main process ove
 - `src/ipc/workspace-tree.ts` lists one directory at a time within the preview workspace. Keep directory traversal scoped to the canonical workspace and skip symbolic links and Git internals.
 - `src/ipc/workspace-git.ts` exposes read-only Git status and on-demand patches for the preview workspace. Resolve the workspace for both sidebars with the same chat and message lookup as the file preview. Keep saved turn diffs on the separate message API.
 
+- Keep Power Mode layout reads and revision-checked writes on the owning window’s preload capability. Store only geometry and conversation references in the local database.
+
 ## Development checks
 
 - Copy `.env.example` to `.env` in this workspace, then run `pnpm run dev:electron` from the repository root to launch the renderer and Electron. `DATABASE_NAME` names a development database directory under Electron's user data path.

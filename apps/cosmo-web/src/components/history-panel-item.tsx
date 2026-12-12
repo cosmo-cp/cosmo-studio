@@ -7,11 +7,12 @@ interface HistoryPanelItemProps {
     children: ReactNode;
     className?: string;
     selected?: boolean;
+    disabled?: boolean;
     onSelect: () => void;
 }
 
 // Centralize keyboard and selected-state behavior so every history row behaves the same way.
-export function HistoryPanelItem({ children, className, selected = false, onSelect }: HistoryPanelItemProps) {
+export function HistoryPanelItem({ children, className, selected = false, disabled, onSelect }: HistoryPanelItemProps) {
     const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
         if (event.key !== 'Enter' && event.key !== ' ') {
             return;
@@ -31,10 +32,11 @@ export function HistoryPanelItem({ children, className, selected = false, onSele
                 className,
             )}
             data-active={selected}
-            onClick={onSelect}
-            onKeyDown={handleKeyDown}
+            aria-disabled={disabled || undefined}
+            onClick={disabled ? undefined : onSelect}
+            onKeyDown={disabled ? undefined : handleKeyDown}
             role="button"
-            tabIndex={0}
+            tabIndex={disabled ? -1 : 0}
         >
             {children}
         </div>

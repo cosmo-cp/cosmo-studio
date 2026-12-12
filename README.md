@@ -5,6 +5,7 @@ Cosmo Studio is a local-first AI workspace and chat application for Windows, mac
 ## What You Can Do
 
 - **Use Your Favorite AI Models:** Connect API keys from OpenAI, Anthropic, Amazon Bedrock, Google (Gemini), xAI, Groq, Mistral AI, DeepSeek, Moonshot, Perplexity, Cohere, HuggingFace, Together AI, Fireworks AI, Baseten, or any custom OpenAI-compatible endpoint—or run models offline with Ollama and LM Studio.
+- **Desktop Power Mode:** Open up to four conversations side by side, stacked, or in a grid. Add fresh chats or pick from history, and return to your saved layout.
 - **Chat with Rich Formatting:** Enjoy a clean chat interface with Markdown, syntax-highlighted code blocks, math equations, diagrams, and quick slash commands. Your chat history stays saved locally on your device.
 - **Work with Your Folders:** Link local workspaces so AI assistants can work alongside your projects and files.
 - **Customize Personas & Skills:** Shape how your assistant responds using custom personas and reusable skills.

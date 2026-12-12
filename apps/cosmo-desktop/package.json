@@ -20,6 +20,7 @@
         "typecheck": "tsc --noEmit -p tsconfig.json",
         "lint": "biome lint .",
         "test": "vitest run",
+        "test:e2e:power-mode": "node e2e/power-mode.mjs",
         "test:coverage": "vitest run --coverage",
         "test:watch": "vitest",
         "format": "biome format --write .",
@@ -56,6 +57,7 @@
         "cross-env": "^10.1.0",
         "electron": "^45.1.0",
         "electron-winstaller": "5.4.4",
+        "playwright-core": "^1.66.0",
         "superjson": "^2.2.6",
         "vite": "^8.3.5"
     }

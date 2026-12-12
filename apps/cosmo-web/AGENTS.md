@@ -23,6 +23,10 @@ Follow the [root agent guide](../../AGENTS.md) for repository-wide rules. This w
 | Chat streaming | `src/chat-transport.ts` selects per-request Electron IPC or AI SDK HTTP streaming at `POST /api/chat`. Give each Electron generation its own channel and remove listeners when it finishes. `ChatSessionProvider` keeps sessions alive across navigation. Preserve active messages when loading stored history. |
 | Provider logo assets | `scripts/download-provider-logos.ts` downloads SVG assets into `public/providers/`. Run it with `pnpm --filter cosmo-web run download-provider-logos` from the repository root. |
 
+## Power Mode
+
+Keep Power Mode outside the application shell and reuse `ChatView`, `HistoryPanel`, and the chat session registry. Use the desktop layout capability through the app data source. Layout geometry lives in the resizable grid and saved desktop preferences. Session drafts and execution state remain keyed by chat ID.
+
 ## UI conventions
 
 - The chat page docks the desktop file preview beside the conversation. Generate a UUID for each new user message and use it for persistence and local file previews. The preview hook indexes unified patches as chunks arrive, and the preview pane renders the visible rows in Diff or Raw view. The browser continues to display local file references as text.

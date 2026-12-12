@@ -13,9 +13,11 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { useUpdateChatMutation } from '@/features/chat/chat-api';
 import type { Chat } from 'core/dto';
 import { Check, ChevronDown, ChevronUp, MoreVertical, Pin, PinOff, Search, SquarePen, Trash, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 export function ChatHeader({
+    titleAction,
+    enableFindShortcut = true,
     chat,
     onDeleteChat,
     onPinChat,
@@ -26,6 +28,8 @@ export function ChatHeader({
     onPrevMatch,
     onClearSearch,
 }: {
+    titleAction?: ReactNode;
+    enableFindShortcut?: boolean;
     chat: Chat;
     onDeleteChat: (chat: Chat) => void;
     onPinChat: (chat: Chat) => void;
@@ -59,6 +63,7 @@ export function ChatHeader({
 
     // Ctrl+F / Cmd+F to open search
     useEffect(() => {
+        if (!enableFindShortcut) return;
         const handleKeyDown = (e: KeyboardEvent) => {
             if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
                 e.preventDefault();
@@ -69,7 +74,7 @@ export function ChatHeader({
         return () => {
             return window.removeEventListener('keydown', handleKeyDown);
         };
-    }, []);
+    }, [enableFindShortcut]);
 
     useEffect(() => {
         if (!isSearchOpen) {
@@ -172,7 +177,9 @@ export function ChatHeader({
                     </div>
                 ) : (
                     <div className="flex items-center gap-1.5 min-w-0">
-                        <h1 className="text-base font-semibold truncate text-foreground">{chat.title}</h1>
+                        {titleAction ?? (
+                            <h1 className="text-base font-semibold truncate text-foreground">{chat.title}</h1>
+                        )}
                         <TooltipProvider>
                             <Tooltip>
                                 <TooltipTrigger asChild>

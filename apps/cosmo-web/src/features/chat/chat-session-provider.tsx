@@ -30,8 +30,13 @@ export function ChatSessionProvider({ children }: { children: ReactNode }) {
     return <Context.Provider value={registry}>{children}</Context.Provider>;
 }
 
+// Let standalone composer consumers use local state when there is no session provider.
+export function useOptionalChatSessions() {
+    return useContext(Context);
+}
+
 export function useChatSessions() {
-    const registry = useContext(Context);
+    const registry = useOptionalChatSessions();
     if (!registry) throw new Error('ChatSessionProvider is missing');
     return registry;
 }

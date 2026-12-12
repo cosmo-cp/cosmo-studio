@@ -24,6 +24,7 @@ interface HistoryPanelPreview {
     headerTrailing?: ReactNode;
     onSelect: () => void;
     selected?: boolean;
+    disabled?: boolean;
     summary: ReactNode;
     title: ReactNode;
 }
@@ -39,6 +40,7 @@ interface HistoryPanelProps<TItem> {
     renderPreview: (item: TItem) => HistoryPanelPreview;
     wrapPreview?: (item: TItem, preview: ReactNode) => ReactNode;
     searchAriaLabel: string;
+    autoFocusSearch?: boolean;
     searchPlaceholder: string;
     title: string;
     onSearch: (query: string) => void;
@@ -56,6 +58,7 @@ export function HistoryPanel<TItem>({
     renderPreview,
     wrapPreview,
     searchAriaLabel,
+    autoFocusSearch,
     searchPlaceholder,
     title,
     onSearch,
@@ -121,6 +124,12 @@ export function HistoryPanel<TItem>({
                     <div className="relative">
                         <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                         <Input
+                            ref={(element) => {
+                                if (autoFocusSearch && element && !element.dataset.powerModeFocused) {
+                                    element.dataset.powerModeFocused = 'true';
+                                    element.focus();
+                                }
+                            }}
                             aria-label={searchAriaLabel}
                             className="cursor-text pl-9"
                             onChange={(event) => {
@@ -160,6 +169,7 @@ export function HistoryPanel<TItem>({
                                                                     headerTrailing={preview.headerTrailing}
                                                                     onSelect={preview.onSelect}
                                                                     selected={preview.selected}
+                                                                    disabled={preview.disabled}
                                                                     summary={preview.summary}
                                                                     title={preview.title}
                                                                 />,
@@ -189,6 +199,7 @@ export function HistoryPanel<TItem>({
                                                     headerTrailing={preview.headerTrailing}
                                                     onSelect={preview.onSelect}
                                                     selected={preview.selected}
+                                                    disabled={preview.disabled}
                                                     summary={preview.summary}
                                                     title={preview.title}
                                                 />,

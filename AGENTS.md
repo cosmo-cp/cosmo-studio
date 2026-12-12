@@ -30,6 +30,8 @@ Follow the [shared package guide](packages/AGENTS.override.md) under `packages/`
 - Keep shared streaming in `ChatStreamingService`, Electron delivery in `StreamingChatController`, and HTTP delivery in `ChatHttpController`. Use `WorkspaceExecutionLockService` for chat and task leases with parent and child path overlap checks. Preserve ACP turn Git baselines and stream and persist per-turn file summaries with the assistant response. Save the selected workspace path with each turn so historical file links can be checked against it.
 - Keep MCP OAuth loopback handling and grant storage in `McpOAuthService` across both runtimes. Keep grants separate from renderer-facing configuration. Return redacted ACP agent views and keep environment values in the backend.
 
+Power Mode is an Electron renderer route outside the app shell. Reuse the standard conversation surface and app-level chat session registry. Its layout belongs to the desktop database profile and can contain chats linked to any folder.
+
 ## API and database changes
 
 Use the same UUID for a user message in the renderer and database. A retry must preserve the saved user message and its workspace snapshot.

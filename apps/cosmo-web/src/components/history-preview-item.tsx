@@ -10,6 +10,7 @@ interface HistoryPreviewItemProps {
     headerTrailing?: ReactNode;
     onSelect: () => void;
     selected?: boolean;
+    disabled?: boolean;
     summary: ReactNode;
     title: ReactNode;
 }
@@ -21,6 +22,7 @@ export function HistoryPreviewItem({
     headerTrailing,
     onSelect,
     selected = false,
+    disabled,
     summary,
     title,
 }: HistoryPreviewItemProps) {
@@ -29,6 +31,7 @@ export function HistoryPreviewItem({
             className={cn('flex items-start gap-3 overflow-hidden', className)}
             onSelect={onSelect}
             selected={selected}
+            disabled={disabled}
         >
             <div className="min-w-0 flex-1 overflow-hidden">
                 <div className="mb-1 flex min-w-0 items-center justify-between gap-2">
