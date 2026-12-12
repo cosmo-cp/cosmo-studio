@@ -14,7 +14,7 @@ Use the existing HistoryPanel for the in-panel selector and the existing ChatCon
 
 Start with four panels and a 360 px minimum width. A panel ID remains stable when its conversation changes. A conversation can occupy one panel. Opening an already visible conversation focuses it. With four panels already open, opening standard chat’s selected conversation replaces the active panel’s binding and keeps the previous conversation’s session alive. Closing the final panel inserts an empty selector.
 
-Reuse Cosmo’s resizable panel primitives for split and grid geometry, pointer resizing and keyboard resizing. Use explicit panel ordering and keep maximization transient. Scroll the workspace when the window cannot fit its panels.
+Use Dockview React for panel placement and divider geometry. Build presets from stable panel IDs, use one conversation per group, and keep maximization transient. Retain the existing validated layout preferences and restore sizes through Dockview. Scroll the workspace when the window cannot fit its panels.
 
 ## Conversation sessions
 

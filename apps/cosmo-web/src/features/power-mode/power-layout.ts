@@ -77,7 +77,28 @@ export function readLayout(raw: string | null): PowerLayout | null {
         const { columns, rows } = getTracks(preset, panels.length);
         const columnSizes = readAxis(value.geometry?.columns, columns);
         const rowSizes = readAxis(value.geometry?.rows, rows);
-        const geometry = columnSizes && rowSizes ? { columns: columnSizes, rows: rowSizes } : undefined;
+        const columnRows =
+            preset === 'grid'
+                ? Object.fromEntries(
+                      Array.from({ length: columns }, (_, index) => {
+                          const count = Math.ceil((panels.length - index) / columns);
+                          return [
+                              index,
+                              count > 1 ? readAxis(value.geometry?.columnRows?.[index], count) : undefined,
+                          ] as const;
+                      }).filter(([, sizes]) => {
+                          return sizes !== undefined;
+                      }),
+                  )
+                : undefined;
+        const geometry =
+            columnSizes && rowSizes
+                ? {
+                      columns: columnSizes,
+                      rows: rowSizes,
+                      ...(columnRows && Object.keys(columnRows).length ? { columnRows: columnRows } : {}),
+                  }
+                : undefined;
         return {
             version: 1,
             panels: panels,

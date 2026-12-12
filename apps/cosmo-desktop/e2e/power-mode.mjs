@@ -93,6 +93,11 @@ try {
     await page.waitForFunction((width) => {
         return document.querySelector('[aria-label="SaaS Architecture"]').getBoundingClientRect().width !== width;
     }, beforeResize);
+    const resizedWidth = (await first.boundingBox()).width;
+    await page.waitForFunction(async () => {
+        const snapshot = await window.api.powerModeLayout({ action: 'get' });
+        return Math.abs((snapshot.stored?.layout.geometry?.columns?.[0] ?? 50) - 50) > 0.5;
+    });
     await first.getByRole('button', { name: 'Maximize panel' }).click();
     assert.equal(await second.isVisible(), false);
     await first.getByRole('button', { name: 'Restore panel' }).click();
@@ -111,6 +116,8 @@ try {
     await page.getByRole('link', { name: 'Power Mode' }).click();
     await first.waitFor();
     await second.waitFor();
+    assert.ok(Math.abs((await first.boundingBox()).width - resizedWidth) <= 2, 'Dockview divider size was restored');
+
     assert.equal(await composer.inputValue(), 'Keep this draft');
     await second.getByRole('button', { name: 'Close panel' }).click();
     await second.waitFor({ state: 'detached' });

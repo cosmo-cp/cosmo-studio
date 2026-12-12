@@ -20,7 +20,13 @@ export const powerModeLayoutSchema = z
             .max(4),
         preset: z.enum(['horizontal', 'vertical', 'grid']),
         activeId: z.uuid(),
-        geometry: z.strictObject({ columns: axis, rows: axis }).optional(),
+        geometry: z
+            .strictObject({
+                columns: axis,
+                rows: axis,
+                columnRows: z.partialRecord(z.enum(['0', '1']), axis).optional(),
+            })
+            .optional(),
     })
     .superRefine(({ panels, activeId, preset, geometry }, context) => {
         const ids = new Set(
@@ -37,7 +43,15 @@ export const powerModeLayoutSchema = z
         if (!geometry) return;
         const columns = preset === 'vertical' ? 1 : preset === 'grid' ? Math.min(2, panels.length) : panels.length;
         const rows = Math.ceil(panels.length / columns);
-        if (!matchesTracks(geometry.columns, columns) || !matchesTracks(geometry.rows, rows)) {
+        const invalidColumnRows =
+            geometry.columnRows &&
+            (preset !== 'grid' ||
+                Object.entries(geometry.columnRows).some(([index, sizes]) => {
+                    const column = Number(index);
+                    const count = Math.ceil((panels.length - column) / columns);
+                    return column >= columns || count < 2 || !matchesTracks(sizes, count);
+                }));
+        if (invalidColumnRows || !matchesTracks(geometry.columns, columns) || !matchesTracks(geometry.rows, rows)) {
             context.addIssue({ code: 'custom', message: 'Invalid layout dimensions' });
         }
     });

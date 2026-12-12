@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Cell, Grid, Gridline } from 'react-resizable-panels';
+import { PowerDockview } from './power-dockview';
 import { ConversationSelector } from './conversation-selector';
 import { PowerConversation } from './power-conversation';
 import { getTracks, newPanel, PANEL_HEIGHT, PANEL_LIMIT, PANEL_WIDTH, PRESETS, type Preset } from './power-layout';
@@ -414,184 +414,158 @@ export function PowerModeWorkspace() {
                             minHeight: (effectiveMax ? 1 : rows) * PANEL_HEIGHT,
                         }}
                     >
-                        <Grid
-                            className="h-full w-full"
-                            columns={Array.from({ length: columns }, () => {
-                                return { minSize: `${effectiveMax ? 0 : PANEL_WIDTH}px` };
-                            })}
-                            rows={Array.from({ length: rows }, () => {
-                                return { minSize: `${effectiveMax ? 0 : PANEL_HEIGHT}px` };
-                            })}
-                            defaultLayout={layout.geometry}
-                            onLayoutChanged={(geometry, meta) => {
-                                if (effectiveMax || !meta.isUserInteraction) return;
+                        <PowerDockview
+                            layout={layout}
+                            maximized={effectiveMax}
+                            onGeometryChange={(geometry) => {
                                 update((current) => {
-                                    return { ...current, geometry: meta.requestedLayout ?? geometry };
+                                    return { ...current, geometry: geometry };
                                 });
                             }}
-                        >
-                            {panels.map((panel, index) => {
-                                const chat = history?.find((item) => {
-                                    return item.id === panel.chatId;
-                                });
-                                const isPickerOpen = picker === panel.id || !panel.chatId;
-                                const isMax = effectiveMax === panel.id;
-                                const titleAction = (
-                                    <Button
-                                        id={`power-title-${panel.id}`}
-                                        variant="ghost"
-                                        size="sm"
-                                        className="min-w-0 justify-start px-2"
-                                        aria-expanded={isPickerOpen}
-                                        draggable={panels.length > 1 && !effectiveMax}
-                                        onDragStart={(event) => {
-                                            return event.dataTransfer.setData('application/x-cosmo-panel', panel.id);
-                                        }}
-                                        onClick={() => {
-                                            return setPicker(isPickerOpen ? null : panel.id);
-                                        }}
-                                    >
-                                        <span className="truncate">{chat?.title ?? 'Select a conversation'}</span>
-                                        <ChevronDown />
-                                    </Button>
-                                );
-                                const panelActions = (
-                                    <div className="ml-auto flex shrink-0 items-center gap-1">
-                                        {chat && <GenerationBadge id={chat.id} />}
-                                        <IconButton
-                                            label="Move panel earlier"
-                                            disabled={index === 0 || !!effectiveMax}
-                                            onClick={() => {
-                                                return move(panel.id, panels[index - 1].id);
-                                            }}
-                                        >
-                                            <MoveLeft />
-                                        </IconButton>
-                                        <IconButton
-                                            label={isMax ? 'Restore panel' : 'Maximize panel'}
-                                            onClick={() => {
-                                                return toggleMaximize(panel.id);
-                                            }}
-                                        >
-                                            {isMax ? <Minimize /> : <Maximize />}
-                                        </IconButton>
-                                        <IconButton
-                                            label="Close panel"
-                                            onClick={() => {
-                                                return close(panel.id);
-                                            }}
-                                        >
-                                            <X />
-                                        </IconButton>
-                                    </div>
-                                );
-
-                                return (
-                                    <Cell
-                                        key={panel.id}
-                                        id={panel.id}
-                                        column={index % columns}
-                                        row={Math.floor(index / columns)}
-                                        className="p-1"
-                                        inert={!!effectiveMax && !isMax}
-                                    >
-                                        <section
-                                            aria-label={chat?.title ?? 'New chat panel'}
-                                            className={cn(
-                                                'flex min-h-0 flex-col overflow-hidden rounded-xl border bg-background shadow-sm',
-                                                isMax ? 'absolute inset-1 z-20' : 'h-full',
-                                                activeId === panel.id ? 'border-violet-500' : 'border-border',
-                                                effectiveMax && !isMax && 'invisible',
-                                            )}
-                                            onFocus={() => {
-                                                return activate(panel.id);
-                                            }}
-                                            onPointerDown={() => {
-                                                return activate(panel.id);
-                                            }}
-                                            onDragOver={(event) => {
-                                                if (event.dataTransfer.types.includes('application/x-cosmo-panel'))
-                                                    event.preventDefault();
-                                            }}
-                                            onDrop={(event) => {
-                                                const source = event.dataTransfer.getData('application/x-cosmo-panel');
-                                                if (!source) return;
-                                                event.preventDefault();
-                                                move(source, panel.id);
-                                            }}
-                                        >
-                                            {(isPickerOpen || !chat) && (
-                                                <div className="flex shrink-0 items-center gap-1 border-b bg-muted/50 px-2 py-1.5">
-                                                    {titleAction}
-                                                    {panelActions}
-                                                </div>
-                                            )}
-                                            {isPickerOpen && (
-                                                <ConversationSelector
-                                                    autoFocus={activeId === panel.id}
-                                                    openIds={openIds}
-                                                    onSelect={(item) => {
-                                                        return bind(panel.id, item.id);
+                            panels={
+                                new Map(
+                                    panels.map((panel, index) => {
+                                        const chat = history?.find((item) => {
+                                            return item.id === panel.chatId;
+                                        });
+                                        const isPickerOpen = picker === panel.id || !panel.chatId;
+                                        const isMax = effectiveMax === panel.id;
+                                        const titleAction = (
+                                            <Button
+                                                id={`power-title-${panel.id}`}
+                                                variant="ghost"
+                                                size="sm"
+                                                className="min-w-0 justify-start px-2"
+                                                aria-expanded={isPickerOpen}
+                                                draggable={panels.length > 1 && !effectiveMax}
+                                                onDragStart={(event) => {
+                                                    return event.dataTransfer.setData(
+                                                        'application/x-cosmo-panel',
+                                                        panel.id,
+                                                    );
+                                                }}
+                                                onClick={() => {
+                                                    return setPicker(isPickerOpen ? null : panel.id);
+                                                }}
+                                            >
+                                                <span className="truncate">
+                                                    {chat?.title ?? 'Select a conversation'}
+                                                </span>
+                                                <ChevronDown />
+                                            </Button>
+                                        );
+                                        const panelActions = (
+                                            <div className="ml-auto flex shrink-0 items-center gap-1">
+                                                {chat && <GenerationBadge id={chat.id} />}
+                                                <IconButton
+                                                    label="Move panel earlier"
+                                                    disabled={index === 0 || !!effectiveMax}
+                                                    onClick={() => {
+                                                        return move(panel.id, panels[index - 1].id);
                                                     }}
-                                                />
-                                            )}
-                                            {chat && (
-                                                <div
-                                                    className={cn(
-                                                        'min-h-0 flex-1 flex-col',
-                                                        isPickerOpen ? 'hidden' : 'flex',
-                                                    )}
                                                 >
-                                                    <PowerConversation
-                                                        key={chat.id}
-                                                        chat={chat}
-                                                        titleAction={isPickerOpen ? null : titleAction}
-                                                        headerActions={panelActions}
-                                                        focus={activeId === panel.id && !isPickerOpen}
-                                                        onDeleted={() => {
-                                                            return bind(panel.id, null);
-                                                        }}
-                                                    />
-                                                </div>
-                                            )}
-                                            {!isPickerOpen && !chat && (
-                                                <p className="p-4 text-sm" role="status">
-                                                    {historyError ? 'Could not load this chat.' : 'Loading chat…'}
-                                                </p>
-                                            )}
-                                        </section>
-                                    </Cell>
-                                );
-                            })}
-                            {!effectiveMax &&
-                                Array.from({ length: columns - 1 }, (_, index) => {
-                                    return (
-                                        <Gridline
-                                            key={`column-${index}`}
-                                            type="column"
-                                            column={index + 1}
-                                            elementRef={(element) => {
-                                                return element?.setAttribute('aria-label', 'Resize chat columns');
-                                            }}
-                                            className="z-10 focus-visible:bg-violet-500 hover:bg-violet-500"
-                                        />
-                                    );
-                                })}
-                            {!effectiveMax &&
-                                Array.from({ length: rows - 1 }, (_, index) => {
-                                    return (
-                                        <Gridline
-                                            key={`row-${index}`}
-                                            type="row"
-                                            row={index + 1}
-                                            elementRef={(element) => {
-                                                return element?.setAttribute('aria-label', 'Resize chat rows');
-                                            }}
-                                            className="z-10 focus-visible:bg-violet-500 hover:bg-violet-500"
-                                        />
-                                    );
-                                })}
-                        </Grid>
+                                                    <MoveLeft />
+                                                </IconButton>
+                                                <IconButton
+                                                    label={isMax ? 'Restore panel' : 'Maximize panel'}
+                                                    onClick={() => {
+                                                        return toggleMaximize(panel.id);
+                                                    }}
+                                                >
+                                                    {isMax ? <Minimize /> : <Maximize />}
+                                                </IconButton>
+                                                <IconButton
+                                                    label="Close panel"
+                                                    onClick={() => {
+                                                        return close(panel.id);
+                                                    }}
+                                                >
+                                                    <X />
+                                                </IconButton>
+                                            </div>
+                                        );
+
+                                        return [
+                                            panel.id,
+                                            <div className="h-full p-1" inert={!!effectiveMax && !isMax}>
+                                                <section
+                                                    aria-label={chat?.title ?? 'New chat panel'}
+                                                    className={cn(
+                                                        'flex min-h-0 flex-col overflow-hidden rounded-xl border bg-background shadow-sm',
+                                                        'h-full',
+                                                        activeId === panel.id ? 'border-violet-500' : 'border-border',
+                                                        effectiveMax && !isMax && 'invisible',
+                                                    )}
+                                                    onFocus={() => {
+                                                        return activate(panel.id);
+                                                    }}
+                                                    onPointerDown={() => {
+                                                        return activate(panel.id);
+                                                    }}
+                                                    onDragOver={(event) => {
+                                                        if (
+                                                            event.dataTransfer.types.includes(
+                                                                'application/x-cosmo-panel',
+                                                            )
+                                                        )
+                                                            event.preventDefault();
+                                                    }}
+                                                    onDrop={(event) => {
+                                                        const source =
+                                                            event.dataTransfer.getData('application/x-cosmo-panel');
+                                                        if (!source) return;
+                                                        event.preventDefault();
+                                                        move(source, panel.id);
+                                                    }}
+                                                >
+                                                    {(isPickerOpen || !chat) && (
+                                                        <div className="flex shrink-0 items-center gap-1 border-b bg-muted/50 px-2 py-1.5">
+                                                            {titleAction}
+                                                            {panelActions}
+                                                        </div>
+                                                    )}
+                                                    {isPickerOpen && (
+                                                        <ConversationSelector
+                                                            autoFocus={activeId === panel.id}
+                                                            openIds={openIds}
+                                                            onSelect={(item) => {
+                                                                return bind(panel.id, item.id);
+                                                            }}
+                                                        />
+                                                    )}
+                                                    {chat && (
+                                                        <div
+                                                            className={cn(
+                                                                'min-h-0 flex-1 flex-col',
+                                                                isPickerOpen ? 'hidden' : 'flex',
+                                                            )}
+                                                        >
+                                                            <PowerConversation
+                                                                key={chat.id}
+                                                                chat={chat}
+                                                                titleAction={isPickerOpen ? null : titleAction}
+                                                                headerActions={panelActions}
+                                                                focus={activeId === panel.id && !isPickerOpen}
+                                                                onDeleted={() => {
+                                                                    return bind(panel.id, null);
+                                                                }}
+                                                            />
+                                                        </div>
+                                                    )}
+                                                    {!isPickerOpen && !chat && (
+                                                        <p className="p-4 text-sm" role="status">
+                                                            {historyError
+                                                                ? 'Could not load this chat.'
+                                                                : 'Loading chat…'}
+                                                        </p>
+                                                    )}
+                                                </section>
+                                            </div>,
+                                        ];
+                                    }),
+                                )
+                            }
+                        />
                     </div>
                 </div>
                 <Tooltip>
