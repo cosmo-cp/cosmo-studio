@@ -155,3 +155,5 @@ apps/cosmo-web/next-env.d.ts
 .cosmo-http/database/base/1/112
 /.cosmo-http
 /skills/*
+/marketing/*
+.pnpm-store/*
