@@ -1,5 +1,7 @@
 # Cosmo Studio
 
+[![Total GitHub release downloads](https://img.shields.io/github/downloads/cosmo-cp/cosmo-studio/total)](https://github.com/cosmo-cp/cosmo-studio/releases)
+
 Cosmo Studio is a local-first AI workspace and chat application for Windows, macOS, and Linux. Bring your own AI providers or run local models, organize your projects, and keep your conversations and data on your own device.
 
 ## What You Can Do
