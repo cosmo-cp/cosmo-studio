@@ -65,6 +65,7 @@ try {
     await page.goto('http://localhost:3000/chat/');
     await page.getByRole('link', { name: 'Power Mode' }).click();
     await page.getByRole('heading', { name: 'Power Mode' }).waitFor();
+    await page.getByText('Recommended architecture').waitFor();
     const themeColors = await page.getByRole('main').evaluate((workspace) => {
         const root = document.documentElement;
         const originalTheme = root.className;
@@ -78,7 +79,10 @@ try {
                 return {
                     background: getComputedStyle(workspace).backgroundColor,
                     themeBackground: getComputedStyle(probe).backgroundColor,
-                    image: getComputedStyle(workspace).backgroundImage,
+                    canvas: getComputedStyle(workspace.querySelector('.power-mode-canvas')).backgroundImage,
+                    chat: getComputedStyle(workspace.querySelector('section[aria-label="SaaS Architecture"]'))
+                        .backgroundColor,
+                    add: getComputedStyle(workspace.querySelector('button[aria-label="Add Chat"]')).backgroundColor,
                 };
             });
         } finally {
@@ -86,12 +90,15 @@ try {
             probe.remove();
         }
     });
-    for (const { background, themeBackground, image } of themeColors) {
+    for (const { background, themeBackground, canvas, chat, add } of themeColors) {
         assert.equal(background, themeBackground);
-        assert.equal(image, 'none');
+        assert.match(canvas, /^linear-gradient\(/);
+        assert.equal(chat, themeBackground);
+        assert.notEqual(add, chat);
     }
     assert.notEqual(themeColors[0].background, themeColors[1].background);
-    await page.getByText('Recommended architecture').waitFor();
+    assert.notEqual(themeColors[0].canvas, themeColors[1].canvas);
+    assert.notEqual(themeColors[0].add, themeColors[1].add);
     await page.getByRole('button', { name: 'Add Chat', exact: true }).click();
     const selector = page.getByRole('textbox', { name: 'Search conversations' });
     await selector.fill('Authentication Design');

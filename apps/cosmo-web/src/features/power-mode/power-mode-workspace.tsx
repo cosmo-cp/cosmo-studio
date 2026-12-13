@@ -417,7 +417,7 @@ export function PowerModeWorkspace() {
                     </Button>
                 </div>
             </header>
-            <div className="flex min-h-0 flex-1 gap-1 bg-muted/40 p-2">
+            <div className="power-mode-canvas flex min-h-0 flex-1 gap-1 bg-linear-to-b from-neutral-200 to-neutral-100 p-2 dark:from-neutral-800 dark:to-neutral-900">
                 <div className="min-w-0 flex-1 overflow-auto" ref={surface}>
                     <div
                         className="relative h-full"
@@ -585,7 +585,7 @@ export function PowerModeWorkspace() {
                             <Button
                                 aria-label="Add Chat"
                                 variant="outline"
-                                className="h-full w-full rounded-lg bg-background px-0"
+                                className="h-full w-full rounded-lg border-teal-600 bg-teal-50 px-0 text-teal-900 hover:bg-teal-200 hover:text-teal-950 dark:border-teal-600 dark:bg-teal-900 dark:text-teal-50 dark:hover:bg-teal-800 dark:hover:text-white"
                                 disabled={limit}
                                 onClick={add}
                             >
