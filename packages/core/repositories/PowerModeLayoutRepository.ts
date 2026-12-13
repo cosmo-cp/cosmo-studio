@@ -7,7 +7,7 @@ import type { PowerModeLayout } from '../types/power-mode';
 
 import { CORETYPES } from '../types/types';
 
-const DESKTOP_LAYOUT_ID = 1;
+const LOCAL_LAYOUT_ID = 1;
 
 @injectable()
 export class PowerModeLayoutRepository {
@@ -20,7 +20,7 @@ export class PowerModeLayoutRepository {
 
     // Load the one Power Mode layout for this local database.
     async get() {
-        const [row] = await this.db.select().from(powerModeLayout).where(eq(powerModeLayout.id, DESKTOP_LAYOUT_ID));
+        const [row] = await this.db.select().from(powerModeLayout).where(eq(powerModeLayout.id, LOCAL_LAYOUT_ID));
         if (!row) return null;
         return { layout: await this.resolveChats(row.layout), revision: row.revision };
     }
@@ -31,7 +31,7 @@ export class PowerModeLayoutRepository {
         if (revision === 0) {
             const [created] = await this.db
                 .insert(powerModeLayout)
-                .values({ id: DESKTOP_LAYOUT_ID, layout: layout, revision: 1 })
+                .values({ id: LOCAL_LAYOUT_ID, layout: layout, revision: 1 })
                 .onConflictDoNothing()
                 .returning({ revision: powerModeLayout.revision });
             return created?.revision;
@@ -39,7 +39,7 @@ export class PowerModeLayoutRepository {
         const [updated] = await this.db
             .update(powerModeLayout)
             .set({ layout: layout, revision: sql`${powerModeLayout.revision} + 1`, updatedAt: new Date() })
-            .where(and(eq(powerModeLayout.id, DESKTOP_LAYOUT_ID), eq(powerModeLayout.revision, revision)))
+            .where(and(eq(powerModeLayout.id, LOCAL_LAYOUT_ID), eq(powerModeLayout.revision, revision)))
             .returning({ revision: powerModeLayout.revision });
         return updated?.revision;
     }

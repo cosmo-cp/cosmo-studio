@@ -2,6 +2,8 @@
 
 Cosmo Web is the shared interface for Cosmo Studio. It brings chat, provider and workspace settings, and experimental tasks and workflows to the desktop app and the browser.
 
+Power Mode uses the same shared chat view and layout API in Electron and the local HTTP renderer.
+
 ## Architecture
 
 Next.js builds the interface into static assets. Electron loads the assets in its app window, and the HTTP service serves them to a browser. The interface uses the selected runtime for stored data, privileged actions, and streamed chat responses. Each runtime owns its local data and credentials.

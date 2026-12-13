@@ -104,6 +104,8 @@ const PRELOAD_TYPE_IMPORTS = [
     { name: 'GuardrailsConfigView', source: PRELOAD_CORE_DTO_IMPORT },
     { name: 'GuardrailsConfigSaveInput', source: PRELOAD_CORE_DTO_IMPORT },
     { name: 'GuardrailsEvaluateResult', source: PRELOAD_CORE_DTO_IMPORT },
+    { name: 'PowerModeLayoutRequest', source: 'core/types/power-mode' },
+    { name: 'PowerModeLayoutResult', source: 'core/types/power-mode' },
     { name: 'SkillManifest', source: PRELOAD_CORE_DTO_IMPORT },
     { name: 'SkillUploadInput', source: PRELOAD_CORE_DTO_IMPORT },
     {

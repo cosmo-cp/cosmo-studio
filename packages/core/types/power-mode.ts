@@ -67,3 +67,19 @@ function matchesTracks(axis: Record<string, number>, count: number) {
 }
 
 export type PowerModeLayout = z.infer<typeof powerModeLayoutSchema>;
+
+export type StoredPowerModeLayout = { layout: PowerModeLayout; revision: number };
+export const powerModeLayoutRequestSchema = z.discriminatedUnion('action', [
+    z.strictObject({ action: z.literal('get') }),
+    z.strictObject({
+        action: z.literal('save'),
+        layout: powerModeLayoutSchema,
+        revision: z.int().min(0).max(2_147_483_646),
+    }),
+]);
+export type PowerModeLayoutRequest = z.infer<typeof powerModeLayoutRequestSchema>;
+export type PowerModeLayoutResult =
+    | { status: 'loaded'; profile: string; stored: StoredPowerModeLayout | null }
+    | { status: 'saved'; revision: number }
+    | { status: 'conflict'; stored: StoredPowerModeLayout | null }
+    | { status: 'error' };

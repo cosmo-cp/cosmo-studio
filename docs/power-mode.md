@@ -1,6 +1,6 @@
 # Power Mode V1 design
 
-Scope: Electron desktop. One saved layout belongs to the local desktop profile. Each panel holds a fresh or existing chat, including chats linked to different folders.
+Power Mode runs in Electron and the local single-user HTTP application. Each runtime saves a layout in its own local database. Each panel holds a fresh or existing chat, including chats linked to different folders.
 
 ## Experience
 
@@ -24,11 +24,11 @@ Panel changes and mode transitions stay within the same renderer session. The El
 
 ## Layout storage and authorization
 
-Store the durable layout and its optimistic revision in the desktop PGlite database. Resolve the layout repository from the desktop Inversify container using the shared Core database manager. Use the window-scoped preload capability for validated reads and writes, and a profile-qualified local recovery copy for pending changes. Save only chat and panel IDs, ordering, sizing, preset and active panel. Validate restored preferences, recover deleted chats as empty panels, debounce writes by 500 ms, and flush on exit. Chat data remains in the existing desktop database. The desktop profile owns the layout independently of the chats’ linked folders.
+Store the durable layout and its optimistic revision in each runtime’s PGlite database. Both transports use the generated Power Mode RPC client and the same validated controller. The runtime supplies the local recovery namespace. Electron retains its existing database profile name, and HTTP derives an opaque namespace from its database directory. Save only chat and panel IDs, order, sizing, preset and active panel. Recover deleted chats as empty panels, debounce writes by 500 ms, and flush on exit. The controller restricts the singleton layout to the local single-user identity. Layouts can contain chats linked to different folders.
 
 ## Verification
 
-Desktop builds have no product analytics pipeline. Adoption metrics and stream replay are outside this desktop implementation.
+Adoption metrics and stream replay are outside this implementation.
 
 - Unit-test schema validation, scoped restoration, duplicate chats, preset limits, focus transitions, drafts, and save and conflict handling.
 - Integration-test concurrent generation, per-chat cancellation, panel removal and return, malformed requests, and invalid stored layouts.

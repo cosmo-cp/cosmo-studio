@@ -1,5 +1,3 @@
-import type { PowerModeLayout } from 'core/types/power-mode';
-
 export const OPEN_LOCAL_FILE_CHANNEL = 'desktop:openLocalFile';
 export const FILE_PREVIEW_CHANNEL = 'desktop:filePreview';
 export const WORKSPACE_TREE_CHANNEL = 'desktop:workspaceTree';
@@ -35,8 +33,6 @@ export type WorkspaceGitResult =
     | { status: 'noWorkspace' | 'notGit' | 'error' };
 
 export interface DesktopApi {
-    powerModeLayout(request: PowerModeLayoutRequest): Promise<PowerModeLayoutResult>;
-
     // Return false when the path is invalid or the OS cannot open it. Canceling the dialog is a successful request.
     openLocalFile(url: string): Promise<boolean>;
     filePreview(request: FilePreviewRequest): Promise<FilePreviewResult>;
@@ -44,13 +40,3 @@ export interface DesktopApi {
     listWorkspaceGitChanges(chatId: string, messageId?: string): Promise<WorkspaceGitResult>;
     getWorkspaceGitDiff(chatId: string, path: string, messageId?: string): Promise<string | null>;
 }
-
-export const POWER_MODE_LAYOUT_CHANNEL = 'desktop:powerModeLayout';
-
-export type StoredPowerModeLayout = { layout: PowerModeLayout; revision: number };
-export type PowerModeLayoutRequest = { action: 'get' } | { action: 'save'; layout: PowerModeLayout; revision: number };
-export type PowerModeLayoutResult =
-    | { status: 'loaded'; profile: string; stored: StoredPowerModeLayout | null }
-    | { status: 'saved'; revision: number }
-    | { status: 'conflict'; stored: StoredPowerModeLayout | null }
-    | { status: 'error' };

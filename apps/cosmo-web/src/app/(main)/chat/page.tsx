@@ -136,22 +136,20 @@ function MainChatPage(): JSX.Element {
                 state={state}
                 filePreview={filePreview}
                 headerActions={
-                    process.env.NEXT_PUBLIC_COSMO_BACKEND !== 'http' ? (
-                        <Button asChild size="sm" variant="outline">
-                            <Link
-                                href={
-                                    selectedChat
-                                        ? `/power-mode/?chat=${encodeURIComponent(selectedChat.id)}`
-                                        : '/power-mode/'
-                                }
-                            >
-                                <Zap /> Power Mode
-                            </Link>
-                        </Button>
-                    ) : null
+                    <Button asChild size="sm" variant="outline">
+                        <Link
+                            href={
+                                selectedChat
+                                    ? `/power-mode/?chat=${encodeURIComponent(selectedChat.id)}`
+                                    : '/power-mode/'
+                            }
+                        >
+                            <Zap /> Power Mode
+                        </Link>
+                    </Button>
                 }
                 emptyState={
-                    process.env.NEXT_PUBLIC_COSMO_BACKEND !== 'http' && !selectedChat ? (
+                    !selectedChat ? (
                         <div className="flex flex-1 flex-wrap items-center justify-center gap-3">
                             <Button onClick={createNewChat}>New Chat</Button>
                             <Button asChild variant="outline">

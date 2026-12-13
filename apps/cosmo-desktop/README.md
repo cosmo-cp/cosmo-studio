@@ -44,6 +44,8 @@ Linux RPM distributables in CI are built on Ubuntu 24.04. The default RPM maker 
 
 ## Power Mode smoke test
 
+The generated preload RPC client reads and saves the layout in the active Electron database.
+
 Start the Electron renderer with `pnpm --filter cosmo-web run dev:electron`. Start Forge with an isolated database named `cosmo-power-mode-smoke` and pass `--remote-debugging-port=9338` to Electron, for example:
 
 ```sh

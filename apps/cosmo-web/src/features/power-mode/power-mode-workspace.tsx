@@ -67,7 +67,7 @@ function IconButton({
     );
 }
 
-// Arrange independently managed chat sessions in the desktop view.
+// Arrange independently managed chat sessions in a shared workspace.
 export function PowerModeWorkspace() {
     const { layout, update, save, saveStatus, conflict, resolveConflict } = usePowerLayout();
     const { data: history, error: historyError } = useGetChatsQuery(null);

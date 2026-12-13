@@ -3,7 +3,6 @@ import {
     type DesktopApi,
     FILE_PREVIEW_CHANNEL,
     OPEN_LOCAL_FILE_CHANNEL,
-    POWER_MODE_LAYOUT_CHANNEL,
     WORKSPACE_TREE_CHANNEL,
     WORKSPACE_GIT_CHANNEL,
 } from 'contracts/desktop-api';
@@ -15,10 +14,6 @@ const logger = log.scope('preload');
 
 const api: CosmoApi & DesktopApi = {
     ...rpcApi,
-    // Keep desktop layout reads and writes on the owning window.
-    powerModeLayout: (request) => {
-        return ipcRenderer.invoke(POWER_MODE_LAYOUT_CHANNEL, request);
-    },
     // Send only a file URL for approval by the main process.
     openLocalFile: (url) => {
         return ipcRenderer.invoke(OPEN_LOCAL_FILE_CHANNEL, url);

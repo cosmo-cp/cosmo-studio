@@ -1,13 +1,13 @@
 'use client';
 
 import { useAppDataSource } from '@/lib/store/hooks';
-import type { StoredPowerModeLayout } from 'contracts/desktop-api';
+import type { StoredPowerModeLayout } from 'core/types/power-mode';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LAYOUT_KEY, launchLayout, readLayout, type PowerLayout } from './power-layout';
 
 type PendingLayout = { layout: PowerLayout; revision: number };
 
-// Read a pending layout only from the active desktop database's recovery key.
+// Read a pending layout only from the active database's recovery key.
 function readRecovery(key: string): PendingLayout | null {
     try {
         const record = JSON.parse(localStorage.getItem(key) ?? 'null');
@@ -21,10 +21,10 @@ function readRecovery(key: string): PendingLayout | null {
     return null;
 }
 
-// Recover unsaved changes after a reload and serialize revision-checked desktop writes.
+// Recover unsaved changes after a reload and serialize revision-checked writes.
 export function usePowerLayout() {
     const backend = useAppDataSource();
-    const persist = backend.powerModeLayout;
+    const persist = backend.powerMode.layout;
     const [layout, setLayout] = useState<PowerLayout | null>(null);
     const [saveStatus, setSaveStatus] = useState<'Saving' | 'Saved' | 'Not saved'>('Saving');
     const [conflict, setConflict] = useState<StoredPowerModeLayout | null>(null);
@@ -40,7 +40,7 @@ export function usePowerLayout() {
             if (pending.current) localStorage.setItem(profile.current, JSON.stringify(latest.current));
             else localStorage.removeItem(profile.current);
         } catch {
-            // The main process can still save when Chromium storage is unavailable.
+            // The backend can still save when browser storage is unavailable.
         }
     }, []);
     const update = useCallback(
@@ -60,7 +60,7 @@ export function usePowerLayout() {
     const save = useCallback(() => {
         if (inFlight.current) return inFlight.current;
         if (!pending.current || !latest.current || conflictRef.current) return Promise.resolve();
-        if (!persist || !profile.current) {
+        if (!profile.current) {
             setSaveStatus('Not saved');
             return Promise.resolve();
         }
@@ -109,7 +109,7 @@ export function usePowerLayout() {
     useEffect(() => {
         let active = true;
         const load = async () => {
-            const result = await persist?.({ action: 'get' }).catch(() => {
+            const result = await persist({ action: 'get' }).catch(() => {
                 return undefined;
             });
             if (!active) return;

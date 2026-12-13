@@ -8,7 +8,6 @@ import { TaskExecutionService } from 'backend-common/services/TaskExecutionServi
 import { TYPES } from 'backend-common/types';
 import { setCoreLogger } from 'core/platform/CoreLogger';
 import type { ChatRepository } from 'core/repositories/ChatRepository';
-import type { PowerModeLayoutRepository } from 'core/repositories/PowerModeLayoutRepository';
 import type { MessageRepository } from 'core/repositories/MessageRepository';
 import { McpClientManager } from 'core/services/McpClientManager';
 import type { WorkspaceService } from 'core/services/WorkspaceService';
@@ -18,7 +17,6 @@ import { updateElectronApp, UpdateSourceType } from 'update-electron-app';
 import { registerExternalWindowHandler } from './external-window-handler';
 import container from './inversify.config';
 import { registerFilePreviewHandler } from './ipc/file-preview';
-import { registerPowerModeLayoutHandler } from './ipc/power-mode-layout';
 import { registerLocalFileHandler } from './ipc/local-file';
 import { registerWorkspaceTreeHandler } from './ipc/workspace-tree';
 import { registerWorkspaceGitHandler } from './ipc/workspace-git';
@@ -83,6 +81,7 @@ export class Main {
             const absoluteDbPath = path.join(userDataPath, dbFolderName);
             logger.info('Database Dir:' + absoluteDbPath);
             await DatabaseManager.initialize(absoluteDbPath);
+            container.bind<string>(TYPES.PowerModeLayoutProfile).toConstantValue(dbFolderName);
         } catch (error) {
             logger.error('FATAL ERROR: Failed to initialize database connection.', error);
             app.quit(); // Stop execution if we cannot connect
@@ -115,12 +114,6 @@ export class Main {
         registerExternalWindowHandler(this.mainWindow.webContents);
         const rendererUrl = this.MAIN_WINDOW_VITE_DEV_SERVER_URL ?? 'app://bundle/splash/';
         registerLocalFileHandler(this.mainWindow, rendererUrl);
-        registerPowerModeLayoutHandler(
-            this.mainWindow,
-            rendererUrl,
-            this.isDev ? (process.env.DATABASE_NAME ?? 'development') : 'database',
-            container.get<PowerModeLayoutRepository>(CORETYPES.PowerModeLayoutRepository),
-        );
         const workspaceForChat = async (chatId: string) => {
             const workspaceId = await container.get<ChatRepository>(CORETYPES.ChatRepository).getWorkspaceId(chatId);
             if (!workspaceId) return undefined;

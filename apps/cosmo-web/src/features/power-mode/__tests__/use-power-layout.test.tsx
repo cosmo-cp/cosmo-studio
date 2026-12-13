@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import type { PowerModeLayoutRequest, PowerModeLayoutResult } from 'contracts/desktop-api';
+import type { PowerModeLayoutRequest, PowerModeLayoutResult } from 'core/types/power-mode';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LAYOUT_KEY, launchLayout } from '../power-layout';
 import { usePowerLayout } from '../use-power-layout';
@@ -10,7 +10,7 @@ const persist = vi.hoisted(() => {
 vi.mock('@/lib/store/hooks', () => {
     return {
         useAppDataSource: () => {
-            return { powerModeLayout: persist };
+            return { powerMode: { layout: persist } };
         },
     };
 });

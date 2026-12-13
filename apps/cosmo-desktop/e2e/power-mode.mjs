@@ -14,11 +14,11 @@ try {
         });
     assert.ok(page, 'Expected the Cosmo Electron development renderer');
     await page.waitForFunction(async () => {
-        const result = await window.api?.powerModeLayout({ action: 'get' });
+        const result = await window.api?.powerMode.layout({ action: 'get' });
         return result?.status === 'loaded';
     });
     const profile = await page.evaluate(async () => {
-        const result = await window.api.powerModeLayout({ action: 'get' });
+        const result = await window.api.powerMode.layout({ action: 'get' });
         return result.profile;
     });
     assert.match(profile, /^cosmo-power-mode-smoke/, 'Use an isolated Power Mode smoke-test database');
@@ -58,12 +58,12 @@ try {
     });
     const seeded = await page.evaluate(async ([id]) => {
         await window.api.chat.updateSelectedChat(id);
-        const current = await window.api.powerModeLayout({ action: 'get' });
+        const current = await window.api.powerMode.layout({ action: 'get' });
         const panel = crypto.randomUUID();
         for (const key of Object.keys(localStorage)) {
             if (key === `cosmo:desktop:power-mode:v1:${current.profile}`) localStorage.removeItem(key);
         }
-        return window.api.powerModeLayout({
+        return window.api.powerMode.layout({
             action: 'save',
             layout: { version: 1, activeId: panel, panels: [{ id: panel, chatId: id }], preset: 'horizontal' },
             revision: current.stored?.revision ?? 0,
@@ -121,7 +121,7 @@ try {
     }, beforeResize);
     const resizedWidth = (await first.boundingBox()).width;
     await page.waitForFunction(async () => {
-        const snapshot = await window.api.powerModeLayout({ action: 'get' });
+        const snapshot = await window.api.powerMode.layout({ action: 'get' });
         return Math.abs((snapshot.stored?.layout.geometry?.columns?.[0] ?? 50) - 50) > 0.5;
     });
     await first.getByRole('button', { name: 'Maximize panel' }).click();
@@ -154,7 +154,7 @@ try {
     await page.getByRole('region', { name: 'New Chat', exact: true }).waitFor();
     await page.getByRole('button', { name: 'Stacked' }).click();
     await page.waitForFunction(async () => {
-        const snapshot = await window.api.powerModeLayout({ action: 'get' });
+        const snapshot = await window.api.powerMode.layout({ action: 'get' });
         return snapshot.stored?.layout.preset === 'vertical';
     });
     await page.reload();

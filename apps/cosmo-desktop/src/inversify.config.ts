@@ -6,6 +6,7 @@ import { GuardrailsController } from 'backend-common/controllers/GuardrailsContr
 import { McpServerController, type OpenMcpOAuthPage } from 'backend-common/controllers/McpServerController';
 import { MessageController } from 'backend-common/controllers/MessageController';
 import { ModelProviderController } from 'backend-common/controllers/ModelProviderController';
+import { PowerModeController } from 'backend-common/controllers/PowerModeController';
 import { PersonaController } from 'backend-common/controllers/PersonaController';
 import { SkillController } from 'backend-common/controllers/SkillController';
 import { StreamingChatController } from 'backend-common/controllers/StreamingChatController';
@@ -58,6 +59,7 @@ container
     .inSingletonScope();
 
 // Bind controllers
+container.bind<Controller>(TYPES.Controller).to(PowerModeController).inSingletonScope();
 container.bind<Controller>(TYPES.Controller).to(ChatController).inSingletonScope();
 container.bind<Controller>(TYPES.Controller).to(ModelProviderController).inSingletonScope();
 container.bind<Controller>(TYPES.Controller).to(StreamingChatController).inSingletonScope();
