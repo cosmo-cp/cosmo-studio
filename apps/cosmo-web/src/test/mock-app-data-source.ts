@@ -13,6 +13,7 @@ type AppDataSourceOverrides = {
     task?: Partial<AppDataSource['task']>;
     workspace?: Partial<AppDataSource['workspace']>;
     user?: Partial<AppDataSource['user']>;
+    powerMode?: Partial<AppDataSource['powerMode']>;
     guardrails?: Partial<AppDataSource['guardrails']>;
     streaming?: Partial<AppDataSource['streaming']>;
     skill?: Partial<AppDataSource['skill']>;
@@ -418,6 +419,12 @@ export function createMockAppDataSource(overrides: AppDataSourceOverrides = {}):
                 };
             },
             ...overrides.user,
+        },
+        powerMode: {
+            layout: async () => {
+                return { status: 'error' };
+            },
+            ...overrides.powerMode,
         },
         guardrails: {
             getConfig: async () => {

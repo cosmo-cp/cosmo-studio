@@ -1,5 +1,6 @@
 import { AgentFileChanges } from '@/components/agent-file-changes';
 import { ChatMarkdown } from '@/components/chat-markdown';
+import { useOptionalChatSessions } from '@/features/chat/chat-session-provider';
 import { FilePreviewMessageContext } from '@/features/chat/use-file-preview';
 import { PreviewAttachment } from '@/components/preview-attachment';
 import ProviderIcon from '@/components/provider-icon';
@@ -821,6 +822,21 @@ function PureMessages({
         return map;
     }, [messages, providersByName, agents]);
 
+    const viewport = useRef<HTMLDivElement>(null);
+    const sessions = useOptionalChatSessions();
+
+    useEffect(() => {
+        const element = viewport.current;
+        const offset = sessions?.getScrollOffset(chatId);
+        if (!element || offset === undefined) return;
+        const frame = requestAnimationFrame(() => {
+            element.scrollTop = offset;
+        });
+        return () => {
+            return cancelAnimationFrame(frame);
+        };
+    }, [chatId, sessions]);
+
     useEffect(() => {
         let highlightTimer: number | undefined;
         let fallbackResetTimer: number | undefined;
@@ -828,7 +844,7 @@ function PureMessages({
         // Reset previous match style
         if (prevMatchIndexRef.current !== null) {
             const prevIndex = prevMatchIndexRef.current - 1;
-            const prevEl = document.getElementById(`match-${prevIndex}`);
+            const prevEl = viewport.current?.querySelector<HTMLElement>(`#match-${prevIndex}`);
             if (prevEl) {
                 prevEl.style.backgroundColor = '#fef08a';
                 prevEl.style.color = 'black';
@@ -839,7 +855,7 @@ function PureMessages({
             const matchIndex = currentMatchIndex - 1;
             // We need a small delay to allow render to update the DOM with new IDs if search query changed
             highlightTimer = window.setTimeout(() => {
-                const matchElement = document.getElementById(`match-${matchIndex}`);
+                const matchElement = viewport.current?.querySelector<HTMLElement>(`#match-${matchIndex}`);
                 if (matchElement) {
                     matchElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
                     matchElement.style.backgroundColor = '#f97316';
@@ -850,7 +866,7 @@ function PureMessages({
                     const match = matches[matchIndex];
                     if (match) {
                         const elementId = `message-${match.messageId}-part-${match.partIndex}`;
-                        const element = document.getElementById(elementId);
+                        const element = viewport.current?.querySelector<HTMLElement>(`#${CSS.escape(elementId)}`);
                         if (element) {
                             element.scrollIntoView({ behavior: 'smooth', block: 'center' });
                             element.classList.add('bg-muted');
@@ -876,10 +892,24 @@ function PureMessages({
     }, [currentMatchIndex, matches]);
 
     return (
-        <MessageScrollerProvider autoScroll>
+        <MessageScrollerProvider
+            autoScroll
+            defaultScrollPosition={sessions?.getScrollOffset(chatId) === undefined ? undefined : 'start'}
+        >
             <ScrollToSentMessage chatId={chatId} messages={messages} />
             <MessageScroller className="relative h-full min-h-0 flex-1 overflow-y-hidden">
-                <MessageScrollerViewport className="overflow-y-auto">
+                <MessageScrollerViewport
+                    ref={viewport}
+                    className="overflow-y-auto"
+                    onScroll={(event) => {
+                        const { scrollHeight, clientHeight, scrollTop } = event.currentTarget;
+                        if (clientHeight)
+                            sessions?.setScrollOffset(
+                                chatId,
+                                scrollHeight - clientHeight - scrollTop > 16 ? scrollTop : undefined,
+                            );
+                    }}
+                >
                     <MessageScrollerContent className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-6 sm:px-6">
                         {messages.length === 0 ? (
                             <div className="flex size-full flex-col items-center justify-center gap-3 p-8 text-center">

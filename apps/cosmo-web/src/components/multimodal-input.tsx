@@ -26,6 +26,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { WorkspaceSelector } from '@/components/workspace-selector';
 import { useAcpThoughtOptionsQuery, useGetAcpAgentsQuery } from '@/features/acp-agents/acp-agents-api';
+import { useOptionalChatSessions } from '@/features/chat/chat-session-provider';
 import { serializeChatAttachments, useChatAttachments } from '@/features/chat/use-chat-attachments';
 import { useExecuteCommandMutation } from '@/features/commands/commands-api';
 import { useGetPersonasQuery } from '@/features/personas/personas-api';
@@ -77,6 +78,7 @@ const EMPTY_PROVIDERS: ProviderWithModels[] = [];
 
 export function MultimodalInput({
     chat,
+    localDrop = false,
     hideAgentControls = false,
     hideWebSearchControls = false,
     status,
@@ -92,6 +94,7 @@ export function MultimodalInput({
     stop,
 }: {
     chat: Chat;
+    localDrop?: boolean;
     hideAgentControls?: boolean;
     hideWebSearchControls?: boolean;
     status: UseChatHelpers<UIMessage>['status'];
@@ -148,7 +151,17 @@ export function MultimodalInput({
                       })
                 : [];
         });
-    const [input, setInput] = useState<string>('');
+    const sessions = useOptionalChatSessions();
+    const [input, setInputState] = useState(() => {
+        return sessions?.getDraft(chat.id) ?? '';
+    });
+    const setInput = useCallback(
+        (value: string) => {
+            setInputState(value);
+            sessions?.setDraft(chat.id, value);
+        },
+        [chat.id, sessions],
+    );
     const [agentCwd, setAgentCwd] = useState<string>('');
     const [internalWorkspaceId, setInternalWorkspaceId] = useState<string | null>(null);
     const activeWorkspaceId = selectedWorkspaceId !== undefined ? selectedWorkspaceId : internalWorkspaceId;
@@ -415,6 +428,7 @@ export function MultimodalInput({
             selectedWebSearchOptionId,
             selectedRuntime,
             sendMessage,
+            setInput,
         ],
     );
 
@@ -440,6 +454,7 @@ export function MultimodalInput({
 
     return (
         <PromptInputContent
+            localDrop={localDrop}
             chat={chat}
             agentModelOption={modelOption}
             agentModelValue={chosenAgentModel?.value ?? modelOption?.currentValue}
@@ -542,6 +557,7 @@ function PromptInputContent({
     agentThoughtError,
     agentMenuOpen,
     onAgentMenuOpenChange,
+    localDrop,
     onAgentChoosingChange,
     onAgentThoughtChange,
     availableEfforts,
@@ -580,6 +596,7 @@ function PromptInputContent({
     stop,
 }: {
     chat: Chat;
+    localDrop: boolean;
     agentNeedsWorkspace: boolean;
     agentModelOption?: import('core/dto').AcpThoughtOption;
     agentModelValue?: string;
@@ -627,7 +644,7 @@ function PromptInputContent({
     webSearchOptions: WebSearchOption[];
     stop?: UseChatHelpers<UIMessage>['stop'];
 }) {
-    const attachments = useChatAttachments();
+    const attachments = useChatAttachments(chat.id, localDrop);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [personaSelectorOpen, setPersonaSelectorOpen] = useState(false);
     const [personaMode, setPersonaMode] = useState(Boolean(selectedPersonaId));
@@ -843,6 +860,14 @@ function PromptInputContent({
     return (
         <form
             className="w-full"
+            onDragOver={(event) => {
+                if (localDrop && event.dataTransfer.types.includes('Files')) event.preventDefault();
+            }}
+            onDrop={(event) => {
+                if (!localDrop || !event.dataTransfer.files.length) return;
+                event.preventDefault();
+                attachments.add(event.dataTransfer.files);
+            }}
             onSubmit={async (event) => {
                 event.preventDefault();
                 try {

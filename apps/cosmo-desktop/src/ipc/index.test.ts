@@ -1,6 +1,9 @@
 import { ChatRunRegistry } from 'backend-common/services/ChatRunRegistry';
 import 'reflect-metadata';
 import { ChatController } from 'backend-common/controllers/ChatController';
+import { PowerModeController } from 'backend-common/controllers/PowerModeController';
+import { SingleUserAuthContext } from 'core/platform/AuthContext';
+import type { PowerModeLayoutRepository } from 'core/repositories/PowerModeLayoutRepository';
 import { McpServerController } from 'backend-common/controllers/McpServerController';
 import {
     IPC_CONTROLLER_METADATA_KEY,
@@ -28,6 +31,22 @@ vi.mock('electron', () => {
 describe('IpcHandlerRegistry', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+    });
+
+    it('registers Power Mode on the shared IPC path and validates the arguments', async () => {
+        const get = vi.fn().mockResolvedValue(null);
+        const repository = { get: get } as unknown as PowerModeLayoutRepository;
+        const controller = new PowerModeController(repository, new SingleUserAuthContext());
+        new IpcHandlerRegistry([controller]).registerIpcHandlers();
+
+        expect(ipcMain.handle).toHaveBeenCalledExactlyOnceWith('powerMode:layout', expect.any(Function));
+        const [, invoke] = ipcMain.handle.mock.calls[0];
+        await expect(invoke({}, { action: 'get', profile: 'other' })).rejects.toThrow();
+        expect(get).not.toHaveBeenCalled();
+        await expect(invoke({}, { action: 'get' })).resolves.toEqual({
+            status: 'loaded',
+            stored: null,
+        });
     });
 
     it('registers handle and on handlers and appends the event as the last arg', async () => {

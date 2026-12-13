@@ -12,6 +12,7 @@ Follow the [repository agent guide](../../AGENTS.md) for shared conventions.
 
 - Preserve the SuperJSON RPC response envelope, `{ ok: true, result }` on success and `{ ok: false, error: { code, message } }` on failure. Validate the untrusted request envelope and controller argument tuples with Zod before dispatch.
 - Define shared request/response methods with `@IpcHandler` and a Zod tuple in [backend-common controllers](../../packages/backend-common/controllers/). HTTP passes the validated arguments alone. Run `pnpm run generate-api` from the root to refresh `src/rpc-manifest.ts` and the generated clients after changing a contract.
+- Use the generated RPC manifest for local Power Mode persistence.
 - Keep chat and workflow streaming on their dedicated routes. Reuse the shared streaming services and preserve the existing event formats, disconnect handling, and cleanup.
 - Keep the open-source runtime local and single-user by default. Preserve the `COSMO_HTTP_HOST` default of `127.0.0.1`, development-only CORS, and the exclusion of API routes from static renderer serving.
 

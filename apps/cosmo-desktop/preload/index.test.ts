@@ -66,11 +66,15 @@ describe('preload index', () => {
             'workspace',
             'user',
             'guardrails',
+            'powerMode',
             'streaming',
         ]);
         expect(rpcApi).not.toHaveProperty('ipcRenderer');
 
         const [, api] = exposeInMainWorld.mock.calls[0];
+        invoke.mockResolvedValueOnce({ status: 'loaded', stored: null });
+        await expect(api.powerMode.layout({ action: 'get' })).resolves.toMatchObject({ status: 'loaded' });
+        expect(invoke).toHaveBeenCalledWith('powerMode:layout', { action: 'get' });
         invoke.mockResolvedValue(true);
 
         await expect(api.openLocalFile('file:///tmp/report.md')).resolves.toBe(true);

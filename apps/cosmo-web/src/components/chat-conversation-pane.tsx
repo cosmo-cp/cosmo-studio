@@ -3,13 +3,18 @@
 import { ChatHeader } from '@/components/chat-header';
 import { Messages } from '@/components/messages';
 import { MultimodalInput } from '@/components/multimodal-input';
-import type { ComponentProps, JSX } from 'react';
+import { cn } from '@/lib/utils';
+import type { ComponentProps, JSX, ReactNode } from 'react';
 
 type ChatHeaderProps = ComponentProps<typeof ChatHeader>;
 type MessagesProps = ComponentProps<typeof Messages>;
 type MultimodalInputProps = ComponentProps<typeof MultimodalInput>;
 
 interface ChatConversationPaneProps {
+    headerActions?: ReactNode;
+    titleAction?: ReactNode;
+    enableFindShortcut?: boolean;
+    localDrop?: boolean;
     chat: ChatHeaderProps['chat'];
     status: MessagesProps['status'];
     messages: MessagesProps['messages'];
@@ -40,6 +45,10 @@ interface ChatConversationPaneProps {
 
 // Keep the selected-chat column reusable so pages only orchestrate chat state.
 export function ChatConversationPane({
+    headerActions,
+    titleAction,
+    enableFindShortcut,
+    localDrop,
     chat,
     status,
     messages,
@@ -69,9 +78,16 @@ export function ChatConversationPane({
 }: ChatConversationPaneProps): JSX.Element {
     return (
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-            <div className="flex items-center h-16 px-4 border-b bg-background shrink-0">
-                <div className="flex-1">
+            <div
+                className={cn(
+                    'flex items-center gap-2 border-b shrink-0',
+                    titleAction ? 'h-11 px-2 bg-muted/50' : 'h-16 px-4 bg-background',
+                )}
+            >
+                <div className="min-w-0 flex-1">
                     <ChatHeader
+                        titleAction={titleAction}
+                        enableFindShortcut={enableFindShortcut}
                         chat={chat}
                         onDeleteChat={onDeleteChat}
                         onPinChat={onPinChat}
@@ -83,6 +99,7 @@ export function ChatConversationPane({
                         onClearSearch={onClearSearch}
                     />
                 </div>
+                {headerActions}
             </div>
             <div className="flex-1 min-h-0">
                 <Messages
@@ -97,6 +114,7 @@ export function ChatConversationPane({
             </div>
             <div className="p-4 bg-background shrink-0 max-w-3xl mx-auto w-full border-t">
                 <MultimodalInput
+                    localDrop={localDrop}
                     chat={chat}
                     status={status}
                     messages={messages}

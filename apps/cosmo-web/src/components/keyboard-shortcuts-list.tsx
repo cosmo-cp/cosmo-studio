@@ -1,4 +1,9 @@
-const SHORTCUTS = [
+export interface KeyboardShortcutSection {
+    category: string;
+    items: readonly { label: string; keys: readonly string[] }[];
+}
+
+const SHORTCUTS: KeyboardShortcutSection[] = [
     {
         category: 'General',
         items: [
@@ -18,10 +23,11 @@ const SHORTCUTS = [
     },
 ];
 
-export function KeyboardShortcutsList() {
+// Render the keyboard bindings defined by the current application view.
+export function KeyboardShortcutsList({ sections = SHORTCUTS }: { sections?: readonly KeyboardShortcutSection[] }) {
     return (
         <div className="flex flex-col gap-5 pt-2">
-            {SHORTCUTS.map((section) => {
+            {sections.map((section) => {
                 return (
                     <div key={section.category} className="flex flex-col gap-2">
                         <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">

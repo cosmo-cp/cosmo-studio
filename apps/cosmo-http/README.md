@@ -2,6 +2,8 @@
 
 This workspace runs Cosmo Studio as a local NestJS service. It lets people use the same interface as the desktop app in a browser while the service handles local data and runs backend features.
 
+Power Mode is available from chat and saves its layout in the local HTTP database.
+
 ## Architecture
 
 ```mermaid

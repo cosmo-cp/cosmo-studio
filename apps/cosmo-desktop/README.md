@@ -41,3 +41,15 @@ Configure model provider API keys in the app’s provider settings.
 To build the static renderer and package the desktop app with Forge, run `pnpm run package` from the repository root. The package includes the shared [Core migrations](../../packages/core/migrations/) for database upgrades on startup.
 
 Linux RPM distributables in CI are built on Ubuntu 24.04. The default RPM maker template is incompatible with newer RPM build directory layouts; revisit the runner pin when the upstream installer fixes that issue. Local `pnpm run make` requires a compatible RPM environment as well.
+
+## Power Mode smoke test
+
+The generated preload RPC client reads and saves the layout in the active Electron database.
+
+Start the Electron renderer with `pnpm --filter cosmo-web run dev:electron`. Start Forge with a fresh, isolated database named `cosmo-power-mode-smoke` (use a new name on subsequent runs) and pass `--remote-debugging-port=9338` to Electron, for example:
+
+```sh
+pnpm exec cross-env DATABASE_NAME=cosmo-power-mode-smoke pnpm --filter cosmo-desktop run start -- --remote-debugging-port=9338
+```
+
+Run `pnpm --filter cosmo-desktop run test:e2e:power-mode` from the repository root. Set `COSMO_TEST_SCREENSHOT` to save a screenshot. The smoke test creates example chats in the isolated database and exercises selection, keyboard resizing, maximization, exit and restoration.
