@@ -1,5 +1,4 @@
 import 'reflect-metadata';
-import { createHash } from 'node:crypto';
 import fs from 'fs';
 import path from 'path';
 import { NestFactory } from '@nestjs/core';
@@ -20,8 +19,6 @@ async function initializeDatabase(): Promise<void> {
     process.env.COSMO_HTTP_DATA_DIR = dataDir;
     fs.mkdirSync(dataDir, { recursive: true });
     await DatabaseManager.initialize(path.join(dataDir, 'database'));
-    const profile = createHash('sha256').update(fs.realpathSync(dataDir)).digest('hex');
-    httpContainer.bind<string>(TYPES.PowerModeLayoutProfile).toConstantValue(`http-${profile}`);
 }
 
 async function initializeMcpClients(): Promise<void> {

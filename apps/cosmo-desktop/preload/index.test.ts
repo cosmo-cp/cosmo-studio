@@ -72,7 +72,7 @@ describe('preload index', () => {
         expect(rpcApi).not.toHaveProperty('ipcRenderer');
 
         const [, api] = exposeInMainWorld.mock.calls[0];
-        invoke.mockResolvedValueOnce({ status: 'loaded', profile: 'test', stored: null });
+        invoke.mockResolvedValueOnce({ status: 'loaded', stored: null });
         await expect(api.powerMode.layout({ action: 'get' })).resolves.toMatchObject({ status: 'loaded' });
         expect(invoke).toHaveBeenCalledWith('powerMode:layout', { action: 'get' });
         invoke.mockResolvedValue(true);

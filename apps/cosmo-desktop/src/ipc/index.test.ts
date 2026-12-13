@@ -36,7 +36,7 @@ describe('IpcHandlerRegistry', () => {
     it('registers Power Mode on the shared IPC path and validates the arguments', async () => {
         const get = vi.fn().mockResolvedValue(null);
         const repository = { get: get } as unknown as PowerModeLayoutRepository;
-        const controller = new PowerModeController(repository, new SingleUserAuthContext(), 'electron-profile');
+        const controller = new PowerModeController(repository, new SingleUserAuthContext());
         new IpcHandlerRegistry([controller]).registerIpcHandlers();
 
         expect(ipcMain.handle).toHaveBeenCalledExactlyOnceWith('powerMode:layout', expect.any(Function));
@@ -45,7 +45,6 @@ describe('IpcHandlerRegistry', () => {
         expect(get).not.toHaveBeenCalled();
         await expect(invoke({}, { action: 'get' })).resolves.toEqual({
             status: 'loaded',
-            profile: 'electron-profile',
             stored: null,
         });
     });

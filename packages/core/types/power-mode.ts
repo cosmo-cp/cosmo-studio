@@ -79,7 +79,7 @@ export const powerModeLayoutRequestSchema = z.discriminatedUnion('action', [
 ]);
 export type PowerModeLayoutRequest = z.infer<typeof powerModeLayoutRequestSchema>;
 export type PowerModeLayoutResult =
-    | { status: 'loaded'; profile: string; stored: StoredPowerModeLayout | null }
+    | { status: 'loaded'; stored: StoredPowerModeLayout | null }
     | { status: 'saved'; revision: number }
     | { status: 'conflict'; stored: StoredPowerModeLayout | null }
     | { status: 'error' };

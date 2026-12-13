@@ -1,89 +1,50 @@
 'use client';
 
-import { useAppDataSource } from '@/lib/store/hooks';
 import type { StoredPowerModeLayout } from 'core/types/power-mode';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { LAYOUT_KEY, launchLayout, readLayout, type PowerLayout } from './power-layout';
+import { launchLayout, type PowerLayout } from './power-layout';
+import { usePowerModeLayoutQuery, useSavePowerModeLayout } from './power-mode-api';
 
-type PendingLayout = { layout: PowerLayout; revision: number };
-
-// Read a pending layout only from the active database's recovery key.
-function readRecovery(key: string): PendingLayout | null {
-    try {
-        const record = JSON.parse(localStorage.getItem(key) ?? 'null');
-        const layout = readLayout(JSON.stringify(record?.layout ?? null));
-        if (layout && Number.isInteger(record.revision) && record.revision >= 0) {
-            return { layout: layout, revision: record.revision };
-        }
-    } catch {
-        // Unavailable or malformed recovery storage cannot block database restoration.
-    }
-    return null;
-}
-
-// Recover unsaved changes after a reload and serialize revision-checked writes.
+// Serialize revision-checked writes while keeping pending edits in memory.
 export function usePowerLayout() {
-    const backend = useAppDataSource();
-    const persist = backend.powerMode.layout;
+    const { data: stored, error: loadError, isFetching, refetch } = usePowerModeLayoutQuery();
+    const [persist] = useSavePowerModeLayout();
     const [layout, setLayout] = useState<PowerLayout | null>(null);
     const [saveStatus, setSaveStatus] = useState<'Saving' | 'Saved' | 'Not saved'>('Saving');
     const [conflict, setConflict] = useState<StoredPowerModeLayout | null>(null);
-    const latest = useRef<PendingLayout | null>(null);
-    const profile = useRef<string | null>(null);
+    const latest = useRef<StoredPowerModeLayout | null>(null);
     const pending = useRef(false);
     const inFlight = useRef<Promise<void> | null>(null);
     const conflictRef = useRef<StoredPowerModeLayout | null>(null);
 
-    const cache = useCallback(() => {
-        if (!profile.current) return;
-        try {
-            if (pending.current) localStorage.setItem(profile.current, JSON.stringify(latest.current));
-            else localStorage.removeItem(profile.current);
-        } catch {
-            // The backend can still save when browser storage is unavailable.
-        }
+    const update = useCallback((change: (previous: PowerLayout) => PowerLayout) => {
+        const previous = latest.current;
+        if (!previous) return;
+        const next = change(previous.layout);
+        if (next === previous.layout) return;
+        latest.current = { ...previous, layout: next };
+        pending.current = true;
+        setLayout(next);
+        if (!conflictRef.current) setSaveStatus('Saving');
     }, []);
-    const update = useCallback(
-        (change: (previous: PowerLayout) => PowerLayout) => {
-            const previous = latest.current;
-            if (!previous) return;
-            const next = change(previous.layout);
-            if (next === previous.layout) return;
-            latest.current = { ...previous, layout: next };
-            pending.current = true;
-            cache();
-            setLayout(next);
-            if (!conflictRef.current) setSaveStatus('Saving');
-        },
-        [cache],
-    );
     const save = useCallback(() => {
         if (inFlight.current) return inFlight.current;
         if (!pending.current || !latest.current || conflictRef.current) return Promise.resolve();
-        if (!profile.current) {
-            setSaveStatus('Not saved');
-            return Promise.resolve();
-        }
         const write = async () => {
             while (pending.current && latest.current) {
                 const candidate = latest.current;
-                try {
-                    const result = await persist({ action: 'save', ...candidate });
-                    if (result.status === 'conflict' && result.stored) {
-                        conflictRef.current = result.stored;
-                        setConflict(result.stored);
-                    }
-                    if (result.status !== 'saved') {
-                        setSaveStatus('Not saved');
-                        return;
-                    }
-                    pending.current = latest.current !== candidate;
-                    latest.current = { ...latest.current, revision: result.revision };
-                    cache();
-                } catch {
+                const mutation = await persist(candidate);
+                const result = 'data' in mutation ? mutation.data : undefined;
+                if (result?.status === 'conflict' && result.stored) {
+                    conflictRef.current = result.stored;
+                    setConflict(result.stored);
+                }
+                if (result?.status !== 'saved') {
                     setSaveStatus('Not saved');
                     return;
                 }
+                pending.current = latest.current !== candidate;
+                latest.current = { ...latest.current, revision: result.revision };
             }
             setSaveStatus('Saved');
         };
@@ -91,7 +52,7 @@ export function usePowerLayout() {
             inFlight.current = null;
         });
         return inFlight.current;
-    }, [cache, persist]);
+    }, [persist]);
 
     const resolveConflict = (keepMine: boolean) => {
         const current = conflictRef.current;
@@ -100,48 +61,20 @@ export function usePowerLayout() {
         setConflict(null);
         latest.current = keepMine ? { ...latest.current, revision: current.revision } : current;
         pending.current = keepMine;
-        cache();
         setLayout(latest.current.layout);
         setSaveStatus(keepMine ? 'Saving' : 'Saved');
         if (keepMine) void save();
     };
 
     useEffect(() => {
-        let active = true;
-        const load = async () => {
-            const result = await persist({ action: 'get' }).catch(() => {
-                return undefined;
-            });
-            if (!active) return;
-            const stored = result?.status === 'loaded' ? result.stored : null;
-            profile.current = result?.status === 'loaded' ? `${LAYOUT_KEY}:${result.profile}` : null;
-            const recovery = profile.current ? readRecovery(profile.current) : null;
-            const saved = recovery?.layout ?? stored?.layout ?? null;
-            const chatId = new URLSearchParams(window.location.search).get('chat');
-            const next = launchLayout(saved, chatId);
-            latest.current = { layout: next, revision: recovery?.revision ?? stored?.revision ?? 0 };
-            pending.current = !!recovery || next !== saved;
-            if (recovery && stored && recovery.revision !== stored.revision) {
-                conflictRef.current = stored;
-                setConflict(stored);
-            }
-            cache();
-            setLayout(next);
-            setSaveStatus(
-                profile.current && !conflictRef.current ? (pending.current ? 'Saving' : 'Saved') : 'Not saved',
-            );
-        };
-        const flush = () => {
-            void save();
-        };
-        void load();
-        window.addEventListener('pagehide', flush);
-        return () => {
-            active = false;
-            window.removeEventListener('pagehide', flush);
-            flush();
-        };
-    }, [cache, persist, save]);
+        if (latest.current || isFetching || loadError || stored === undefined) return;
+        const chatId = new URLSearchParams(window.location.search).get('chat');
+        const next = launchLayout(stored?.layout ?? null, chatId);
+        latest.current = { layout: next, revision: stored?.revision ?? 0 };
+        pending.current = next !== stored?.layout;
+        setLayout(next);
+        setSaveStatus(pending.current ? 'Saving' : 'Saved');
+    }, [isFetching, loadError, stored]);
 
     useEffect(() => {
         if (!layout) return;
@@ -155,6 +88,8 @@ export function usePowerLayout() {
 
     return {
         layout: layout,
+        loadError: loadError,
+        refetch: refetch,
         update: update,
         save: save,
         saveStatus: saveStatus,

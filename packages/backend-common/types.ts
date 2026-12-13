@@ -6,7 +6,6 @@ const TYPES = {
     ModelProviderService: Symbol.for('ModelProviderService'),
     StreamingChatController: Symbol.for('StreamingChatController'),
     Controller: Symbol.for('Controller'),
-    PowerModeLayoutProfile: Symbol.for('PowerModeLayoutProfile'),
     WorkflowExecutionService: Symbol.for('WorkflowExecutionService'),
     TaskExecutionService: Symbol.for('TaskExecutionService'),
     WorkspaceExecutionLockService: Symbol.for('WorkspaceExecutionLockService'),

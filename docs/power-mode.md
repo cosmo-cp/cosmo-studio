@@ -24,7 +24,7 @@ Panel changes and mode transitions stay within the same renderer session. The El
 
 ## Layout storage and authorization
 
-Store the durable layout and its optimistic revision in each runtime’s PGlite database. Both transports use the generated Power Mode RPC client and the same validated controller. The runtime supplies the local recovery namespace. Electron retains its existing database profile name, and HTTP derives an opaque namespace from its database directory. Save only chat and panel IDs, order, sizing, preset and active panel. Recover deleted chats as empty panels, debounce writes by 500 ms, and flush on exit. The controller restricts the singleton layout to the local single-user identity. Layouts can contain chats linked to different folders.
+Store the durable layout and its optimistic revision in each runtime’s PGlite database. Both transports use the generated Power Mode RPC client and the same validated controller. The renderer uses its existing SWR cache for saved layouts. Pending edits live in memory until the database confirms the save, so a reload may discard them. Save only chat and panel IDs, order, sizing, preset and active panel. Recover deleted chats as empty panels, debounce writes by 500 ms, and flush on exit. The controller restricts the singleton layout to the local single-user identity. Layouts can contain chats linked to different folders.
 
 ## Verification
 

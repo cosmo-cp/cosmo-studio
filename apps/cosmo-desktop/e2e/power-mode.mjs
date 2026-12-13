@@ -13,15 +13,17 @@ try {
             return candidate.url().startsWith('http://localhost:3000/');
         });
     assert.ok(page, 'Expected the Cosmo Electron development renderer');
-    await page.waitForFunction(async () => {
-        const result = await window.api?.powerMode.layout({ action: 'get' });
-        return result?.status === 'loaded';
+    await page.waitForFunction(() => {
+        return typeof window.api?.powerMode?.layout === 'function';
     });
-    const profile = await page.evaluate(async () => {
-        const result = await window.api.powerMode.layout({ action: 'get' });
-        return result.profile;
+    const existingChats = await page.evaluate(() => {
+        return window.api.chat.getAllChats(null);
     });
-    assert.match(profile, /^cosmo-power-mode-smoke/, 'Use an isolated Power Mode smoke-test database');
+    assert.equal(existingChats.length, 0, 'Start Electron with a fresh Power Mode smoke-test database');
+    const initial = await page.evaluate(() => {
+        return window.api.powerMode.layout({ action: 'get' });
+    });
+    assert.equal(initial.stored, null, 'Start Electron with an empty Power Mode layout store');
     const chats = await page.evaluate(async () => {
         const examples = [
             {
@@ -37,15 +39,6 @@ try {
                     '**Authentication flow**\n\nUse Authorization Code with PKCE for interactive sign-in. Validate the issuer and audience before reading tenant claims.\n\nKeep tenant membership and authorization checks in the application service.',
             },
         ];
-        const existing = await window.api.chat.getAllChats(null);
-        for (const chat of existing) {
-            if (
-                examples.some(({ title, prompt }) => {
-                    return title === chat.title || prompt.slice(0, 50) === chat.title;
-                })
-            )
-                await window.api.chat.deleteChat(chat.id);
-        }
         return Promise.all(
             examples.map(async ({ title, prompt, response }) => {
                 const chat = await window.api.chat.createChat({ title: title });
@@ -60,9 +53,6 @@ try {
         await window.api.chat.updateSelectedChat(id);
         const current = await window.api.powerMode.layout({ action: 'get' });
         const panel = crypto.randomUUID();
-        for (const key of Object.keys(localStorage)) {
-            if (key === `cosmo:desktop:power-mode:v1:${current.profile}`) localStorage.removeItem(key);
-        }
         return window.api.powerMode.layout({
             action: 'save',
             layout: { version: 1, activeId: panel, panels: [{ id: panel, chatId: id }], preset: 'horizontal' },
@@ -120,10 +110,11 @@ try {
         return document.querySelector('[aria-label="SaaS Architecture"]').getBoundingClientRect().width !== width;
     }, beforeResize);
     const resizedWidth = (await first.boundingBox()).width;
-    await page.waitForFunction(async () => {
-        const snapshot = await window.api.powerMode.layout({ action: 'get' });
-        return Math.abs((snapshot.stored?.layout.geometry?.columns?.[0] ?? 50) - 50) > 0.5;
+    await page.getByText('Saved', { exact: true }).waitFor();
+    const resized = await page.evaluate(() => {
+        return window.api.powerMode.layout({ action: 'get' });
     });
+    assert.ok(Math.abs((resized.stored?.layout.geometry?.columns?.[0] ?? 50) - 50) > 0.5);
     await first.getByRole('button', { name: 'Maximize panel' }).click();
     assert.equal(await second.isVisible(), false);
     await first.getByRole('button', { name: 'Restore panel' }).click();
@@ -153,10 +144,11 @@ try {
     await page.getByRole('button', { name: 'New chat', exact: true }).click();
     await page.getByRole('region', { name: 'New Chat', exact: true }).waitFor();
     await page.getByRole('button', { name: 'Stacked' }).click();
-    await page.waitForFunction(async () => {
-        const snapshot = await window.api.powerMode.layout({ action: 'get' });
-        return snapshot.stored?.layout.preset === 'vertical';
+    await page.getByText('Saved', { exact: true }).waitFor();
+    const stacked = await page.evaluate(() => {
+        return window.api.powerMode.layout({ action: 'get' });
     });
+    assert.equal(stacked.stored?.layout.preset, 'vertical');
     await page.reload();
     await page.getByRole('region', { name: 'New Chat', exact: true }).waitFor();
     assert.equal(await page.getByRole('button', { name: 'Stacked' }).getAttribute('aria-pressed'), 'true');

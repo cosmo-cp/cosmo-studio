@@ -2,7 +2,7 @@ import { powerModeLayoutSchema } from 'core/types/power-mode';
 import { Orientation } from 'dockview-react';
 import { describe, expect, it } from 'vitest';
 import { fromDockview, toDockview } from '../dockview-layout';
-import { newPanel, readLayout, type PowerLayout } from '../power-layout';
+import { newPanel, type PowerLayout } from '../power-layout';
 
 const panels = Array.from({ length: 4 }, () => {
     return newPanel();
@@ -41,7 +41,6 @@ describe('Power Mode Dockview layout', () => {
         const snapshot = toDockview(layout, 1200, 900);
         const persisted = { ...layout, geometry: fromDockview(snapshot, layout) };
         expect(powerModeLayoutSchema.parse(persisted)).toEqual(layout);
-        expect(readLayout(JSON.stringify(persisted))).toEqual(layout);
         expect(snapshot.grid.root.data).toEqual(
             expect.arrayContaining([
                 expect.objectContaining({

@@ -81,7 +81,6 @@ export class Main {
             const absoluteDbPath = path.join(userDataPath, dbFolderName);
             logger.info('Database Dir:' + absoluteDbPath);
             await DatabaseManager.initialize(absoluteDbPath);
-            container.bind<string>(TYPES.PowerModeLayoutProfile).toConstantValue(dbFolderName);
         } catch (error) {
             logger.error('FATAL ERROR: Failed to initialize database connection.', error);
             app.quit(); // Stop execution if we cannot connect

@@ -46,7 +46,7 @@ Linux RPM distributables in CI are built on Ubuntu 24.04. The default RPM maker 
 
 The generated preload RPC client reads and saves the layout in the active Electron database.
 
-Start the Electron renderer with `pnpm --filter cosmo-web run dev:electron`. Start Forge with an isolated database named `cosmo-power-mode-smoke` and pass `--remote-debugging-port=9338` to Electron, for example:
+Start the Electron renderer with `pnpm --filter cosmo-web run dev:electron`. Start Forge with a fresh, isolated database named `cosmo-power-mode-smoke` (use a new name on subsequent runs) and pass `--remote-debugging-port=9338` to Electron, for example:
 
 ```sh
 pnpm exec cross-env DATABASE_NAME=cosmo-power-mode-smoke pnpm --filter cosmo-desktop run start -- --remote-debugging-port=9338

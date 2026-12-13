@@ -19,7 +19,7 @@ Follow the [repository agent guide](../../AGENTS.md). Read the [main process ove
 - `src/ipc/workspace-tree.ts` lists one directory at a time within the preview workspace. Keep directory traversal scoped to the canonical workspace and skip symbolic links and Git internals.
 - `src/ipc/workspace-git.ts` exposes read-only Git status and on-demand patches for the preview workspace. Resolve the workspace for both sidebars with the same chat and message lookup as the file preview. Keep saved turn diffs on the separate message API.
 
-- Use the generated preload RPC client for Power Mode layout reads and revision-checked writes. Preserve the Electron database profile name for browser recovery.
+- Use the generated preload RPC client for Power Mode layout reads and revision-checked writes.
 
 ## Development checks
 

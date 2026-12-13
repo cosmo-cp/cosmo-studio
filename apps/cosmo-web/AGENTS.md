@@ -25,7 +25,7 @@ Follow the [root agent guide](../../AGENTS.md) for repository-wide rules. This w
 
 ## Power Mode
 
-Keep Power Mode outside the application shell and reuse `ChatView`, `HistoryPanel`, and the chat session registry. Use the generated Power Mode RPC client through the app data source in both runtimes. Dockview owns live layout geometry. Persist its validated sizing preferences through the shared RPC. Session drafts and execution state remain keyed by chat ID.
+Keep Power Mode outside the application shell and reuse `ChatView`, `HistoryPanel`, and the chat session registry. Use SWR backend hooks with the generated Power Mode RPC client in both runtimes. Dockview owns live layout geometry. Save sizing preferences to the local database and keep pending edits in renderer memory. Session drafts and execution state remain keyed by chat ID.
 
 ## UI conventions
 

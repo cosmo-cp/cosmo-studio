@@ -69,7 +69,7 @@ function IconButton({
 
 // Arrange independently managed chat sessions in a shared workspace.
 export function PowerModeWorkspace() {
-    const { layout, update, save, saveStatus, conflict, resolveConflict } = usePowerLayout();
+    const { layout, loadError, refetch, update, save, saveStatus, conflict, resolveConflict } = usePowerLayout();
     const { data: history, error: historyError } = useGetChatsQuery(null);
     const [selectChat] = useSelectChatMutation();
     const setSelectedChatId = useAppStore((state) => {
@@ -125,6 +125,32 @@ export function PowerModeWorkspace() {
         focusTarget.current = null;
     }, [layout]);
 
+    if (!layout && loadError)
+        return (
+            <div className="flex items-center gap-3 p-4">
+                <p role="alert">Unable to load the Power Mode layout.</p>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                        return void refetch().catch(() => {
+                            // SWR exposes the failed retry through loadError.
+                        });
+                    }}
+                >
+                    Retry
+                </Button>
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                        return router.push('/chat/');
+                    }}
+                >
+                    Return to chat
+                </Button>
+            </div>
+        );
     if (!layout)
         return (
             <div className="p-4" role="status">

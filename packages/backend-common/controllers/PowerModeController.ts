@@ -10,17 +10,15 @@ import { CORETYPES } from 'core/types/types';
 import { inject, injectable } from 'inversify';
 import { z } from 'zod';
 import { IpcController, IpcHandler } from '../ipc/Decorators';
-import { TYPES } from '../types';
 import { Controller } from './Controller';
 
 @injectable()
 @IpcController('powerMode')
 export class PowerModeController implements Controller {
-    // Resolve the profile and database configured by the active runtime.
+    // Use the active runtime’s database and caller identity.
     constructor(
         @inject(CORETYPES.PowerModeLayoutRepository) private readonly layouts: PowerModeLayoutRepository,
         @inject(CORETYPES.AuthContext) private readonly auth: AuthContext,
-        @inject(TYPES.PowerModeLayoutProfile) private readonly profile: string,
     ) {}
 
     // Load or revision-check a save for the local application's shared layout.
@@ -32,7 +30,7 @@ export class PowerModeController implements Controller {
         }
         try {
             if (request.action === 'get') {
-                return { status: 'loaded', profile: this.profile, stored: await this.layouts.get() };
+                return { status: 'loaded', stored: await this.layouts.get() };
             }
             const revision = await this.layouts.save(request.layout, request.revision);
             return revision === undefined

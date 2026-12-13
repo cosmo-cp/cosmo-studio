@@ -57,7 +57,7 @@ describe('Power Mode layout RPC', () => {
         const get = vi.fn().mockResolvedValue(stored);
         const save = vi.fn().mockResolvedValueOnce(3).mockResolvedValueOnce(undefined);
         const repository = { get: get, save: save } as unknown as PowerModeLayoutRepository;
-        getAll.mockReturnValue([new PowerModeController(repository, new SingleUserAuthContext(), 'test-profile')]);
+        getAll.mockReturnValue([new PowerModeController(repository, new SingleUserAuthContext())]);
         const rpc = new RpcController();
         const status = vi.fn();
         const response = { status: status } as unknown as Response;
@@ -80,7 +80,7 @@ describe('Power Mode layout RPC', () => {
 
         expect(await invoke({ action: 'get' })).toEqual({
             ok: true,
-            result: { status: 'loaded', profile: 'test-profile', stored: stored },
+            result: { status: 'loaded', stored: stored },
         });
         const request = { action: 'save', layout: layout, revision: 2 };
         expect(await invoke(request)).toEqual({ ok: true, result: { status: 'saved', revision: 3 } });
@@ -94,7 +94,7 @@ describe('Power Mode layout RPC', () => {
         const auth = new SingleUserAuthContext();
         const identity = auth.getCurrentIdentity();
         vi.spyOn(auth, 'getCurrentIdentity').mockReturnValue({ ...identity, userId: panelId });
-        getAll.mockReturnValue([new PowerModeController(repository, auth, 'test-profile')]);
+        getAll.mockReturnValue([new PowerModeController(repository, auth)]);
         const rpc = new RpcController();
         const response = { status: vi.fn() } as unknown as Response;
         const output = await rpc.invoke('powerMode', 'layout', { args: [{ action: 'get' }] }, response);
