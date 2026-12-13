@@ -4,7 +4,7 @@ Scope: Electron desktop. One saved layout belongs to the local desktop profile. 
 
 ## Experience
 
-Power Mode opens from standard chat inside the existing static renderer. Its full-viewport workspace hides the app shell while retaining the app-level providers. Use the reference’s purple-blue gradient, compact top toolbar, rounded theme-aware panels, and right-edge Add Chat strip. The toolbar exposes save state, three layout presets, shortcuts, and exit. The shortcuts button uses the shared Cosmo dialog.
+Power Mode opens from standard chat inside the existing static renderer. Its full-viewport workspace hides the app shell while retaining the app-level providers. Use Cosmo’s background, muted, border, and focus tokens so Power Mode follows the standard light and dark themes. Use a flat toolbar with a text title, quiet save status, compact layout and shortcut controls, and a labeled exit. Give panels simple borders and keep the right-edge Add Chat strip as an icon control with an accessible name and tooltip. The shortcuts button uses the shared Cosmo dialog.
 
 ![Power Mode with two conversations](power-mode.png)
 

@@ -74,6 +74,32 @@ try {
     await page.goto('http://localhost:3000/chat/');
     await page.getByRole('link', { name: 'Power Mode' }).click();
     await page.getByRole('heading', { name: 'Power Mode' }).waitFor();
+    const themeColors = await page.getByRole('main').evaluate((workspace) => {
+        const root = document.documentElement;
+        const originalTheme = root.className;
+        const probe = document.createElement('span');
+        probe.style.backgroundColor = 'var(--background)';
+        workspace.append(probe);
+        try {
+            return [false, true].map((dark) => {
+                root.classList.toggle('light', !dark);
+                root.classList.toggle('dark', dark);
+                return {
+                    background: getComputedStyle(workspace).backgroundColor,
+                    themeBackground: getComputedStyle(probe).backgroundColor,
+                    image: getComputedStyle(workspace).backgroundImage,
+                };
+            });
+        } finally {
+            root.className = originalTheme;
+            probe.remove();
+        }
+    });
+    for (const { background, themeBackground, image } of themeColors) {
+        assert.equal(background, themeBackground);
+        assert.equal(image, 'none');
+    }
+    assert.notEqual(themeColors[0].background, themeColors[1].background);
     await page.getByText('Recommended architecture').waitFor();
     await page.getByRole('button', { name: 'Add Chat', exact: true }).click();
     const selector = page.getByRole('textbox', { name: 'Search conversations' });

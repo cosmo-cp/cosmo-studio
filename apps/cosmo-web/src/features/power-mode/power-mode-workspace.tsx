@@ -7,19 +7,7 @@ import { useGetChatsQuery, useSelectChatMutation } from '@/features/chat/chat-ap
 import { useChatSessions } from '@/features/chat/chat-session-provider';
 import { useAppStore } from '@/lib/store/hooks';
 import { cn } from '@/lib/utils';
-import {
-    ChevronDown,
-    Columns2,
-    Grid2X2,
-    Keyboard,
-    Maximize,
-    Minimize,
-    MoveLeft,
-    Plus,
-    Rows2,
-    X,
-    Zap,
-} from 'lucide-react';
+import { ChevronDown, Columns2, Grid2X2, Keyboard, Maximize, Minimize, MoveLeft, Plus, Rows2, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { PowerDockview } from './power-dockview';
@@ -66,6 +54,7 @@ function IconButton({
                         variant="ghost"
                         aria-label={label}
                         aria-pressed={pressed}
+                        className="aria-pressed:bg-muted aria-pressed:text-foreground"
                         disabled={disabled}
                         onClick={onClick}
                     >
@@ -279,7 +268,7 @@ export function PowerModeWorkspace() {
 
     return (
         <main
-            className="flex h-dvh min-h-0 flex-col gap-3 bg-[radial-gradient(ellipse_at_top_left,#e5cdfa,transparent_55%),radial-gradient(ellipse_at_top_right,#a8bcfb,transparent_70%)] bg-violet-200 p-3 dark:bg-[radial-gradient(ellipse_at_top_left,#382358,transparent_55%),radial-gradient(ellipse_at_top_right,#243758,transparent_70%)] dark:bg-background"
+            className="flex h-dvh min-h-0 flex-col bg-background text-foreground"
             onKeyDown={(event) => {
                 if (
                     shortcuts ||
@@ -332,15 +321,11 @@ export function PowerModeWorkspace() {
                 event.preventDefault();
             }}
         >
-            <header className="flex shrink-0 flex-wrap items-center gap-2">
-                <h1 className="flex items-center gap-2 rounded-xl bg-violet-700 px-3 py-2 text-sm font-semibold text-white">
-                    <Zap className="size-4" /> Power Mode
-                </h1>
+            <header className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
+                <h1 className="text-sm font-semibold">Power Mode</h1>
                 {conflict ? (
                     <div className="flex items-center gap-1" role="status">
-                        <span className="rounded-lg bg-background px-2 py-1 text-xs">
-                            Layout changed in another window
-                        </span>
+                        <span className="text-xs text-muted-foreground">Layout changed in another window</span>
                         <Button
                             size="sm"
                             variant="secondary"
@@ -365,12 +350,12 @@ export function PowerModeWorkspace() {
                         Not saved — Retry
                     </Button>
                 ) : (
-                    <span className="rounded-lg bg-background/85 px-3 py-2 text-xs" role="status">
+                    <span className="text-xs text-muted-foreground" role="status">
                         {saveStatus}
                     </span>
                 )}
                 <div className="ml-auto flex flex-wrap items-center gap-1">
-                    <div role="group" aria-label="Layout" className="flex rounded-lg bg-background/85 p-1">
+                    <div role="group" aria-label="Layout" className="flex gap-0.5">
                         {PRESET_CONTROLS.map(({ preset: next, label, icon: Icon }) => {
                             return (
                                 <IconButton
@@ -387,16 +372,17 @@ export function PowerModeWorkspace() {
                             );
                         })}
                     </div>
-                    <Button
-                        variant="outline"
+                    <IconButton
+                        label="Shortcuts"
                         onClick={() => {
                             return setShortcuts(true);
                         }}
                     >
-                        <Keyboard /> Shortcuts
-                    </Button>
+                        <Keyboard />
+                    </IconButton>
                     <Button
-                        variant="outline"
+                        variant="ghost"
+                        size="sm"
                         onClick={() => {
                             return void exit();
                         }}
@@ -405,7 +391,7 @@ export function PowerModeWorkspace() {
                     </Button>
                 </div>
             </header>
-            <div className="flex min-h-0 flex-1 gap-2">
+            <div className="flex min-h-0 flex-1 gap-1 bg-muted/40 p-2">
                 <div className="min-w-0 flex-1 overflow-auto" ref={surface}>
                     <div
                         className="relative h-full"
@@ -491,9 +477,8 @@ export function PowerModeWorkspace() {
                                                 <section
                                                     aria-label={chat?.title ?? 'New chat panel'}
                                                     className={cn(
-                                                        'flex min-h-0 flex-col overflow-hidden rounded-xl border bg-background shadow-sm',
-                                                        'h-full',
-                                                        activeId === panel.id ? 'border-violet-500' : 'border-border',
+                                                        'flex h-full min-h-0 flex-col overflow-hidden rounded-lg border bg-background',
+                                                        activeId === panel.id ? 'border-ring' : 'border-border',
                                                         effectiveMax && !isMax && 'invisible',
                                                     )}
                                                     onFocus={() => {
@@ -519,7 +504,7 @@ export function PowerModeWorkspace() {
                                                     }}
                                                 >
                                                     {(isPickerOpen || !chat) && (
-                                                        <div className="flex shrink-0 items-center gap-1 border-b bg-muted/50 px-2 py-1.5">
+                                                        <div className="flex shrink-0 items-center gap-1 border-b px-2 py-1.5">
                                                             {titleAction}
                                                             {panelActions}
                                                         </div>
@@ -570,18 +555,15 @@ export function PowerModeWorkspace() {
                 </div>
                 <Tooltip>
                     <TooltipTrigger asChild>
-                        <span className="flex w-12 shrink-0">
+                        <span className="flex w-10 shrink-0 py-1">
                             <Button
-                                className="h-full w-full flex-col rounded-xl bg-violet-700 px-0 text-white hover:bg-violet-800"
+                                aria-label="Add Chat"
+                                variant="outline"
+                                className="h-full w-full rounded-lg bg-background px-0"
                                 disabled={limit}
                                 onClick={add}
                             >
                                 <Plus className="size-5" />
-                                <span className="leading-tight">
-                                    Add
-                                    <br />
-                                    Chat
-                                </span>
                             </Button>
                         </span>
                     </TooltipTrigger>
@@ -615,7 +597,7 @@ function GenerationBadge({ id }: { id: string }) {
     const sessions = useChatSessions();
     useSyncExternalStore(sessions.subscribe, sessions.snapshot, sessions.snapshot);
     return sessions.isRunning(id) ? (
-        <span role="status" className="rounded-full bg-violet-500/15 px-2 py-1 text-xs">
+        <span role="status" className="text-xs text-muted-foreground">
             Generating
         </span>
     ) : null;

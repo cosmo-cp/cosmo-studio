@@ -2,7 +2,7 @@
     --dv-group-view-background-color: transparent;
     --dv-separator-border: transparent;
     --dv-sash-color: transparent;
-    --dv-active-sash-color: var(--color-violet-500);
+    --dv-active-sash-color: var(--ring);
 }
 
 .power-dockview .dv-dockview {
@@ -11,6 +11,6 @@
 }
 
 .power-dockview .dv-sash:focus-visible {
-    outline: 2px solid var(--color-violet-500);
+    outline: 2px solid var(--ring);
     outline-offset: -1px;
 }
