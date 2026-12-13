@@ -49,6 +49,8 @@ For schema changes, run `pnpm --filter core run db:generate` and `pnpm --filter 
 - Use the existing shadcn/Radix primitives, Tailwind v4 semantic tokens, `next-themes`, and `lucide-react` icons. Follow the sidebar, content header, and card patterns. Use semantic theme colors and safe Markdown rendering. Sanitize content before any use of `dangerouslySetInnerHTML`.
 - Check narrow layouts, light and dark contrast, keyboard access, and visible focus. Give icon-only controls accessible names and tooltips. Pair color with text or icons. Keep overflowing content scrollable within its intended container.
 
+Keep review screenshots outside the repository.
+
 ## Development and verification
 
 Cosmo Studio supports Windows, macOS, and Linux. Write application code, scripts, and tests to work on all three. Use platform-aware filesystem paths and process APIs. Account for OS differences such as line endings, executable resolution, and file locking when they affect behavior or assertions.

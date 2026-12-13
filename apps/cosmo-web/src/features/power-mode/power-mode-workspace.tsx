@@ -417,7 +417,7 @@ export function PowerModeWorkspace() {
                     </Button>
                 </div>
             </header>
-            <div className="power-mode-canvas flex min-h-0 flex-1 gap-1 bg-linear-to-br from-slate-200 via-sky-100 to-teal-100 p-2 dark:from-slate-800 dark:via-slate-900 dark:to-teal-950">
+            <div className="power-mode-canvas flex min-h-0 flex-1 gap-1 bg-linear-to-b from-neutral-200 to-neutral-100 p-2 dark:from-neutral-800 dark:to-neutral-900">
                 <div className="min-w-0 flex-1 overflow-auto" ref={surface}>
                     <div
                         className="relative h-full"

@@ -6,8 +6,6 @@ Power Mode runs in Electron and the local single-user HTTP application. Each run
 
 Power Mode opens from standard chat inside the existing static renderer. Its full-viewport workspace hides the app shell while retaining the app-level providers. Use Cosmo’s background, muted, border, and focus tokens so Power Mode follows the standard light and dark themes. Use a flat toolbar with a text title, quiet save status, compact layout and shortcut controls, and a labeled exit. Give panels simple borders and keep the right-edge Add Chat strip as an icon control with an accessible name and tooltip. The shortcuts button uses the shared Cosmo dialog.
 
-![Power Mode with two conversations](power-mode.png)
-
 Use the existing HistoryPanel for the in-panel selector and the existing ChatConversationPane for the conversation. Extend HistoryPanel for inline focus, disabled results, and loading and error states. Extract the conversation-specific logic from the standard chat page state so both surfaces use the same model, agent, persona, tool approval, attachment, preview, and stop behavior. The standard chat page retains responsibility for selecting its active chat.
 
 ## Layout and interaction
