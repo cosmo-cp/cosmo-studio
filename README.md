@@ -1,5 +1,15 @@
 # Cosmo Studio
 
+[![Latest release](https://img.shields.io/github/v/release/cosmo-cp/cosmo-studio)](https://github.com/cosmo-cp/cosmo-studio/releases/latest)
+[![Total GitHub release downloads](https://img.shields.io/github/downloads/cosmo-cp/cosmo-studio/total?label=total%20downloads)](https://github.com/cosmo-cp/cosmo-studio/releases)
+[![License](https://img.shields.io/github/license/cosmo-cp/cosmo-studio)](LICENSE)
+[![Main build status](https://img.shields.io/github/actions/workflow/status/cosmo-cp/cosmo-studio/build_main.yml?branch=main)](https://github.com/cosmo-cp/cosmo-studio/actions/workflows/build_main.yml)
+[![GitHub stars](https://img.shields.io/github/stars/cosmo-cp/cosmo-studio?style=flat)](https://github.com/cosmo-cp/cosmo-studio/stargazers)
+[![Open issues](https://img.shields.io/github/issues/cosmo-cp/cosmo-studio)](https://github.com/cosmo-cp/cosmo-studio/issues)
+[![Open pull requests](https://img.shields.io/github/issues-pr/cosmo-cp/cosmo-studio)](https://github.com/cosmo-cp/cosmo-studio/pulls)
+[![Supported platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-blue)](https://cosmocp.com/download)
+[![Documentation](https://img.shields.io/badge/docs-online-blue)](https://cosmocp.com/docs/home)
+
 Cosmo Studio is a local-first AI workspace and chat application for Windows, macOS, and Linux. Bring your own AI providers or run local models, organize your projects, and keep your conversations and data on your own device.
 
 ## What You Can Do
@@ -30,6 +40,9 @@ Choose how to run Cosmo Studio locally.
 - **HTTP:** Run `pnpm run dev:http`, then open `http://localhost:3000`. See the [HTTP setup](apps/cosmo-http/README.md#run-locally) for optional environment settings.
 
 ## Download & Resources
+
+[![Latest release downloads](https://img.shields.io/github/downloads/cosmo-cp/cosmo-studio/latest/total?label=latest%20release%20downloads)](https://github.com/cosmo-cp/cosmo-studio/releases/latest)
+[![v1.1.8 Windows installer downloads](https://img.shields.io/github/downloads/cosmo-cp/cosmo-studio/Cosmo.Studio-1.1.8.Setup.exe?label=v1.1.8%20Windows%20installer%20downloads)](https://github.com/cosmo-cp/cosmo-studio/releases/tag/v1.1.8)
 
 - **Download:** [cosmocp.com/download](https://cosmocp.com/download)
 - **Documentation:** [cosmocp.com/docs/home](https://cosmocp.com/docs/home)
