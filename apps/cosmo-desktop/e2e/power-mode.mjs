@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 
 const endpoint = process.env.COSMO_TEST_CDP ?? 'http://127.0.0.1:9338';
+const longTitle = 'Authentication Design for Multi-Tenant Applications with OpenID Connect';
 const browser = await chromium.connectOverCDP(endpoint);
 try {
     const page = browser
@@ -24,7 +25,7 @@ try {
         return window.api.powerMode.layout({ action: 'get' });
     });
     assert.equal(initial.stored, null, 'Start Electron with an empty Power Mode layout store');
-    const chats = await page.evaluate(async () => {
+    const chats = await page.evaluate(async (longTitle) => {
         const examples = [
             {
                 title: 'SaaS Architecture',
@@ -33,7 +34,7 @@ try {
                     '**Recommended architecture**\n\nSeparate the application services, identity provider, and data layer.\n\n1. Identify the tenant at the gateway.\n2. Enforce tenant scope at every data access point.\n3. Measure usage and latency per tenant.',
             },
             {
-                title: 'Authentication Design',
+                title: longTitle,
                 prompt: 'How can we use OpenID Connect for tenant-aware authentication?',
                 response:
                     '**Authentication flow**\n\nUse Authorization Code with PKCE for interactive sign-in. Validate the issuer and audience before reading tenant claims.\n\nKeep tenant membership and authorization checks in the application service.',
@@ -48,7 +49,7 @@ try {
                 return chat.id;
             }),
         );
-    });
+    }, longTitle);
     const seeded = await page.evaluate(async ([id]) => {
         await window.api.chat.updateSelectedChat(id);
         const current = await window.api.powerMode.layout({ action: 'get' });
@@ -94,14 +95,64 @@ try {
     await page.getByRole('button', { name: 'Add Chat', exact: true }).click();
     const selector = page.getByRole('textbox', { name: 'Search conversations' });
     await selector.fill('Authentication Design');
-    await page.getByRole('button', { name: 'Authentication Design', exact: true }).click();
+    await page.getByRole('button', { name: longTitle, exact: true }).click();
     await page.getByText('Authentication flow').waitFor();
     const first = page.getByRole('region', { name: 'SaaS Architecture' });
-    const second = page.getByRole('region', { name: 'Authentication Design' });
+    const second = page.getByRole('region', { name: longTitle });
     const composer = first.getByPlaceholder('What would you like to know?');
     await composer.fill('Keep this draft');
     assert.equal(await second.getByPlaceholder('What would you like to know?').inputValue(), '');
     await page.getByRole('button', { name: 'Side by side', exact: true }).click();
+    const originalViewport = await page.evaluate(() => {
+        return { width: innerWidth, height: innerHeight };
+    });
+    await page.setViewportSize({ width: 800, height: 900 });
+    await page.waitForFunction((title) => {
+        const panel = [...document.querySelectorAll('section')].find((section) => {
+            return section.ariaLabel === title;
+        });
+        return panel?.getBoundingClientRect().width <= 380;
+    }, longTitle);
+    const title = second.getByRole('button', { name: longTitle, exact: true });
+    const rename = second.getByRole('button', { name: 'Rename conversation' });
+    const more = second.getByRole('button', { name: 'More options' });
+    const panelActions = ['Move panel earlier', 'Maximize panel', 'Close panel'].map((name) => {
+        return second.getByRole('button', { name: name });
+    });
+    await assertControlBounds(second, [title, rename, more, ...panelActions]);
+    await rename.click();
+    const titleInput = second.getByRole('textbox', { name: 'Conversation title' });
+    await assertControlBounds(second, [
+        titleInput,
+        second.getByRole('button', { name: 'Save title' }),
+        second.getByRole('button', { name: 'Cancel editing' }),
+        more,
+        ...panelActions,
+    ]);
+    await titleInput.press('Escape');
+    await more.click();
+    await page.getByRole('menuitem', { name: 'Search' }).click();
+    const search = second.getByPlaceholder('Search in conversation...');
+    await search.fill('Authorization');
+    await second.getByText(/^1 of [1-9]\d*$/).waitFor();
+    await assertControlBounds(second, [
+        title,
+        rename,
+        ...panelActions,
+        search,
+        ...['Previous match', 'Next match', 'Close search'].map((name) => {
+            return second.getByRole('button', { name: name });
+        }),
+    ]);
+    if (process.env.COSMO_TEST_SCREENSHOT) {
+        await page.screenshot({
+            path: process.env.COSMO_TEST_SCREENSHOT,
+            scale: 'css',
+            style: 'nextjs-portal { display: none }',
+        });
+    }
+    await search.press('Escape');
+    await page.setViewportSize(originalViewport);
     const divider = page.getByRole('separator', { name: 'Resize chat columns' }).first();
     const beforeResize = (await first.boundingBox()).width;
     await divider.focus();
@@ -119,13 +170,6 @@ try {
     assert.equal(await second.isVisible(), false);
     await first.getByRole('button', { name: 'Restore panel' }).click();
     assert.equal(await composer.inputValue(), 'Keep this draft');
-    if (process.env.COSMO_TEST_SCREENSHOT) {
-        await page.screenshot({
-            path: process.env.COSMO_TEST_SCREENSHOT,
-            scale: 'css',
-            style: 'nextjs-portal { display: none }',
-        });
-    }
     await page.getByRole('button', { name: 'Shortcuts' }).click();
     await page.getByRole('dialog', { name: 'Keyboard Shortcuts' }).waitFor();
     await page.keyboard.press('Escape');
@@ -140,7 +184,7 @@ try {
     await second.waitFor({ state: 'detached' });
     await page.getByRole('button', { name: 'Add Chat', exact: true }).click();
     await page.getByRole('textbox', { name: 'Search conversations' }).fill('Authentication Design');
-    await page.getByRole('button', { name: 'Authentication Design', exact: true }).waitFor();
+    await page.getByRole('button', { name: longTitle, exact: true }).waitFor();
     await page.getByRole('button', { name: 'New chat', exact: true }).click();
     await page.getByRole('region', { name: 'New Chat', exact: true }).waitFor();
     await page.getByRole('button', { name: 'Stacked' }).click();
@@ -155,4 +199,27 @@ try {
     console.log('Power Mode desktop smoke test passed.');
 } finally {
     await browser.close();
+}
+
+// Measure the rendered controls so clipped or overlapping hit targets fail the smoke test.
+async function assertControlBounds(panel, controls) {
+    const bounds = await panel.boundingBox();
+    assert.ok(bounds, 'Expected a visible chat panel');
+    const boxes = await Promise.all(
+        controls.map((control) => {
+            return control.boundingBox();
+        }),
+    );
+    for (const [index, box] of boxes.entries()) {
+        assert.ok(box && box.width > 0 && box.height > 0, `Expected visible control ${index}`);
+        assert.ok(box.x >= bounds.x && box.x + box.width <= bounds.x + bounds.width, `Control ${index} is clipped`);
+        for (const [previousIndex, previous] of boxes.slice(0, index).entries()) {
+            const overlaps =
+                box.x < previous.x + previous.width &&
+                previous.x < box.x + box.width &&
+                box.y < previous.y + previous.height &&
+                previous.y < box.y + box.height;
+            assert.ok(!overlaps, `Controls ${previousIndex} and ${index} overlap`);
+        }
+    }
 }
