@@ -26,4 +26,12 @@ The [shared backend](../backend-common/README.md) connects Core to app requests 
 
 Registry binary installations live under `~/.cosmo-studio/acp-agents/<agent_name>-<version>/`. Names are sanitized for portable paths, and an installation marker identifies the downloaded distribution for reuse and removal. Uninstall also recognizes the previous `agent-<random>` directory format when it is referenced by an agent record. The Electron and HTTP runtimes share this directory even though their databases are separate.
 
+## Guardrail evaluation cache
+
+The guardrail service shares evaluation results between the early chat input check and the model middleware. It reads the active settings on each evaluation and hashes the exact text, message role, and policy settings. Unchanged history and concurrent requests with the same inputs reuse the same scan. Edited or redacted text has its own key and is evaluated on its first use. [GuardrailsService.ts](services/GuardrailsService.ts)
+
+Each backend process keeps up to 512 results in memory and evicts the least recently used entry as needed. Cached results hold findings and any retained redacted output. The service reconstructs the original-text field from the current request. Failed scans, blocked results with partial redactions, and redacted strings longer than 16,384 UTF-16 code units are discarded after evaluation. Disabled guardrails bypass the cache. Saving settings clears it, and restarting the process starts with an empty cache.
+
+The tests verify reuse across the chat input check and middleware, policy changes, redaction, retry, and eviction. [GuardrailsService.test.ts](services/GuardrailsService.test.ts)
+
 For development conventions and verification commands, see the [Core development guide](AGENTS.md).

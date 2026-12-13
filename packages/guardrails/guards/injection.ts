@@ -109,7 +109,7 @@ export function injectionGuard(opts: GuardBaseOptions = {}, extra: InjectionGuar
             const evalResult =
                 mode === 'pattern'
                     ? evaluatePattern(input, InjectionPatterns, threshold)
-                    : evaluateHeuristic(input, InjectionKeywords, threshold);
+                    : await evaluateHeuristic(input, InjectionKeywords, threshold);
 
             results.push({
                 guardId: 'injection',
