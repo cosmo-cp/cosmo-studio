@@ -81,12 +81,13 @@ export function ChatConversationPane({
             <div
                 className={cn(
                     'flex items-center gap-2 border-b shrink-0',
-                    titleAction ? 'h-11 px-2 bg-muted/50' : 'h-16 px-4 bg-background',
+                    titleAction ? 'min-h-11 px-2 py-1.5 bg-muted/50' : 'h-16 px-4 bg-background',
                 )}
             >
                 <div className="min-w-0 flex-1">
                     <ChatHeader
                         titleAction={titleAction}
+                        panelActions={titleAction ? headerActions : undefined}
                         enableFindShortcut={enableFindShortcut}
                         chat={chat}
                         onDeleteChat={onDeleteChat}
@@ -99,7 +100,7 @@ export function ChatConversationPane({
                         onClearSearch={onClearSearch}
                     />
                 </div>
-                {headerActions}
+                {!titleAction && headerActions}
             </div>
             <div className="flex-1 min-h-0">
                 <Messages
