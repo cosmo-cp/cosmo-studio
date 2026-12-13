@@ -447,7 +447,7 @@ export function PowerModeWorkspace() {
                                                 id={`power-title-${panel.id}`}
                                                 variant="ghost"
                                                 size="sm"
-                                                className="min-w-0 justify-start px-2"
+                                                className="min-w-0 shrink justify-start px-2"
                                                 aria-expanded={isPickerOpen}
                                                 draggable={panels.length > 1 && !effectiveMax}
                                                 onDragStart={(event) => {
