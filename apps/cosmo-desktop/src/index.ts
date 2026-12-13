@@ -8,7 +8,7 @@ import { TaskExecutionService } from 'backend-common/services/TaskExecutionServi
 import { TYPES } from 'backend-common/types';
 import { setCoreLogger } from 'core/platform/CoreLogger';
 import type { ChatRepository } from 'core/repositories/ChatRepository';
-import { PowerModeLayoutRepository } from 'core/repositories/PowerModeLayoutRepository';
+import type { PowerModeLayoutRepository } from 'core/repositories/PowerModeLayoutRepository';
 import type { MessageRepository } from 'core/repositories/MessageRepository';
 import { McpClientManager } from 'core/services/McpClientManager';
 import type { WorkspaceService } from 'core/services/WorkspaceService';
@@ -119,7 +119,7 @@ export class Main {
             this.mainWindow,
             rendererUrl,
             this.isDev ? (process.env.DATABASE_NAME ?? 'development') : 'database',
-            new PowerModeLayoutRepository(new DatabaseManager().getInstance()),
+            container.get<PowerModeLayoutRepository>(CORETYPES.PowerModeLayoutRepository),
         );
         const workspaceForChat = async (chatId: string) => {
             const workspaceId = await container.get<ChatRepository>(CORETYPES.ChatRepository).getWorkspaceId(chatId);

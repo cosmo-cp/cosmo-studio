@@ -15,6 +15,7 @@ import { McpServerRepository } from './repositories/McpServerRepository';
 import { MessageRepository } from './repositories/MessageRepository';
 import { ModelProviderRepository } from './repositories/ModelProviderRepository';
 import { PersonaRepository } from './repositories/PersonaRepository';
+import { PowerModeLayoutRepository } from './repositories/PowerModeLayoutRepository';
 import { TaskCommentRepository } from './repositories/TaskCommentRepository';
 import { TaskRepository } from './repositories/TaskRepository';
 import { UserProfileRepository } from './repositories/UserProfileRepository';
@@ -57,6 +58,10 @@ coreContainer.bind<TelemetryEmitter>(CORETYPES.TelemetryEmitter).to(NoOpTelemetr
 coreContainer.bind<AuthContext>(CORETYPES.AuthContext).to(SingleUserAuthContext).inSingletonScope();
 
 // Repositories
+coreContainer
+    .bind<PowerModeLayoutRepository>(CORETYPES.PowerModeLayoutRepository)
+    .to(PowerModeLayoutRepository)
+    .inSingletonScope();
 coreContainer.bind<ChatRepository>(CORETYPES.ChatRepository).to(ChatRepository).inSingletonScope();
 coreContainer.bind<MessageRepository>(CORETYPES.MessageRepository).to(MessageRepository).inSingletonScope();
 coreContainer

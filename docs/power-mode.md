@@ -24,7 +24,7 @@ Panel changes and mode transitions stay within the same renderer session. The El
 
 ## Layout storage and authorization
 
-Store the durable layout and its optimistic revision in the desktop PGlite database. Use the window-scoped preload capability for validated reads and writes, and a profile-qualified local recovery copy for pending changes. Save only chat and panel IDs, ordering, sizing, preset and active panel. Validate restored preferences, recover deleted chats as empty panels, debounce writes by 500 ms, and flush on exit. Chat data remains in the existing desktop database. The desktop profile owns the layout independently of the chats’ linked folders.
+Store the durable layout and its optimistic revision in the desktop PGlite database. Resolve the layout repository from the desktop Inversify container using the shared Core database manager. Use the window-scoped preload capability for validated reads and writes, and a profile-qualified local recovery copy for pending changes. Save only chat and panel IDs, ordering, sizing, preset and active panel. Validate restored preferences, recover deleted chats as empty panels, debounce writes by 500 ms, and flush on exit. Chat data remains in the existing desktop database. The desktop profile owns the layout independently of the chats’ linked folders.
 
 ## Verification
 

@@ -1,9 +1,12 @@
+import { Container } from 'inversify';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chat } from '../database/schema/chatSchema';
+import { coreContainer } from '../inversify.config';
 import { createTestDb, type TestDb } from '../test-utils/testDb';
 import { powerModeLayoutSchema, type PowerModeLayout } from '../types/power-mode';
-import { PowerModeLayoutRepository } from './PowerModeLayoutRepository';
+import { CORETYPES } from '../types/types';
+import type { PowerModeLayoutRepository } from './PowerModeLayoutRepository';
 
 const slot = 'ca432b82-7e21-4ccc-8c49-127672919489';
 const layout: PowerModeLayout = {
@@ -27,7 +30,14 @@ describe('Power Mode layout repository', () => {
 
     it('saves revisions atomically and recovers deleted conversations', async () => {
         const { db } = testDb;
-        const repository = new PowerModeLayoutRepository(db);
+        const container = new Container({ parent: coreContainer });
+        container.bind(CORETYPES.DatabaseManager).toConstantValue({
+            getInstance: () => {
+                return db;
+            },
+        });
+        const repository = container.get<PowerModeLayoutRepository>(CORETYPES.PowerModeLayoutRepository);
+        expect(container.get(CORETYPES.PowerModeLayoutRepository)).toBe(repository);
         expect(await repository.get()).toBeNull();
         const [conversation] = await db.insert(chat).values({ title: 'Existing chat' }).returning({ id: chat.id });
         const populated = { ...layout, panels: [{ id: slot, chatId: conversation.id }] };

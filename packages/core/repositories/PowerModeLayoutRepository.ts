@@ -1,13 +1,22 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { inject, injectable } from 'inversify';
 import type { DatabaseManager } from '../database/DatabaseManager';
 import { chat } from '../database/schema/chatSchema';
 import { powerModeLayout } from '../database/schema/powerModeSchema';
 import type { PowerModeLayout } from '../types/power-mode';
 
+import { CORETYPES } from '../types/types';
+
 const DESKTOP_LAYOUT_ID = 1;
 
+@injectable()
 export class PowerModeLayoutRepository {
-    constructor(private readonly db: ReturnType<DatabaseManager['getInstance']>) {}
+    private readonly db;
+
+    // Use the database initialized by the host runtime.
+    constructor(@inject(CORETYPES.DatabaseManager) databaseManager: DatabaseManager) {
+        this.db = databaseManager.getInstance();
+    }
 
     // Load the one Power Mode layout for this local database.
     async get() {
