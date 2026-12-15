@@ -41,6 +41,8 @@ import { captureAgentWorkspace } from './agent-workspace-changes';
 import { ChatRunRegistry } from './ChatRunRegistry';
 import { UserProfileService } from 'core/services/UserProfileService';
 import { evaluateExperimentalFlags } from '../flags/experimental';
+import { TaskRepository } from 'core/repositories/TaskRepository';
+import { managementTools, taskManagement } from './TaskManagement';
 import { taskInput, taskInstructions, taskProposal, type DraftHandler } from './ChatTask';
 import { createExaWebSearchTool } from './ExaWebSearchTool';
 import { WorkspaceExecutionLockService } from './WorkspaceExecutionLockService';
@@ -85,7 +87,24 @@ export class ChatStreamingService {
         @inject(CORETYPES.SkillService)
         private readonly skillService: SkillService,
         @inject(CORETYPES.UserProfileService) private readonly profile: UserProfileService,
+        @inject(CORETYPES.TaskRepository) private readonly tasks: TaskRepository,
     ) {}
+
+    // Capture only scope identifiers while a review is pending, never the chat transcript.
+    private taskAccess(chatId: string, personaId?: string, workspaceId?: string, path?: string) {
+        return async () => {
+            if (!workspaceId) return;
+            const chat = await this.chatService.getChatById(chatId);
+            if (chat?.workspaceId !== workspaceId || (chat.selectedPersonaId ?? null) !== (personaId ?? null)) return;
+            if (personaId && (await this.personaService.getById(personaId))?.toolAccessMode !== 'all') return;
+            const flags = await evaluateExperimentalFlags(() => {
+                return this.profile.getExperimentalFlags();
+            });
+            if (!flags.tasks) return;
+            const current = await this.workspaceService.get(workspaceId);
+            if (current?.canonicalPath === path) return current;
+        };
+    }
 
     // Build the model response stream once so Electron IPC and HTTP can deliver it differently.
     public async createMessageStream(
@@ -205,6 +224,27 @@ export class ChatStreamingService {
             ).tasks
                 ? taskProposal(lastUserMsg.id)
                 : undefined;
+        const management = taskManagement(
+            this.tasks,
+            this.taskAccess(args.chatId, persona?.id, workspace?.id, workspace?.canonicalPath),
+        );
+        // Serialize parallel tool calls so only one write preview survives the turn.
+        let queue = Promise.resolve();
+        const dispatch: DraftHandler = async (input, name) => {
+            const turn = queue.then(async () => {
+                if (proposal?.draft || management.result?.change) return 'Finish reviewing the pending task first.';
+                return name ? management.execute(input, name) : proposal!.execute(input);
+            });
+            queue = turn.then(
+                (): void => {
+                    return undefined;
+                },
+                (): void => {
+                    return undefined;
+                },
+            );
+            return turn;
+        };
         const streamConfig =
             runtime === 'agent'
                 ? await this.buildAcpAgentStreamConfig(
@@ -218,18 +258,31 @@ export class ChatStreamingService {
                       args.agentThoughtLevel,
                       args.agentModel,
                       args.chatId,
-                      proposal?.execute,
+                      proposal ? dispatch : undefined,
                   )
                 : await this.buildModelStreamConfig(modelIdentifier!, persona, args.mcpTools, args.reasoningEffort);
 
         if (proposal && runtime === 'model') {
             streamConfig.tools = {
                 ...streamConfig.tools,
+                ...Object.fromEntries(
+                    Object.entries(managementTools).map(([name, tool]) => {
+                        return [
+                            name,
+                            {
+                                ...tool,
+                                execute: (input: unknown) => {
+                                    return dispatch(input, name);
+                                },
+                            },
+                        ];
+                    }),
+                ),
                 create_task: {
                     description: taskInstructions,
                     inputSchema: taskInput,
                     execute: async (input: unknown) => {
-                        return proposal.execute(input);
+                        return dispatch(input);
                     },
                 },
             };
@@ -350,6 +403,7 @@ export class ChatStreamingService {
                 return {
                     modelId: persistedModelIdentifier,
                     ...(proposal?.draft && { taskDraft: proposal.draft }),
+                    ...(!proposal?.draft && management.result && { taskResult: management.result }),
                     ...(persona?.name && { personaName: persona.name }),
                     ...(changedFiles?.length && { changedFiles: summarizeAgentFileChanges(changedFiles) }),
                 };

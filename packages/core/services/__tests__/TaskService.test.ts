@@ -41,6 +41,7 @@ describe('TaskService', () => {
             close: vi.fn(),
             updateStatus: vi.fn(),
             listByStatus: vi.fn(),
+            applyReviewedChange: vi.fn(),
         };
         mockWorkspaceService = {
             get: vi.fn(),

@@ -174,6 +174,7 @@ function createControllerDependencies(
         guardrailsService as never,
         { getAllSkills: vi.fn().mockResolvedValue([]) } as never,
         { getExperimentalFlags: vi.fn().mockResolvedValue({}) } as never,
+        {} as never,
     );
     const controller = new StreamingChatController(chatStreamingService);
 

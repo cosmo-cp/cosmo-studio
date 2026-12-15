@@ -19,6 +19,10 @@ describe('TaskController', () => {
     let taskExecutionService: TaskExecutionService;
     let controller: TaskController;
 
+    it('rejects malformed and unavailable reviews', async () => {
+        await expect(controller.confirmReview('invalid')).rejects.toThrow();
+        await expect(controller.confirmReview(crypto.randomUUID())).rejects.toThrow('unavailable');
+    });
     const mockTask: Task = {
         organizationId: null,
         userId: null,

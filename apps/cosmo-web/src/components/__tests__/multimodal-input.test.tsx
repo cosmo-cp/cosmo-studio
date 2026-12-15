@@ -195,12 +195,12 @@ describe('MultimodalInput', () => {
         await user.click(screen.getByRole('button', { name: 'Cancel' }));
         const input = screen.getByRole('textbox');
         fireEvent.change(input, { target: { value: '/task First' } });
-        await user.type(input, '{Enter}');
+        fireEvent.submit(input.closest('form')!);
         await user.click(await screen.findByRole('button', { name: 'Cancel' }));
         expect(screen.queryByTestId('task-title-input')).not.toBeInTheDocument();
         expect(create).not.toHaveBeenCalled();
         fireEvent.change(input, { target: { value: '/task Review changes' } });
-        await user.type(input, '{Enter}');
+        fireEvent.submit(input.closest('form')!);
         const title = await screen.findByTestId('task-title-input');
         fireEvent.change(title, { target: { value: 'Reviewed' } });
         await user.click(screen.getByText('Enter a folder path'));
