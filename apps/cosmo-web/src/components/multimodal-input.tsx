@@ -304,6 +304,15 @@ export function MultimodalInput({
     const [dismissed, setDismissed] = useState<string>();
     const proposal = assistantDraft(messages.at(-1));
     const draft = manual ?? (proposal?.requestId === dismissed ? undefined : proposal);
+    // Manual drafts leave the last assistant proposal in message metadata.
+    function closeDraft() {
+        if (manual) {
+            setManual(undefined);
+        } else {
+            setDismissed(proposal?.requestId);
+        }
+    }
+
     const submitForm = useCallback(
         async (message: PromptInputMessage) => {
             if (taskCommand.test(message.text.trim())) {
@@ -501,8 +510,7 @@ export function MultimodalInput({
                     key={draft.requestId}
                     onSaved={(task) => {
                         setReceipt(task);
-                        setDismissed(draft.requestId);
-                        setManual(undefined);
+                        closeDraft();
                     }}
                     draft={draft}
                     workspaceId={optionsWorkspaceId}
@@ -516,10 +524,7 @@ export function MultimodalInput({
                     }
                     agents={agents}
                     providers={providers}
-                    onClose={() => {
-                        setDismissed(draft.requestId);
-                        setManual(undefined);
-                    }}
+                    onClose={closeDraft}
                 />
             )}
             <PromptInputContent

@@ -7,3 +7,5 @@ The shared composer (including Power Mode) offers /task with optional instructio
 Use the user turn UUID or a new manual draft UUID as a retry key. Enforce uniqueness atomically using the existing task primary key. Reject conflicting content. No transcript, path, identity or runtime supplied by a tool is trusted. Studio scopes only. Cloud authorization and task management are separate work.
 
 Verify schema rejection, feature and persona gating, proxy dispatch, retry and conflict behavior, editing, cancellation and navigation. Exercise local CI and capture the renderer in Electron.
+
+Saving or cancelling a manual draft clears only that draft. Keep the previous assistant proposal dismissed so a manual save leaves its receipt visible.
