@@ -8,6 +8,9 @@ import type { UIMessage } from 'ai';
 import { toast } from 'sonner';
 import { describe, expect, it, vi } from 'vitest';
 
+const initialPosition = vi.hoisted(() => {
+    return vi.fn();
+});
 const scrollToEnd = vi.hoisted(() => {
     return vi.fn();
 });
@@ -15,6 +18,10 @@ vi.mock('@/components/ui/message-scroller', async (importOriginal) => {
     const original = await importOriginal<typeof import('@/components/ui/message-scroller')>();
     return {
         ...original,
+        MessageScrollerProvider: (props: React.ComponentProps<typeof original.MessageScrollerProvider>) => {
+            initialPosition(props.defaultScrollPosition);
+            return <original.MessageScrollerProvider {...props} />;
+        },
         useMessageScroller: () => {
             return { scrollToEnd: scrollToEnd };
         },
@@ -229,6 +236,42 @@ describe('Messages', () => {
         expect(conversation).toHaveClass('h-full', 'min-h-0');
         expect(conversation.querySelector('.overflow-y-auto')).not.toBeNull();
         expect(await screen.findByText('Start a conversation')).toBeInTheDocument();
+    });
+
+    it('only applies saved scroll positions when opening a conversation', async () => {
+        vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+        const source = createMockAppDataSource();
+        const view = (text: string, visit = 1) => {
+            const message: UIMessage = { id: 'reply', role: 'assistant', parts: [{ type: 'text', text: text }] };
+            return (
+                <StoreProvider appDataSource={source}>
+                    <Messages key={visit} chatId="chat-1" messages={[message]} status="streaming" />
+                </StoreProvider>
+            );
+        };
+        const { rerender } = render(view('First'));
+        const viewport = () => {
+            const element = screen.getByRole('log').parentElement;
+            if (!element) throw new Error('Missing viewport');
+            element.scrollTo = vi.fn();
+            Object.defineProperties(element, { clientHeight: { value: 200 }, scrollHeight: { value: 800 } });
+            return element;
+        };
+        fireEvent.scroll(viewport(), { target: { scrollTop: 320 } });
+        rerender(view('First chunk'));
+        expect(initialPosition).toHaveBeenLastCalledWith(undefined);
+
+        rerender(view('First chunk', 2));
+        expect(initialPosition).toHaveBeenLastCalledWith('start');
+        const reopened = viewport();
+        await waitFor(() => {
+            expect(reopened.scrollTop).toBe(320);
+        });
+        fireEvent.scroll(reopened, { target: { scrollTop: 600 } });
+        rerender(view('First chunk continued', 2));
+        expect(initialPosition).toHaveBeenLastCalledWith('start');
+        rerender(view('First chunk continued', 3));
+        expect(initialPosition).toHaveBeenLastCalledWith(undefined);
     });
 
     it('keeps new user messages in the bottom-following flow while responses stream', async () => {

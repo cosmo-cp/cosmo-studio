@@ -825,9 +825,14 @@ function PureMessages({
     const viewport = useRef<HTMLDivElement>(null);
     const sessions = useOptionalChatSessions();
 
+    // Changing the initial position during a stream makes the scroller jump back to the start.
+    const initialScroll = useMemo(() => {
+        return { offset: sessions?.getScrollOffset(chatId) };
+    }, [chatId, sessions]);
+
     useEffect(() => {
         const element = viewport.current;
-        const offset = sessions?.getScrollOffset(chatId);
+        const { offset } = initialScroll;
         if (!element || offset === undefined) return;
         const frame = requestAnimationFrame(() => {
             element.scrollTop = offset;
@@ -835,7 +840,7 @@ function PureMessages({
         return () => {
             return cancelAnimationFrame(frame);
         };
-    }, [chatId, sessions]);
+    }, [initialScroll]);
 
     useEffect(() => {
         let highlightTimer: number | undefined;
@@ -894,7 +899,7 @@ function PureMessages({
     return (
         <MessageScrollerProvider
             autoScroll
-            defaultScrollPosition={sessions?.getScrollOffset(chatId) === undefined ? undefined : 'start'}
+            defaultScrollPosition={initialScroll.offset === undefined ? undefined : 'start'}
         >
             <ScrollToSentMessage chatId={chatId} messages={messages} />
             <MessageScroller className="relative h-full min-h-0 flex-1 overflow-y-hidden">
