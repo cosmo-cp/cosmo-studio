@@ -304,4 +304,21 @@ describe('TaskRepository', () => {
         const afterDeleteA = await repository.getById(taskA.id);
         expect(afterDeleteA?.nextTaskId).toBeNull();
     });
+
+    it('commits ordered chains once and rolls back incomplete retries', async () => {
+        const a = { title: 'Audit', description: 'Check', workspacePath: '/studio', requestId: crypto.randomUUID() };
+        const b = { ...a, title: 'Verify', requestId: crypto.randomUUID() };
+        const saved = await repository.createPlan([a, b]);
+        expect(
+            saved.map((row) => {
+                return row.nextTaskId;
+            }),
+        ).toEqual([b.requestId, null]);
+        expect(await repository.createPlan([a, b])).toEqual(saved);
+        await expect(repository.createPlan([a, a])).rejects.toThrow('Duplicate');
+        await expect(repository.createPlan([{ ...a, title: 'Changed' }, b])).rejects.toThrow('changed');
+        const other = { ...a, requestId: crypto.randomUUID() };
+        await expect(repository.createPlan([other, b])).rejects.toThrow('Incomplete');
+        expect(await repository.getById(other.requestId)).toBeUndefined();
+    });
 });

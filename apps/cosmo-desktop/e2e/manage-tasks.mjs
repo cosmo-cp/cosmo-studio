@@ -5,14 +5,36 @@ import { chromium } from 'playwright-core';
 
 // Use the real chat transport with an offline OpenAI-compatible model.
 let taskId;
+let planning = false;
 const server = createServer(async (req, res) => {
     let body = '';
     for await (const chunk of req) body += chunk;
-    const { messages, tools } = JSON.parse(body);
+    const { messages, tools, stream } = JSON.parse(body);
+    // Background workers use non-streaming completions.
+    if (!stream) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+            JSON.stringify({
+                id: 'chatcmpl-worker',
+                model: 'fixture',
+                created: 1,
+                object: 'chat.completion',
+                choices: [
+                    {
+                        index: 0,
+                        message: { role: 'assistant', content: 'Keyboard checks passed.' },
+                        finish_reason: 'stop',
+                    },
+                ],
+            }),
+        );
+        return;
+    }
+    const toolName = planning ? 'create_task' : 'add_task_comment';
     const call =
         messages.at(-1).role === 'user' &&
         tools?.some((tool) => {
-            return tool.function.name === 'add_task_comment';
+            return tool.function.name === toolName;
         });
     const delta = call
         ? {
@@ -23,16 +45,32 @@ const server = createServer(async (req, res) => {
                       id: 'call_1',
                       type: 'function',
                       function: {
-                          name: 'add_task_comment',
-                          arguments: JSON.stringify({
-                              id: taskId,
-                              comment: 'Include keyboard navigation in the release checklist.',
-                          }),
+                          name: toolName,
+                          arguments: JSON.stringify(
+                              planning
+                                  ? {
+                                        title: 'Audit focus order',
+                                        description: 'Inspect keyboard navigation in the workspace selector.',
+                                        followUps: [
+                                            {
+                                                title: 'Verify accessibility',
+                                                description: 'Use the audit to prepare the regression checklist.',
+                                            },
+                                        ],
+                                    }
+                                  : {
+                                        id: taskId,
+                                        comment: 'Include keyboard navigation in the release checklist.',
+                                    },
+                          ),
                       },
                   },
               ],
           }
-        : { role: 'assistant', content: 'Review the comment before saving.' };
+        : {
+              role: 'assistant',
+              content: planning ? 'Review the proposed sequence.' : 'Review the comment before saving.',
+          };
     res.writeHead(200, { 'Content-Type': 'text/event-stream' });
     for (const choice of [
         { delta: delta, finish_reason: null },
@@ -133,6 +171,52 @@ try {
         ).status,
         'not_started',
     );
+    planning = true;
+    await input.fill('Plan an accessibility audit followed by regression checks.');
+    await input.press('Enter');
+    const plan = page.getByRole('region', { name: 'Task sequence' });
+    for (const i of [1, 2]) {
+        await plan.getByText('Step ' + i + ' of 2').waitFor();
+        await plan.getByRole('button', { name: 'Continue' }).click();
+    }
+    const list = () => {
+        return page.evaluate(() => {
+            return window.api.task.list({ includeClosed: true });
+        });
+    };
+    assert.equal((await list()).length, 1);
+    await plan.getByRole('button', { name: 'Save sequence' }).click();
+    const start = plan.getByRole('button', { name: 'Start sequence' });
+    await start.waitFor();
+    const tasks = await list();
+    assert.equal(tasks.length, 3);
+    assert.ok(
+        tasks.every((t) => {
+            return t.status === 'not_started';
+        }),
+    );
+    const first = tasks.find((t) => {
+        return t.nextTaskId;
+    });
+    assert.ok(
+        first &&
+            tasks.some((t) => {
+                return t.id === first.nextTaskId && t.id !== taskId;
+            }),
+    );
+    if (process.env.COSMO_PLAN_SCREENSHOT) await page.screenshot({ path: process.env.COSMO_PLAN_SCREENSHOT });
+    await start.click();
+    await page.waitForFunction(
+        async (ids) => {
+            return (
+                (await window.api.task.list({})).filter((t) => {
+                    return ids.includes(t.id) && t.status === 'done';
+                }).length === 2
+            );
+        },
+        [first.id, first.nextTaskId],
+    );
+    await plan.getByText(/done/).first().waitFor();
 } finally {
     server.close();
     await browser.close();

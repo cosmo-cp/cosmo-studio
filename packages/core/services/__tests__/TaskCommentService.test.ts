@@ -56,6 +56,7 @@ describe('TaskCommentService', () => {
             close: vi.fn(),
             updateStatus: vi.fn(),
             listByStatus: vi.fn(),
+            createPlan: vi.fn(),
             applyReviewedChange: vi.fn(),
         };
         service = new TaskCommentService(

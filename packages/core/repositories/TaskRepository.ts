@@ -1,4 +1,4 @@
-import { and, desc, eq, ne, type SQL } from 'drizzle-orm';
+import { and, inArray, desc, eq, ne, type SQL } from 'drizzle-orm';
 import { inject, injectable } from 'inversify';
 import { DatabaseManager } from '../database/DatabaseManager';
 import { task, taskComment } from '../database/schema/schema';
@@ -11,6 +11,35 @@ export class TaskRepository {
 
     constructor(@inject(CORETYPES.DatabaseManager) databaseManager: DatabaseManager) {
         this.db = databaseManager.getInstance();
+    }
+
+    // Insert all self-referencing rows together. A partial retry must roll back.
+    public async createPlan(steps: (TaskCreateInput & { requestId: string })[]): Promise<Task[]> {
+        const ids = steps.map((item) => {
+            return item.requestId;
+        });
+        if (new Set(ids).size !== ids.length) throw new Error('Duplicate step ID');
+        const rows = steps.map(({ requestId, ...fields }, index) => {
+            return { ...fields, id: requestId, status: 'not_started' as const, nextTaskId: ids[index + 1] ?? null };
+        });
+        return this.db.transaction(async (tx) => {
+            const added = await tx.insert(task).values(rows).onConflictDoNothing().returning();
+            if (added.length && added.length !== rows.length) throw new Error('Incomplete plan. Review saved tasks.');
+            const saved = added.length ? added : await tx.select().from(task).where(inArray(task.id, ids));
+            return rows.map((row) => {
+                const match = saved.find((item) => {
+                    return item.id === row.id;
+                });
+                if (
+                    !match ||
+                    Object.entries(row).some(([key, value]) => {
+                        return match[key as keyof Task] !== value;
+                    })
+                )
+                    throw new Error('Plan changed. Review saved tasks.');
+                return match;
+            });
+        });
     }
 
     // Compare the reviewed values and commit any note under the same row lock.

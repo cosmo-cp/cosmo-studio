@@ -3,6 +3,9 @@ import type { Task, TaskListFilter, TaskCreateInput, TaskUpdateInput, TaskCommen
 import type { TaskApi } from 'contracts/contracts/task';
 
 export const taskApi: TaskApi = {
+    createPlan: (steps: TaskCreateInput[]) => {
+        return ipcRenderer.invoke('task:createPlan', steps);
+    },
     confirmReview: (requestId: string) => {
         return ipcRenderer.invoke('task:confirmReview', requestId);
     },

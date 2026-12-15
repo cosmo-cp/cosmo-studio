@@ -57,3 +57,5 @@ Run `pnpm --filter cosmo-desktop run test:e2e:power-mode` from the repository ro
 For the chat task smoke test, use a fresh database with the same Electron setup and run `node e2e/chat-task.mjs` from this workspace. The test adds an offline model fixture, checks cancellation and confirms one task.
 
 With Tasks enabled and full tool access, select a workspace in chat to list and inspect its registered tasks. Review title edits, instruction changes, comments or closure inline. Running and closed tasks are read-only. Reviews expire after ten minutes. See [chat task management](../../docs/specs/chat-task-management.md). Run `node e2e/manage-tasks.mjs` against a fresh isolated Electron session using the same CDP setup as the Power Mode smoke test. The script starts a local model fixture.
+
+Use the isolated manage-tasks Electron fixture to verify sequential execution. See [chat delegation](../../docs/specs/chat-delegation.md).

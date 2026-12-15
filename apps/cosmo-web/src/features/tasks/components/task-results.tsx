@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { UIMessage } from 'ai';
 import type { ChatTaskResult, Task } from 'core/dto';
 import { Button } from '@/components/ui/button';
+import { TaskOutcome } from './task-plan';
 import { useConfirmReviewMutation } from '../tasks-api';
 
 // Ignore unrelated stream metadata and never accept tool text as a review.
@@ -71,6 +72,9 @@ export function TaskResults({
                                     </Button>
                                 )}
                             </div>
+                            {!change && 'description' in task && task.status !== 'not_started' && (
+                                <TaskOutcome id={task.id} />
+                            )}
                             {'description' in task && (
                                 <p className="whitespace-pre-wrap text-muted-foreground">{task.description}</p>
                             )}

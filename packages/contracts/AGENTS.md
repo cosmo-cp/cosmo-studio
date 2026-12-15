@@ -28,3 +28,5 @@ Desktop preview, tree, and Git requests can carry a message ID scoped to the own
 Run `pnpm --filter contracts run lint` and `pnpm run typecheck` from the repository root. Exercise the contracts and preload clients with `pnpm --filter contracts run test` and `pnpm --filter cosmo-desktop exec vitest run preload/__tests__`. Add or update assertions for the changed API shape, argument forwarding, or wire format, and follow the repository verification workflow for code changes.
 
 Keep [chat task management](../../docs/specs/chat-task-management.md) scoped to the registered chat workspace. Tools can propose changes. Only an explicit confirmation may consume the server-held review ID. Preserve atomic version checks and keep execution separate.
+
+Generate createPlan from TaskController. Keep execution on its separate RPC. See [chat delegation](../../docs/specs/chat-delegation.md).

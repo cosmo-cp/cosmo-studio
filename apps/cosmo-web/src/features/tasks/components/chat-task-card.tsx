@@ -7,7 +7,13 @@ import type { AcpAgentView, ProviderWithModels } from 'core/dto';
 import { useCreateTaskMutation } from '../tasks-api';
 import { CreateTaskForm } from './create-task-dialog';
 
-export type ChatDraft = { requestId: string; title: string; description: string };
+import { TaskPlan } from './task-plan';
+export type ChatDraft = {
+    followUps?: { title: string; description: string; requestId: string }[];
+    requestId: string;
+    title: string;
+    description: string;
+};
 export const taskCommand = /^\/task(?:\s|$)/i;
 
 // Keep the fallback local even when the provider is unavailable.
@@ -63,6 +69,17 @@ export function ChatTaskCard({
     const [create, { isLoading }] = useCreateTaskMutation();
 
     const [failed, setFailed] = useState(false);
+    if (draft.followUps?.length)
+        return (
+            <TaskPlan
+                steps={[draft, ...draft.followUps]}
+                workspaceId={workspaceId}
+                choice={choice}
+                providers={providers}
+                agents={agents}
+                onClose={onClose}
+            />
+        );
     return (
         <section
             aria-label="Task review"

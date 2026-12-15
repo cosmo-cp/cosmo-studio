@@ -46,6 +46,7 @@ export function CreateTaskDialog({ open, onOpenChange, ...formProps }: CreateTas
 
 // Resolve the draft into the task API payload using the currently available choices.
 export function CreateTaskForm({
+    planStep,
     initial,
     onCancel,
     onSubmit,
@@ -54,6 +55,7 @@ export function CreateTaskForm({
     agents,
 }: Omit<CreateTaskDialogProps, 'open' | 'onOpenChange'> & {
     onCancel: () => void;
+    planStep?: string;
     initial?: { title: string; description: string; workspaceId: string | null; choice: string | null };
 }) {
     const { data: workspaces = [] } = useGetWorkspacesQuery();
@@ -121,9 +123,11 @@ export function CreateTaskForm({
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-col">
             {initial ? (
                 <div className="px-6 py-4">
-                    <h3 className="font-semibold">Review task</h3>
+                    <h3 className="font-semibold">{planStep ?? 'Review task'}</h3>
                     <p className="text-sm text-muted-foreground">
-                        This task will stay in Not started until you run it.
+                        {planStep
+                            ? 'Choose a saved workspace and worker. Nothing is saved until final review.'
+                            : 'This task will stay in Not started until you run it.'}
                     </p>
                 </div>
             ) : (
@@ -191,17 +195,19 @@ export function CreateTaskForm({
                             placeholder="Select workspace"
                         />
                     )}
-                    <Button
-                        type="button"
-                        variant="link"
-                        className="h-auto px-0"
-                        aria-expanded={useManualPath}
-                        onClick={() => {
-                            return setUseManualPath(!useManualPath);
-                        }}
-                    >
-                        {useManualPath ? 'Choose a saved workspace' : 'Enter a folder path'}
-                    </Button>
+                    {!planStep && (
+                        <Button
+                            type="button"
+                            variant="link"
+                            className="h-auto px-0"
+                            aria-expanded={useManualPath}
+                            onClick={() => {
+                                return setUseManualPath(!useManualPath);
+                            }}
+                        >
+                            {useManualPath ? 'Choose a saved workspace' : 'Enter a folder path'}
+                        </Button>
+                    )}
                 </fieldset>
 
                 <fieldset className="min-w-0">
@@ -235,7 +241,7 @@ export function CreateTaskForm({
                     Cancel
                 </Button>
                 <Button type="submit" disabled={!canSubmit} data-testid="submit-create-task">
-                    {isSubmitting ? 'Creating…' : 'Create task'}
+                    {planStep ? 'Continue' : isSubmitting ? 'Creating…' : 'Create task'}
                 </Button>
             </DialogFooter>
         </form>
