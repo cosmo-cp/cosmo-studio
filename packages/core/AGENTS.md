@@ -26,3 +26,5 @@ This guide applies to the `core` workspace. Follow the [repository guide](../../
 - Keep filesystem and path assertions portable across macOS, Windows, and Linux, including platform-specific permission behavior.
 
 Keep chat task proposals subject to the Tasks flag and persona permissions. Only a reviewed submission may save a task. Preserve the draft request UUID across retries and keep execution separate. See the chat task spec in the repository docs/specs directory.
+
+Keep [chat task management](../../docs/specs/chat-task-management.md) scoped to the registered chat workspace. Tools can propose changes. Only an explicit confirmation may consume the server-held review ID. Preserve atomic version checks and keep execution separate.

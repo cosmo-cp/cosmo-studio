@@ -45,3 +45,5 @@ Keep Power Mode outside the application shell and reuse `ChatView`, `HistoryPane
 - Check affected exports with `pnpm --filter cosmo-web run build:electron` and `pnpm --filter cosmo-web run build:http`. Run export builds sequentially because they write to the same `out/` directory.
 
 Keep chat task proposals subject to the Tasks flag and persona permissions. Only a reviewed submission may save a task. Preserve the draft request UUID across retries and keep execution separate. See the chat task spec in the repository docs/specs directory.
+
+Keep [chat task management](../../docs/specs/chat-task-management.md) scoped to the registered chat workspace. Tools can propose changes. Only an explicit confirmation may consume the server-held review ID. Preserve atomic version checks and keep execution separate.

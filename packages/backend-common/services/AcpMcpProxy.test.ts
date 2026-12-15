@@ -12,6 +12,8 @@ describe('ACP MCP filtering proxy', () => {
             const input = { title: 'Review', description: 'Check tests' };
             await client.callTool({ name: 'create_task', arguments: input });
             expect(draft).toHaveBeenCalledWith(input);
+            await client.callTool({ name: 'list_tasks', arguments: { status: 'done' } });
+            expect(draft).toHaveBeenCalledWith({ status: 'done' }, 'list_tasks');
         } finally {
             await client.close();
             proxy.close();

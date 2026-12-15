@@ -39,3 +39,5 @@ Run Git and filesystem integration tests on Windows, macOS, and Linux. Use nativ
 Run `pnpm --filter backend-common run test` and `pnpm --filter backend-common run lint` from the repository root. Run `pnpm run typecheck` and follow the repository verification workflow for code changes. Add controller tests for request validation and service tests for success, failure, and cancellation paths affected by the change. For API or streaming changes, cover the runtime entry points and generated clients as applicable.
 
 Keep chat task proposals subject to the Tasks flag and persona permissions. Only a reviewed submission may save a task. Preserve the draft request UUID across retries and keep execution separate. See the chat task spec in the repository docs/specs directory.
+
+Keep [chat task management](../../docs/specs/chat-task-management.md) scoped to the registered chat workspace. Tools can propose changes. Only an explicit confirmation may consume the server-held review ID. Preserve atomic version checks and keep execution separate.

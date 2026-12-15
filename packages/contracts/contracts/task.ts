@@ -9,6 +9,7 @@ import type {
 } from 'core/dto';
 
 export interface TaskApi {
+    confirmReview(requestId: string): Promise<Task>;
     list(filter?: TaskListFilter): Promise<Task[]>;
     get(id: string): Promise<TaskWithLinks | undefined>;
     create(input: TaskCreateInput): Promise<Task>;
