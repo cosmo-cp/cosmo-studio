@@ -67,7 +67,9 @@ describe('ChatStreamingService workspace coordination', () => {
     let mockGuardrailsService: Record<string, unknown>;
     let skills: { getAllSkills: ReturnType<typeof vi.fn> };
 
+    const readFlags = vi.fn();
     beforeEach(() => {
+        readFlags.mockResolvedValue({});
         vi.clearAllMocks();
 
         mockModelProviderService = {
@@ -130,6 +132,7 @@ describe('ChatStreamingService workspace coordination', () => {
             mockWorkspaceService as unknown as WorkspaceService,
             mockGuardrailsService as unknown as GuardrailsService,
             skills as never,
+            { getExperimentalFlags: readFlags } as never,
         );
     });
 
@@ -237,6 +240,39 @@ describe('ChatStreamingService workspace coordination', () => {
         );
     });
 
+    it('returns only a reviewed proposal for enabled chat turns', async () => {
+        readFlags.mockResolvedValue({ tasks: true });
+        mockModelProviderService.getModelProviderRegistry = vi.fn().mockResolvedValue({ languageModel: vi.fn() });
+        ai.convertToModelMessages.mockResolvedValueOnce([{ role: 'user', content: 'Hello' }]);
+        ai.streamText.mockReturnValue({ stream: 'mock-stream' });
+        await service.createMessageStream(
+            {
+                chatId: 'chat-1',
+                runtime: 'model',
+                modelIdentifier: 'p:m',
+                messages: [
+                    {
+                        id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1',
+                        role: 'user',
+                        parts: [{ type: 'text', text: 'Hello' }],
+                    },
+                ],
+            } as ChatSendMessageArgs,
+            new AbortController().signal,
+        );
+
+        const tool = ai.streamText.mock.calls.at(-1)?.[0].tools.create_task;
+        await tool.execute({ title: 'Fix', description: 'Repair', acceptanceCriteria: ['Tests pass'] });
+        await tool.execute({ title: 'Retry', description: 'Retry' });
+        const options = ai.toUIMessageStream.mock.calls.at(-1)?.[0] as unknown as { messageMetadata: () => unknown };
+        expect(options.messageMetadata()).toMatchObject({
+            taskDraft: {
+                title: 'Fix',
+                description: 'Repair\n\nAcceptance criteria\n- Tests pass',
+                requestId: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1',
+            },
+        });
+    });
     it('does not read or attach skills for a model chat', async () => {
         mockModelProviderService.getModelProviderRegistry = vi.fn().mockResolvedValue({ languageModel: vi.fn() });
         ai.convertToModelMessages.mockResolvedValueOnce([{ role: 'user', content: 'Hello' }]);

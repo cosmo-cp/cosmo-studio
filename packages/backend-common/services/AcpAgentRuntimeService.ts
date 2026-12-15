@@ -17,10 +17,12 @@ import { McpClientManager } from 'core/services/McpClientManager';
 import { McpServerService } from 'core/services/McpServerService';
 import { CORETYPES } from 'core/types/types';
 import { inject, injectable } from 'inversify';
+import type { DraftHandler } from './ChatTask';
 import { startAcpMcpProxy } from './AcpMcpProxy';
 import { isPathOverlapping } from './WorkspaceExecutionLockService';
 
 interface ACPProvider {
+    taskLease?: { handler?: DraftHandler };
     languageModel(modelId?: string, modeId?: string): LanguageModelV3;
     initSession(tools?: unknown): Promise<Record<string, unknown>>;
     authenticate(methodId?: string): Promise<void>;
@@ -86,6 +88,7 @@ export class AcpAgentRuntimeService {
         conversationId?: string,
         mcpServerIds?: string[] | null,
         selectedTools?: { serverId: string; name: string }[],
+        draft?: DraftHandler,
     ): Promise<ACPProvider> {
         const generation = this.generations.get(agentId) ?? 0;
         const agent = await this.acpAgentService.getRuntimeConfig(agentId);
@@ -120,7 +123,14 @@ export class AcpAgentRuntimeService {
             },
         };
         // A conversation owns its session history; concurrent turns get separate processes.
-        const key = JSON.stringify([agentId, conversationId ?? null, settings, permitted, [...proxiedServerIds]]);
+        const key = JSON.stringify([
+            agentId,
+            conversationId ?? null,
+            settings,
+            permitted,
+            [...proxiedServerIds],
+            Boolean(draft),
+        ]);
         if ((this.generations.get(agentId) ?? 0) !== generation) {
             throw new Error('ACP agent was removed while starting.');
         }
@@ -132,8 +142,15 @@ export class AcpAgentRuntimeService {
         let provider: ACPProvider;
         let active: Set<ACPProvider>;
         let remaining = availableServers;
+        let enableDraft =
+            Boolean(draft) &&
+            !remaining.some((server) => {
+                return server.name === 'cosmo_tasks';
+            });
         while (true) {
-            provider = entry?.provider ?? (await this.startProvider(settings, remaining, proxiedServerIds, permitted));
+            provider =
+                entry?.provider ??
+                (await this.startProvider(settings, remaining, proxiedServerIds, permitted, enableDraft));
             if ((this.generations.get(agentId) ?? 0) !== generation) {
                 provider.cleanup();
                 throw new Error('ACP agent was removed while starting.');
@@ -157,6 +174,10 @@ export class AcpAgentRuntimeService {
                     error instanceof Error
                         ? /MCP server ['"]([a-zA-Z0-9_-]+)['"] failed to initialize/i.exec(error.message)?.[1]
                         : undefined;
+                if (wasActive && !entry && enableDraft && failedName === 'cosmo_tasks') {
+                    enableDraft = false;
+                    continue;
+                }
                 const failedServer = remaining.find((server) => {
                     return server.name === failedName;
                 });
@@ -169,6 +190,7 @@ export class AcpAgentRuntimeService {
                 });
             }
         }
+        if (provider.taskLease) provider.taskLease.handler = draft;
         let released = false;
         return {
             languageModel: (modelId, modeId) => {
@@ -197,6 +219,7 @@ export class AcpAgentRuntimeService {
             cleanup: () => {
                 if (released) return;
                 released = true;
+                if (provider.taskLease) provider.taskLease.handler = undefined;
                 if (!active.delete(provider)) return;
                 if (active.size === 0) this.activeProviders.delete(agentId);
                 const timer = setTimeout(() => {
@@ -264,6 +287,7 @@ export class AcpAgentRuntimeService {
         servers: McpServer[],
         proxiedServerIds: ReadonlySet<string>,
         permitted?: { serverId: string; name: string }[],
+        enableDraft = false,
     ): Promise<ACPProvider> {
         const proxyIds = new Set(
             servers
@@ -274,7 +298,7 @@ export class AcpAgentRuntimeService {
                     return server.id;
                 }),
         );
-        if (proxyIds.size === 0) {
+        if (!enableDraft && proxyIds.size === 0) {
             return this.createProcessProvider({
                 ...settings,
                 session: {
@@ -285,31 +309,51 @@ export class AcpAgentRuntimeService {
                 },
             });
         }
+        const taskLease: { handler?: DraftHandler } = {};
         const proxy = await startAcpMcpProxy(
             this.mcpClientManager,
             permitted?.filter((tool) => {
                 return proxyIds.has(tool.serverId);
             }) ?? [],
             permitted === undefined ? proxyIds : undefined,
+            enableDraft
+                ? (input) => {
+                      if (!taskLease.handler) throw new Error('No active chat turn');
+                      return taskLease.handler(input);
+                  }
+                : undefined,
         );
         try {
             const raw = this.createProcessProvider({
                 ...settings,
                 session: {
                     ...settings.session,
-                    mcpServers: servers.map((server): ACPMcpServer => {
-                        if (!proxyIds.has(server.id)) return this.mapMcpServer(server);
-                        return {
-                            type: 'http',
-                            name: server.name,
-                            url: proxy.urlForServer(server.id),
-                            headers: [],
-                        };
-                    }),
+                    mcpServers: [
+                        ...(enableDraft
+                            ? [
+                                  {
+                                      type: 'http' as const,
+                                      name: 'cosmo_tasks',
+                                      url: proxy.urlForServer('cosmo-task'),
+                                      headers: [],
+                                  },
+                              ]
+                            : []),
+                        ...servers.map((server): ACPMcpServer => {
+                            if (!proxyIds.has(server.id)) return this.mapMcpServer(server);
+                            return {
+                                type: 'http',
+                                name: server.name,
+                                url: proxy.urlForServer(server.id),
+                                headers: [],
+                            };
+                        }),
+                    ],
                 },
             });
             let closed = false;
             return {
+                taskLease: taskLease,
                 languageModel: (modelId, modeId) => {
                     return raw.languageModel(modelId, modeId);
                 },

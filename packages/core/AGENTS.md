@@ -24,3 +24,5 @@ This guide applies to the `core` workspace. Follow the [repository guide](../../
 - For repository tests that exercise queries or constraints, use `createTestDb()` in `test-utils/testDb.ts` and close the database after the test. It applies the checked-in migrations to in-memory PGlite.
 - Cover domain edge cases and failed writes. Stub network and platform dependencies in service tests. Follow the repository-wide checks before landing code changes.
 - Keep filesystem and path assertions portable across macOS, Windows, and Linux, including platform-specific permission behavior.
+
+Keep chat task proposals subject to the Tasks flag and persona permissions. Only a reviewed submission may save a task. Preserve the draft request UUID across retries and keep execution separate. See the chat task spec in the repository docs/specs directory.

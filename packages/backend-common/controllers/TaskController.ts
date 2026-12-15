@@ -25,9 +25,10 @@ const taskListFilterSchema = z.object({
 });
 
 const taskCreateSchema = z
-    .object({
-        title: z.string().min(1),
-        description: z.string().min(1),
+    .strictObject({
+        requestId: z.uuid().optional(),
+        title: z.string().trim().min(1),
+        description: z.string().trim().min(1),
         workspacePath: z.string().optional(),
         workspaceId: z.string().uuid().optional().nullable(),
         runtime: z.enum(['model', 'agent']).optional(),

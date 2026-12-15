@@ -28,6 +28,19 @@ describe('TaskRepository', () => {
         await testDb.db.delete(task);
     });
 
+    it('deduplicates concurrent confirmations and rejects changed intent', async () => {
+        const input = {
+            requestId: crypto.randomUUID(),
+            title: 'Review',
+            description: 'Review changes',
+            workspacePath: '/example',
+        };
+        const [first, second] = await Promise.all([repository.create(input), repository.create(input)]);
+        expect(first).toEqual(second);
+        expect(first.status).toBe('not_started');
+        expect(await repository.list()).toHaveLength(1);
+        await expect(repository.create({ ...input, title: 'Other' })).rejects.toThrow('already used');
+    });
     it('creates a task with defaults and timestamps', async () => {
         const created = await repository.create({
             title: 'Build Feature',
