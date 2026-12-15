@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { LanguageModelV4Middleware } from '@ai-sdk/provider';
 import {
     GuardrailsEngine,
@@ -43,8 +44,14 @@ const DEFAULT_CONFIG: Omit<GuardrailsConfigView, 'id' | 'createdAt' | 'updatedAt
     secretMode: 'block',
 };
 
+type CachedEvaluation = Omit<GuardrailsEvaluateResult, 'originalText'>;
+const MAX_CACHED_EVALUATIONS = 512;
+const MAX_CACHED_REDACTED_LENGTH = 16_384;
+
 @injectable()
 export class GuardrailsService {
+    private readonly evaluations = new Map<string, Promise<CachedEvaluation>>();
+
     constructor(
         @inject(CORETYPES.GuardrailsConfigRepository)
         private readonly repository: GuardrailsConfigRepository,
@@ -87,6 +94,7 @@ export class GuardrailsService {
      */
     public async saveConfig(input: GuardrailsConfigSaveInput): Promise<GuardrailsConfigView> {
         const updated = await this.repository.save(input);
+        this.evaluations.clear();
         return {
             id: updated.id,
             createdAt: new Date(updated.createdAt),
@@ -109,11 +117,11 @@ export class GuardrailsService {
      * Builds a configured GuardrailsEngine instance based on current settings.
      */
     public async createEngine(overrideConfig?: Partial<GuardrailsConfigView>): Promise<GuardrailsEngine> {
-        const config = {
-            ...(await this.getConfig()),
-            ...overrideConfig,
-        };
+        return this.buildEngine({ ...(await this.getConfig()), ...overrideConfig });
+    }
 
+    // Use the same policy snapshot for the cache key and evaluation.
+    private buildEngine(config: GuardrailsConfigSaveInput): GuardrailsEngine {
         const guards: Guard[] = [];
 
         if (config.enabled) {
@@ -168,7 +176,7 @@ export class GuardrailsService {
      * Useful for testing and interactive playgrounds.
      */
     public async evaluateText(text: string, role = 'user'): Promise<GuardrailsEvaluateResult> {
-        const config = await this.getConfig();
+        const { id: _id, createdAt: _createdAt, updatedAt: _updatedAt, ...config } = await this.getConfig();
         if (!config.enabled) {
             return {
                 passed: true,
@@ -180,7 +188,52 @@ export class GuardrailsService {
             };
         }
 
-        const engine = await this.createEngine(config);
+        // Hash exact UTF-16 code units so distinct strings with unpaired surrogates stay distinct.
+        const key = createHash('sha256')
+            .update(JSON.stringify([config, role]))
+            .update('\0')
+            .update(text, 'utf16le')
+            .digest('hex');
+        const cached = this.evaluations.get(key);
+        const evaluation = cached ?? this.runEvaluation(text, role, config);
+        if (cached) this.evaluations.delete(key);
+        this.evaluations.set(key, evaluation);
+        if (this.evaluations.size > MAX_CACHED_EVALUATIONS) {
+            const oldest = this.evaluations.keys().next();
+            if (!oldest.done) this.evaluations.delete(oldest.value);
+        }
+
+        let result: CachedEvaluation | undefined;
+        try {
+            result = await evaluation;
+            return {
+                ...result,
+                originalText: text,
+                sanitizedText: result.sanitizedText ?? text,
+                violations: result.violations.map((finding) => {
+                    return { ...finding };
+                }),
+            };
+        } finally {
+            // Discard failures and large redactions. A blocked result can still contain sensitive text.
+            if (
+                (!result ||
+                    (result.redacted && result.blocked) ||
+                    (result.sanitizedText?.length ?? 0) > MAX_CACHED_REDACTED_LENGTH) &&
+                this.evaluations.get(key) === evaluation
+            ) {
+                this.evaluations.delete(key);
+            }
+        }
+    }
+
+    // Store only findings and changed text. Callers supply the original text on every lookup.
+    private async runEvaluation(
+        text: string,
+        role: string,
+        config: GuardrailsConfigSaveInput,
+    ): Promise<CachedEvaluation> {
+        const engine = this.buildEngine(config);
         const result = await engine.run([{ role: role, content: text }]);
 
         const violations: GuardrailFinding[] = [];
@@ -217,8 +270,7 @@ export class GuardrailsService {
             blocked: blocked,
             redacted: redacted,
             violations: violations,
-            sanitizedText: sanitizedText,
-            originalText: text,
+            sanitizedText: redacted ? sanitizedText : undefined,
         };
     }
 

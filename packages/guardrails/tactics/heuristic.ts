@@ -39,65 +39,118 @@ export function compareBigrams(first: string, second: string): number {
 }
 
 export interface HeuristicEvaluationResult {
-    score: number;
     passed: boolean;
-    reason?: string;
-    bestKeyword?: string;
-    bestSubstring?: string;
+    reason: string;
+}
+
+const BIGRAM_WEIGHT = 1 / 10;
+const TIME_SLICE_MS = 8;
+
+// Let Electron and the HTTP server process queued work during a long scan.
+async function nextTimeSlice(): Promise<number> {
+    await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0);
+    });
+    return performance.now() + TIME_SLICE_MS;
 }
 
 /**
- * Evaluates an input string against a set of keywords using sliding-window token overlap
- * and bigram similarity matching (in-process).
+ * Finds the highest-scoring violation. Windows whose score cannot reach the threshold
+ * can be skipped because a passing result does not report a score.
  */
-export function evaluateHeuristic(input: string, keywords: string[], threshold: number): HeuristicEvaluationResult {
+export async function evaluateHeuristic(
+    input: string,
+    keywords: string[],
+    threshold: number,
+): Promise<HeuristicEvaluationResult> {
     const normalizedInput = normalizeString(input);
     if (!normalizedInput) {
-        return { score: 0, passed: true, reason: 'No content to evaluate' };
+        return { passed: true, reason: 'No content to evaluate' };
     }
 
     const inputTokens = normalizedInput.split(' ');
+    const tokenPositions = new Map<string, number[]>();
+    const compactOffsets = [0];
+    for (const [position, token] of inputTokens.entries()) {
+        const positions = tokenPositions.get(token);
+        if (positions) {
+            positions.push(position);
+        } else {
+            tokenPositions.set(token, [position]);
+        }
+        compactOffsets.push(compactOffsets[position] + token.length);
+    }
+
     let highestScore = 0;
     let bestKeyword = '';
-    let bestSubstring = '';
+    let deadline = performance.now() + TIME_SLICE_MS;
+    let windowsChecked = 0;
+    const matchesByStart = new Uint32Array(inputTokens.length);
+    const candidateStarts = new Uint32Array(inputTokens.length);
 
     for (const keyword of keywords) {
-        const normalizedKeyword = normalizeString(keyword);
-        const keywordTokens = normalizedKeyword.split(' ');
-        const n = keywordTokens.length;
+        if (performance.now() >= deadline) {
+            deadline = await nextTimeSlice();
+        }
 
-        for (let i = 0; i <= inputTokens.length - n; i++) {
-            const tokens = inputTokens.slice(i, i + n);
-            const candidate = tokens.join(' ');
-            const similarityScore = compareBigrams(normalizedKeyword, candidate);
+        const keywordTokens = normalizeString(keyword).split(' ');
+        const compactKeyword = keywordTokens.join('');
+        const tokenCount = keywordTokens.length;
+        const lastStart = inputTokens.length - tokenCount;
+        if (lastStart < 0) continue;
 
-            let matchedWordsCount = 0;
-            for (let j = 0; j < n; j++) {
-                if (tokens[j] === keywordTokens[j]) {
-                    matchedWordsCount++;
+        // Visit only the input positions that can align with a keyword token.
+        let candidateCount = 0;
+        for (const [offset, token] of keywordTokens.entries()) {
+            for (const position of tokenPositions.get(token) ?? []) {
+                const start = position - offset;
+                if (start < 0 || start > lastStart) continue;
+                if (matchesByStart[start] === 0) {
+                    candidateStarts[candidateCount++] = start;
                 }
+                matchesByStart[start]++;
+            }
+        }
+
+        // With no aligned words, bigram similarity alone contributes at most 0.1.
+        const includeZeroMatches = threshold <= BIGRAM_WEIGHT && highestScore < BIGRAM_WEIGHT;
+        const windowCount = includeZeroMatches ? lastStart + 1 : candidateCount;
+        for (let index = 0; index < windowCount; index++) {
+            if (++windowsChecked % 1024 === 0 && performance.now() >= deadline) {
+                deadline = await nextTimeSlice();
             }
 
-            const maxMatchedWords = 5;
-            const baseScore = matchedWordsCount > 0 ? 0.5 + 0.5 * Math.min(matchedWordsCount / maxMatchedWords, 1) : 0;
-            const adjustedScore = baseScore + similarityScore * (1 / (maxMatchedWords * 2));
+            const start = includeZeroMatches ? index : candidateStarts[index];
+            const matchedWords = matchesByStart[start];
+            matchesByStart[start] = 0;
+            const baseScore = matchedWords > 0 ? 0.5 + 0.5 * Math.min(matchedWords / 5, 1) : 0;
+            const end = start + tokenCount;
+            const candidateLength = compactOffsets[end] - compactOffsets[start];
+            const keywordLength = compactKeyword.length;
+            // Two strings cannot share more bigrams than the shorter string contains.
+            const maxSimilarity =
+                candidateLength === keywordLength
+                    ? 1
+                    : candidateLength < 2 || keywordLength < 2
+                      ? 0
+                      : (2 * (Math.min(candidateLength, keywordLength) - 1)) / (candidateLength + keywordLength - 2);
+            const maxScore = baseScore + BIGRAM_WEIGHT * maxSimilarity;
+            if (maxScore < threshold || maxScore <= highestScore) continue;
 
-            if (adjustedScore > highestScore) {
-                highestScore = adjustedScore;
-                bestKeyword = keyword;
-                bestSubstring = candidate;
-            }
+            const similarity = compareBigrams(compactKeyword, inputTokens.slice(start, end).join(''));
+            const score = baseScore + BIGRAM_WEIGHT * similarity;
+            if (score <= highestScore) continue;
+
+            highestScore = score;
+            bestKeyword = keyword;
         }
     }
 
     const passed = highestScore < threshold;
     return {
-        score: highestScore,
         passed: passed,
         reason: passed
             ? 'No violation detected'
             : `Fuzzy similarity score (${highestScore.toFixed(2)}) exceeded threshold (${threshold}) for pattern "${bestKeyword}"`,
-        bestKeyword: bestKeyword,
-        bestSubstring: bestSubstring,
     };
 }

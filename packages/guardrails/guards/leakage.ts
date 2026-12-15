@@ -69,7 +69,7 @@ export function leakageGuard(opts: GuardBaseOptions = {}, extra: LeakageGuardExt
             const evalResult =
                 mode === 'pattern'
                     ? evaluatePattern(input, LeakingPatterns, threshold)
-                    : evaluateHeuristic(input, LeakingKeywords, threshold);
+                    : await evaluateHeuristic(input, LeakingKeywords, threshold);
 
             results.push({
                 guardId: 'leakage',

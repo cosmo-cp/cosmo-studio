@@ -207,6 +207,7 @@ describe('MultimodalInput', () => {
         fireEvent.change(screen.getByTestId('task-workspace-input'), { target: { value: '/example' } });
         await user.click(screen.getByTestId('submit-create-task'));
         expect(await screen.findByText('View task')).toHaveAttribute('href', '/tasks?task=saved');
+        expect(screen.queryByTestId('task-title-input')).not.toBeInTheDocument();
         expect(create).toHaveBeenCalledWith(
             expect.objectContaining({
                 title: 'Reviewed',
