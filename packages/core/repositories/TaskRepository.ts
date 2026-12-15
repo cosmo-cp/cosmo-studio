@@ -69,15 +69,29 @@ export class TaskRepository {
     // Persist newly submitted user tasks ready for agent assignment or manual dispatch.
     public async create(data: TaskCreateInput): Promise<Task> {
         const now = new Date();
-        const [createdTask] = await this.db
-            .insert(task)
-            .values({
-                ...data,
-                createdAt: now,
-                updatedAt: now,
-            })
-            .returning();
-        return createdTask;
+        const { requestId, ...fields } = data;
+        const insert = this.db.insert(task).values({
+            ...fields,
+            ...(requestId && { id: requestId }),
+            createdAt: now,
+            updatedAt: now,
+        });
+        const [createdTask] = await (requestId ? insert.onConflictDoNothing({ target: task.id }) : insert).returning();
+        if (createdTask || !requestId) return createdTask;
+        const saved = await this.getById(requestId);
+        if (
+            !saved ||
+            saved.title !== fields.title ||
+            saved.description !== fields.description ||
+            saved.workspacePath !== fields.workspacePath ||
+            saved.workspaceId !== (fields.workspaceId ?? null) ||
+            saved.runtime !== (fields.runtime ?? 'model') ||
+            saved.agentId !== (fields.agentId ?? null) ||
+            saved.provider !== (fields.provider ?? null) ||
+            saved.modelId !== (fields.modelId ?? null)
+        )
+            throw new Error('Task request already used for different content.');
+        return saved;
     }
 
     // Modify task attributes, workspace target, or downstream pointers while refreshing timestamp.

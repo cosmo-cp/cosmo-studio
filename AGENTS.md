@@ -49,6 +49,8 @@ For schema changes, run `pnpm --filter core run db:generate` and `pnpm --filter 
 - Use the existing shadcn/Radix primitives, Tailwind v4 semantic tokens, `next-themes`, and `lucide-react` icons. Follow the sidebar, content header, and card patterns. Use semantic theme colors and safe Markdown rendering. Sanitize content before any use of `dangerouslySetInnerHTML`.
 - Check narrow layouts, light and dark contrast, keyboard access, and visible focus. Give icon-only controls accessible names and tooltips. Pair color with text or icons. Keep overflowing content scrollable within its intended container.
 
+Keep review screenshots outside the repository.
+
 ## Development and verification
 
 Cosmo Studio supports Windows, macOS, and Linux. Write application code, scripts, and tests to work on all three. Use platform-aware filesystem paths and process APIs. Account for OS differences such as line endings, executable resolution, and file locking when they affect behavior or assertions.
@@ -68,3 +70,5 @@ Declare build-affecting environment variables and cross-workspace inputs in `tur
 - Reuse existing logic and contracts, keep functions focused, and add a short comment before each method explaining why it exists.
 - Use the desktop and renderer `electron-log` scopes and `getCoreLogger()` in shared code. Log startup, DB migrations, IPC boundaries, and stream start, end, and errors with stable IDs such as `chatId` or `providerId`. Keep secrets and sensitive prompts out of logs.
 - Update affected workspace READMEs when architecture, flows, boundaries, or setup change. Record cross-workspace decisions in `docs/` and keep the root README current for setup and releases. Prefer official dependency documentation when changing behavior.
+
+Keep chat task proposals subject to the Tasks flag and persona permissions. Only a reviewed submission may save a task. Preserve the draft request UUID across retries and keep execution separate. See the chat task spec in the repository docs/specs directory.

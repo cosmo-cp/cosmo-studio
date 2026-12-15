@@ -29,3 +29,7 @@ From the repository root, use `pnpm run dev` to open the Electron app or `pnpm r
 ## Refresh provider logos
 
 Run `pnpm --filter cosmo-web run download-provider-logos` from the repository root to download SVGs from models.dev into `public/providers/`. An optional output directory argument is resolved relative to the Cosmo Web workspace unless given as an absolute path.
+
+## Chat tasks
+
+Enable experimental Tasks and use an unrestricted chat. Ask a tool-capable model or HTTP MCP agent to create a task, or type `/task` followed by instructions. A bare command uses the latest message locally. Review the workspace, runtime and instructions before saving. Drafts are temporary. Confirming retries with the same request UUID creates one task and never starts execution.

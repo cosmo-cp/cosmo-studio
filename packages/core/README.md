@@ -35,3 +35,7 @@ Each backend process keeps up to 512 results in memory and evicts the least rece
 The tests verify reuse across the chat input check and middleware, policy changes, redaction, retry, and eviction. [GuardrailsService.test.ts](services/GuardrailsService.test.ts)
 
 For development conventions and verification commands, see the [Core development guide](AGENTS.md).
+
+## Chat tasks
+
+Enable experimental Tasks and use an unrestricted chat. Ask a tool-capable model or HTTP MCP agent to create a task, or type `/task` followed by instructions. A bare command uses the latest message locally. Review the workspace, runtime and instructions before saving. Drafts are temporary. Confirming retries with the same request UUID creates one task and never starts execution.

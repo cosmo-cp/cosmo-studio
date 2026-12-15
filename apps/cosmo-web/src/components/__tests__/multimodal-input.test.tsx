@@ -150,6 +150,71 @@ describe('MultimodalInput', () => {
         expect(screen.getByText('No personas available.')).toBeInTheDocument();
     });
 
+    it('keeps a dismissed assistant task hidden after cancelling and saving local drafts', async () => {
+        const user = userEvent.setup();
+        const send = vi.fn();
+        const create = vi.fn().mockResolvedValue({ id: 'saved', title: 'Reviewed' });
+        const getProvidersWithModels = vi.fn().mockResolvedValue([buildProvider()]);
+        render(
+            <TooltipProvider>
+                <StoreProvider
+                    appDataSource={createMockAppDataSource({
+                        task: { create: create },
+                        modelProvider: { getProvidersWithModels: getProvidersWithModels },
+                    })}
+                >
+                    <MultimodalInput
+                        chat={buildChat({ selectedProvider: null, selectedModelId: null })}
+                        messages={[
+                            {
+                                id: 'reply',
+                                role: 'assistant',
+                                parts: [],
+                                metadata: {
+                                    taskDraft: {
+                                        requestId: crypto.randomUUID(),
+                                        title: 'Assistant proposal',
+                                        description: 'Earlier request',
+                                    },
+                                },
+                            },
+                        ]}
+                        status="ready"
+                        sendMessage={send}
+                        onModelChange={vi.fn()}
+                        onAgentChange={vi.fn()}
+                        onPersonaChange={vi.fn()}
+                        onWebSearchChange={vi.fn()}
+                        selectedWebSearchOptionId={WEB_SEARCH_NONE_OPTION_ID}
+                    />
+                </StoreProvider>
+            </TooltipProvider>,
+        );
+
+        expect(await screen.findByTestId('task-title-input')).toHaveValue('Assistant proposal');
+        await user.click(screen.getByRole('button', { name: 'Cancel' }));
+        const input = screen.getByRole('textbox');
+        await user.type(input, '/task First{Enter}');
+        await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+        expect(screen.queryByTestId('task-title-input')).not.toBeInTheDocument();
+        expect(create).not.toHaveBeenCalled();
+        await user.type(input, '/task Review changes{Enter}');
+        const title = await screen.findByTestId('task-title-input');
+        await user.clear(title);
+        await user.type(title, 'Reviewed');
+        await user.click(screen.getByText('Enter a folder path'));
+        await user.type(screen.getByTestId('task-workspace-input'), '/example');
+        await user.click(screen.getByTestId('submit-create-task'));
+        expect(await screen.findByText('View task')).toHaveAttribute('href', '/tasks?task=saved');
+        expect(create).toHaveBeenCalledWith(
+            expect.objectContaining({
+                title: 'Reviewed',
+                description: 'Review changes',
+                requestId: expect.any(String),
+            }),
+        );
+        expect(send).not.toHaveBeenCalled();
+    });
     it('offers to add a provider when none have been configured', async () => {
         const user = userEvent.setup();
         const getProvidersWithModels = vi.fn().mockResolvedValue([]);
