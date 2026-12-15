@@ -194,18 +194,20 @@ describe('MultimodalInput', () => {
         expect(await screen.findByTestId('task-title-input')).toHaveValue('Assistant proposal');
         await user.click(screen.getByRole('button', { name: 'Cancel' }));
         const input = screen.getByRole('textbox');
-        await user.type(input, '/task First{Enter}');
+        fireEvent.change(input, { target: { value: '/task First' } });
+        await user.type(input, '{Enter}');
         await user.click(await screen.findByRole('button', { name: 'Cancel' }));
         expect(screen.queryByTestId('task-title-input')).not.toBeInTheDocument();
         expect(create).not.toHaveBeenCalled();
-        await user.type(input, '/task Review changes{Enter}');
+        fireEvent.change(input, { target: { value: '/task Review changes' } });
+        await user.type(input, '{Enter}');
         const title = await screen.findByTestId('task-title-input');
-        await user.clear(title);
-        await user.type(title, 'Reviewed');
+        fireEvent.change(title, { target: { value: 'Reviewed' } });
         await user.click(screen.getByText('Enter a folder path'));
-        await user.type(screen.getByTestId('task-workspace-input'), '/example');
+        fireEvent.change(screen.getByTestId('task-workspace-input'), { target: { value: '/example' } });
         await user.click(screen.getByTestId('submit-create-task'));
         expect(await screen.findByText('View task')).toHaveAttribute('href', '/tasks?task=saved');
+        expect(screen.queryByTestId('task-title-input')).not.toBeInTheDocument();
         expect(create).toHaveBeenCalledWith(
             expect.objectContaining({
                 title: 'Reviewed',
