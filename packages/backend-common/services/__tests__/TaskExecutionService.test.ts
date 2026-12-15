@@ -88,6 +88,7 @@ describe('TaskExecutionService', () => {
             linkTasks: vi.fn(),
             unlinkTasks: vi.fn(),
             updateStatus: vi.fn(),
+            createPlan: vi.fn(),
             listByStatus: vi.fn(),
         };
 

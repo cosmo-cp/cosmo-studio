@@ -74,3 +74,5 @@ Declare build-affecting environment variables and cross-workspace inputs in `tur
 Keep chat task proposals subject to the Tasks flag and persona permissions. Only a reviewed submission may save a task. Preserve the draft request UUID across retries and keep execution separate. See the chat task spec in the repository docs/specs directory.
 
 Keep [chat task management](./docs/specs/chat-task-management.md) scoped to the registered chat workspace. Tools can propose changes. Only an explicit confirmation may consume the server-held review ID. Preserve atomic version checks and keep execution separate.
+
+Keep plan creation atomic and start execution only on a separate explicit action. See [chat delegation](./docs/specs/chat-delegation.md).

@@ -15,3 +15,18 @@ it('forwards only the review UUID to the task controller', async () => {
         vi.unstubAllGlobals();
     }
 });
+
+it('sends the ordered plan as a single RPC argument', async () => {
+    const steps = ['Audit', 'Verify'].map((title) => {
+        return { title: title, description: title, workspacePath: '/studio', requestId: crypto.randomUUID() };
+    });
+    const fetch = vi.fn().mockResolvedValue(new Response(stringify({ ok: true, result: [] })));
+    vi.stubGlobal('fetch', fetch);
+    try {
+        await taskHttpApi.createPlan(steps);
+        expect(fetch.mock.calls[0][0]).toContain('/rpc/task/createPlan');
+        expect(parse(fetch.mock.calls[0][1].body)).toEqual({ args: [steps] });
+    } finally {
+        vi.unstubAllGlobals();
+    }
+});

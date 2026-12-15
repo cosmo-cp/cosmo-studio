@@ -41,3 +41,5 @@ Run `pnpm --filter backend-common run test` and `pnpm --filter backend-common ru
 Keep chat task proposals subject to the Tasks flag and persona permissions. Only a reviewed submission may save a task. Preserve the draft request UUID across retries and keep execution separate. See the chat task spec in the repository docs/specs directory.
 
 Keep [chat task management](../../docs/specs/chat-task-management.md) scoped to the registered chat workspace. Tools can propose changes. Only an explicit confirmation may consume the server-held review ID. Preserve atomic version checks and keep execution separate.
+
+Only accept text steps from chat tools. Use the existing success-only handoff for execution. See [chat delegation](../../docs/specs/chat-delegation.md).
