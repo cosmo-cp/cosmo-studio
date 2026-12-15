@@ -25,12 +25,14 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 // biome-ignore lint/correctness/noUnresolvedImports: The SDK exposes this path through conditional package exports.
 import { CallToolRequestSchema, ListToolsRequestSchema, McpError, ErrorCode } from '@modelcontextprotocol/sdk/types.js';
+import { taskClient, type DraftHandler } from './ChatTask';
 import type { McpClientManager } from 'core/services/McpClientManager';
 
 export async function startAcpMcpProxy(
     manager: McpClientManager,
     selections: { serverId: string; name: string }[],
     unrestrictedServerIds: ReadonlySet<string> = new Set(),
+    draft?: DraftHandler,
 ): Promise<{
     urlForServer: (serverId: string) => string;
     close: () => void;
@@ -53,8 +55,9 @@ export async function startAcpMcpProxy(
             return;
         }
         const names = allowed.get(serverId);
-        const client = manager.getClient(serverId);
-        if ((!names && !unrestrictedServerIds.has(serverId)) || !client || request.method !== 'POST') {
+        const builtin = serverId === 'cosmo-task' && draft;
+        const client = builtin ? taskClient(builtin) : manager.getClient(serverId);
+        if ((!builtin && !names && !unrestrictedServerIds.has(serverId)) || !client || request.method !== 'POST') {
             response.writeHead(404).end();
             return;
         }

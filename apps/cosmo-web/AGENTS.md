@@ -43,3 +43,5 @@ Keep Power Mode outside the application shell and reuse `ChatView`, `HistoryPane
 - Run `pnpm run dev` for the desktop flow or `pnpm run dev:http` for the browser flow. Check changed routes, keyboard access, and layout at narrow widths. Add Playwright Electron coverage for success and failure paths of critical flows.
 - Run `pnpm --filter cosmo-web run dev` from the root to start the Electron-mode renderer on its own.
 - Check affected exports with `pnpm --filter cosmo-web run build:electron` and `pnpm --filter cosmo-web run build:http`. Run export builds sequentially because they write to the same `out/` directory.
+
+Keep chat task proposals subject to the Tasks flag and persona permissions. Only a reviewed submission may save a task. Preserve the draft request UUID across retries and keep execution separate. See the chat task spec in the repository docs/specs directory.

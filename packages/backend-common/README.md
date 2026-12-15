@@ -47,3 +47,7 @@ Workspace execution leases default to exclusive access. A workspace can opt into
 Chat turns save the selected workspace path with their messages. Desktop file links use that saved workspace when previewed from the conversation. The workspace tree and live Git changes follow the chat's current selection.
 
 The renderer generates each user message's UUID. The backend stores that UUID as the message ID and keeps the original user message and workspace snapshot when the message is retried.
+
+## Chat tasks
+
+Enable experimental Tasks and use an unrestricted chat. Ask a tool-capable model or HTTP MCP agent to create a task, or type `/task` followed by instructions. A bare command uses the latest message locally. Review the workspace, runtime and instructions before saving. Drafts are temporary. Confirming retries with the same request UUID creates one task and never starts execution.

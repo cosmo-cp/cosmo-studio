@@ -318,7 +318,7 @@ export type TaskInsert = InferInsertModel<typeof task>;
 export type TaskCreateInput = Omit<
     TaskInsert,
     'id' | 'createdAt' | 'updatedAt' | 'closedAt' | 'nextTaskId' | TenantAuditFields
->;
+> & { requestId?: string };
 export type TaskUpdateInput = Partial<Omit<TaskInsert, 'id' | 'createdAt' | 'updatedAt' | TenantAuditFields>>;
 
 export interface TaskWithLinks extends Task {

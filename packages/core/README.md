@@ -27,3 +27,7 @@ The [shared backend](../backend-common/README.md) connects Core to app requests 
 Registry binary installations live under `~/.cosmo-studio/acp-agents/<agent_name>-<version>/`. Names are sanitized for portable paths, and an installation marker identifies the downloaded distribution for reuse and removal. Uninstall also recognizes the previous `agent-<random>` directory format when it is referenced by an agent record. The Electron and HTTP runtimes share this directory even though their databases are separate.
 
 For development conventions and verification commands, see the [Core development guide](AGENTS.md).
+
+## Chat tasks
+
+Enable experimental Tasks and use an unrestricted chat. Ask a tool-capable model or HTTP MCP agent to create a task, or type `/task` followed by instructions. A bare command uses the latest message locally. Review the workspace, runtime and instructions before saving. Drafts are temporary. Confirming retries with the same request UUID creates one task and never starts execution.

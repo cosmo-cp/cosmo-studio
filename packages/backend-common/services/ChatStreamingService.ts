@@ -39,6 +39,9 @@ import { AcpAgentRuntimeService } from './AcpAgentRuntimeService';
 import { buildAgentSkillInstructions } from './agentSkillInstructions';
 import { captureAgentWorkspace } from './agent-workspace-changes';
 import { ChatRunRegistry } from './ChatRunRegistry';
+import { UserProfileService } from 'core/services/UserProfileService';
+import { evaluateExperimentalFlags } from '../flags/experimental';
+import { taskInput, taskInstructions, taskProposal, type DraftHandler } from './ChatTask';
 import { createExaWebSearchTool } from './ExaWebSearchTool';
 import { WorkspaceExecutionLockService } from './WorkspaceExecutionLockService';
 
@@ -81,6 +84,7 @@ export class ChatStreamingService {
         private readonly guardrailsService: GuardrailsService,
         @inject(CORETYPES.SkillService)
         private readonly skillService: SkillService,
+        @inject(CORETYPES.UserProfileService) private readonly profile: UserProfileService,
     ) {}
 
     // Build the model response stream once so Electron IPC and HTTP can deliver it differently.
@@ -190,6 +194,17 @@ export class ChatStreamingService {
             await this.chatService.updateSelectedWorkspaceForChat(args.chatId, targetWorkspaceId);
         }
 
+        const allowed = persona ? persona.toolAccessMode === 'all' : !args.personaId && !args.personaName;
+        const proposal =
+            allowed &&
+            lastUserMsg.role === 'user' &&
+            (
+                await evaluateExperimentalFlags(() => {
+                    return this.profile.getExperimentalFlags();
+                })
+            ).tasks
+                ? taskProposal(lastUserMsg.id)
+                : undefined;
         const streamConfig =
             runtime === 'agent'
                 ? await this.buildAcpAgentStreamConfig(
@@ -202,9 +217,24 @@ export class ChatStreamingService {
                       args.mcpTools,
                       args.agentThoughtLevel,
                       args.agentModel,
+                      args.chatId,
+                      proposal?.execute,
                   )
                 : await this.buildModelStreamConfig(modelIdentifier!, persona, args.mcpTools, args.reasoningEffort);
 
+        if (proposal && runtime === 'model') {
+            streamConfig.tools = {
+                ...streamConfig.tools,
+                create_task: {
+                    description: taskInstructions,
+                    inputSchema: taskInput,
+                    execute: async (input: unknown) => {
+                        return proposal.execute(input);
+                    },
+                },
+            };
+            streamConfig.hasTools = true;
+        }
         const compareWorkspace = streamConfig.workspacePath
             ? await captureAgentWorkspace(streamConfig.workspacePath)
             : undefined;
@@ -319,6 +349,7 @@ export class ChatStreamingService {
             messageMetadata: () => {
                 return {
                     modelId: persistedModelIdentifier,
+                    ...(proposal?.draft && { taskDraft: proposal.draft }),
                     ...(persona?.name && { personaName: persona.name }),
                     ...(changedFiles?.length && { changedFiles: summarizeAgentFileChanges(changedFiles) }),
                 };
@@ -410,6 +441,7 @@ export class ChatStreamingService {
         thoughtLevel?: ChatSendMessageArgs['agentThoughtLevel'],
         agentModel?: ChatSendMessageArgs['agentModel'],
         leaseOwnerId = chatId,
+        draft?: DraftHandler,
     ): Promise<ChatStreamConfig> {
         let canonicalPath = workspace?.canonicalPath ?? (cwd || null);
         let allowConcurrent = workspace?.allowConcurrentSessions ?? false;
@@ -441,6 +473,7 @@ export class ChatStreamingService {
                           : []
                     : null,
                 selectedTools,
+                ...(draft ? [draft] : []),
             );
             if (agentModel) await this.acpAgentRuntimeService.setModelOption(provider, agentModel);
             if (thoughtLevel) await this.acpAgentRuntimeService.setThoughtOption(provider, thoughtLevel);

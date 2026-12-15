@@ -103,6 +103,19 @@ describe('TaskController', () => {
     });
 
     describe('create', () => {
+        it('rejects invalid request IDs and task ownership or execution fields', async () => {
+            for (const extra of [{ requestId: 'bad' }, { userId: crypto.randomUUID() }, { status: 'in_progress' }]) {
+                await expect(
+                    controller.create({
+                        title: 'Test',
+                        description: 'Check',
+                        workspacePath: '/test',
+                        ...extra,
+                    } as never),
+                ).rejects.toThrow();
+            }
+            expect(taskService.create).not.toHaveBeenCalled();
+        });
         it('validates input and creates task', async () => {
             const input: TaskCreateInput = {
                 title: 'New task',

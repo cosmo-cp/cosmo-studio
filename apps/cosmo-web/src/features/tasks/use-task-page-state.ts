@@ -24,7 +24,9 @@ export type TaskStatusFilter = 'all' | 'active' | 'done' | 'failed' | 'closed';
 export function useTaskPageState() {
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState<TaskStatusFilter>('all');
-    const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+    const [selectedTaskId, setSelectedTaskId] = useState<string | null>(() => {
+        return typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('task');
+    });
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false);

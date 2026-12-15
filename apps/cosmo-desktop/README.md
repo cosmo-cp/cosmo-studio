@@ -53,3 +53,5 @@ pnpm exec cross-env DATABASE_NAME=cosmo-power-mode-smoke pnpm --filter cosmo-des
 ```
 
 Run `pnpm --filter cosmo-desktop run test:e2e:power-mode` from the repository root. Set `COSMO_TEST_SCREENSHOT` to save a screenshot. The smoke test creates example chats in the isolated database and exercises selection, keyboard resizing, maximization, exit and restoration.
+
+For the chat task smoke test, use a fresh database with the same Electron setup and run `node e2e/chat-task.mjs` from this workspace. The test adds an offline model fixture, checks cancellation and confirms one task.

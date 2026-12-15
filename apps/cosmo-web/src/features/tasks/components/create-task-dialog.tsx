@@ -15,7 +15,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { WorkspaceSelector } from '@/components/workspace-selector';
 import { useGetWorkspacesQuery } from '@/features/workspaces/workspaces-api';
 import type { AcpAgentView, ProviderWithModels, TaskCreateInput } from 'core/dto';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useId, useState } from 'react';
 
 interface CreateTaskDialogProps {
     open: boolean;
@@ -45,20 +45,25 @@ export function CreateTaskDialog({ open, onOpenChange, ...formProps }: CreateTas
 }
 
 // Resolve the draft into the task API payload using the currently available choices.
-function CreateTaskForm({
+export function CreateTaskForm({
+    initial,
     onCancel,
     onSubmit,
     isSubmitting = false,
     providers,
     agents,
-}: Omit<CreateTaskDialogProps, 'open' | 'onOpenChange'> & { onCancel: () => void }) {
+}: Omit<CreateTaskDialogProps, 'open' | 'onOpenChange'> & {
+    onCancel: () => void;
+    initial?: { title: string; description: string; workspaceId: string | null; choice: string | null };
+}) {
     const { data: workspaces = [] } = useGetWorkspacesQuery();
-    const [title, setTitle] = useState('');
-    const [description, setDescription] = useState('');
-    const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+    const prefix = useId();
+    const [title, setTitle] = useState(initial?.title ?? '');
+    const [description, setDescription] = useState(initial?.description ?? '');
+    const [workspaceId, setWorkspaceId] = useState<string | null>(initial?.workspaceId ?? null);
     const [workspacePath, setWorkspacePath] = useState('');
     const [useManualPath, setUseManualPath] = useState(false);
-    const [executionChoice, setExecutionChoice] = useState<string | null>(null);
+    const [executionChoice, setExecutionChoice] = useState<string | null>(initial?.choice ?? null);
 
     const models = providers.flatMap((provider) => {
         return provider.models.map((model) => {
@@ -114,20 +119,29 @@ function CreateTaskForm({
 
     return (
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-col">
-            <DialogHeader className="shrink-0 px-6 pt-6 pb-4 pr-16">
-                <DialogTitle>Create task</DialogTitle>
-                <DialogDescription className="sr-only">
-                    Add instructions and choose where and how the task will run.
-                </DialogDescription>
-            </DialogHeader>
+            {initial ? (
+                <div className="px-6 py-4">
+                    <h3 className="font-semibold">Review task</h3>
+                    <p className="text-sm text-muted-foreground">
+                        This task will stay in Not started until you run it.
+                    </p>
+                </div>
+            ) : (
+                <DialogHeader className="shrink-0 px-6 pt-6 pb-4 pr-16">
+                    <DialogTitle>Create task</DialogTitle>
+                    <DialogDescription className="sr-only">
+                        Add instructions and choose where and how the task will run.
+                    </DialogDescription>
+                </DialogHeader>
+            )}
 
             <div className="min-h-0 space-y-4 overflow-y-auto px-6 py-1">
                 <div className="space-y-2">
-                    <label htmlFor="task-title" className="text-sm font-medium">
+                    <label htmlFor={prefix + '-task-title'} className="text-sm font-medium">
                         Title
                     </label>
                     <Input
-                        id="task-title"
+                        id={prefix + '-task-title'}
                         placeholder="e.g., Add authentication middleware"
                         value={title}
                         onChange={(event) => {
@@ -139,11 +153,11 @@ function CreateTaskForm({
                 </div>
 
                 <div className="space-y-2">
-                    <label htmlFor="task-description" className="text-sm font-medium">
+                    <label htmlFor={prefix + '-task-description'} className="text-sm font-medium">
                         Instructions
                     </label>
                     <Textarea
-                        id="task-description"
+                        id={prefix + '-task-description'}
                         placeholder="Describe what to do and how to verify it."
                         value={description}
                         onChange={(event) => {
@@ -159,7 +173,7 @@ function CreateTaskForm({
                     <legend className="mb-2 text-sm font-medium">Workspace</legend>
                     {useManualPath ? (
                         <Input
-                            id="task-workspace"
+                            id={prefix + '-task-workspace'}
                             aria-label="Workspace path"
                             placeholder="Enter a folder path"
                             value={workspacePath}
@@ -210,7 +224,13 @@ function CreateTaskForm({
                 </fieldset>
             </div>
 
-            <DialogFooter className="mx-6 mt-4 shrink-0 border-t py-4">
+            <DialogFooter
+                className={
+                    initial
+                        ? 'sticky bottom-0 shrink-0 flex-row justify-end border-t bg-card px-6 py-3'
+                        : 'mx-6 mt-4 shrink-0 border-t py-4'
+                }
+            >
                 <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
                     Cancel
                 </Button>

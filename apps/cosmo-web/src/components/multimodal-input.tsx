@@ -1,5 +1,14 @@
 'use client';
 
+import { useExperimentalFlag } from '@/features/experimental/flags';
+import {
+    assistantDraft,
+    ChatTaskCard,
+    TaskReceipt,
+    manualDraft,
+    taskCommand,
+    type ChatDraft,
+} from '@/features/tasks/components/chat-task-card';
 import { McpToolsSelector } from '@/components/mcp-tools-selector';
 import { useGetMcpToolCatalogQuery } from '@/features/mcp-servers/mcp-servers-api';
 import { IntelligenceSelector } from '@/components/intelligence-selector';
@@ -82,6 +91,7 @@ export function MultimodalInput({
     hideAgentControls = false,
     hideWebSearchControls = false,
     status,
+    messages,
     sendMessage,
     onModelChange,
     onAgentChange,
@@ -287,8 +297,38 @@ export function MultimodalInput({
         }
     }, [providers, chat.selectedProvider, chat.selectedModelId, onModelChange]);
 
+    const tasksEnabled = useExperimentalFlag('tasks');
+    const canDraft = tasksEnabled && (!chat.selectedPersonaId || selectedPersona?.toolAccessMode === 'all');
+    const [receipt, setReceipt] = useState<{ id: string; title: string }>();
+    const [manual, setManual] = useState<ChatDraft>();
+    const [dismissed, setDismissed] = useState<string>();
+    const proposal = assistantDraft(messages.at(-1));
+    const draft = manual ?? (proposal?.requestId === dismissed ? undefined : proposal);
+    // Manual drafts leave the last assistant proposal in message metadata.
+    function closeDraft() {
+        if (manual) {
+            setManual(undefined);
+        } else {
+            setDismissed(proposal?.requestId);
+        }
+    }
+
     const submitForm = useCallback(
         async (message: PromptInputMessage) => {
+            if (taskCommand.test(message.text.trim())) {
+                if (!canDraft) {
+                    toast.error('Enable Tasks and use a chat with full tool access.');
+                    return;
+                }
+                if (draft) {
+                    toast.error('Finish reviewing the current task first.');
+                    return;
+                }
+                setReceipt(undefined);
+                setManual(manualDraft(message.text, messages));
+                setInput('');
+                return;
+            }
             let runtime = selectedRuntime;
             let resolvedAgentId = selectedAgentId;
             let modelId =
@@ -405,6 +445,9 @@ export function MultimodalInput({
             });
         },
         [
+            canDraft,
+            draft,
+            messages,
             selectedMcpTools,
             hasToolOverrides,
             effectiveEffort,
@@ -453,94 +496,126 @@ export function MultimodalInput({
     }, [personas]);
 
     return (
-        <PromptInputContent
-            localDrop={localDrop}
-            chat={chat}
-            agentModelOption={modelOption}
-            agentModelValue={chosenAgentModel?.value ?? modelOption?.currentValue}
-            onAgentModelChange={(value) => {
-                if (modelOption)
-                    setAgentModelSelections((current) => {
-                        return { ...current, [sessionKey]: { id: modelOption.id, value: value } };
+        <>
+            {canDraft && receipt && !draft && (
+                <TaskReceipt
+                    saved={receipt}
+                    onClose={() => {
+                        setReceipt(undefined);
+                    }}
+                />
+            )}
+            {canDraft && draft && (
+                <ChatTaskCard
+                    key={draft.requestId}
+                    onSaved={(task) => {
+                        setReceipt(task);
+                        closeDraft();
+                    }}
+                    draft={draft}
+                    workspaceId={optionsWorkspaceId}
+                    choice={
+                        effectiveAgentId
+                            ? 'agent:' + effectiveAgentId
+                            : (selectedPersona?.modelIdentifier ??
+                              (chat.selectedProvider && chat.selectedModelId
+                                  ? chat.selectedProvider + ':' + chat.selectedModelId
+                                  : null))
+                    }
+                    agents={agents}
+                    providers={providers}
+                    onClose={closeDraft}
+                />
+            )}
+            <PromptInputContent
+                localDrop={localDrop}
+                chat={chat}
+                agentModelOption={modelOption}
+                agentModelValue={chosenAgentModel?.value ?? modelOption?.currentValue}
+                onAgentModelChange={(value) => {
+                    if (modelOption)
+                        setAgentModelSelections((current) => {
+                            return { ...current, [sessionKey]: { id: modelOption.id, value: value } };
+                        });
+                }}
+                agentNeedsWorkspace={agentNeedsWorkspace}
+                agentThoughtOption={thoughtOption}
+                agentThoughtValue={thoughtValue}
+                agentThoughtLoading={
+                    thoughtQuery.isLoading || Boolean(effectiveAgentId && !agentNeedsWorkspace && !sessionInput)
+                }
+                agentThoughtError={Boolean(thoughtQuery.error)}
+                agentMenuOpen={agentMenuOpen}
+                onAgentMenuOpenChange={setAgentMenuOpen}
+                onAgentChoosingChange={setChoosingAgent}
+                onAgentThoughtChange={(value) => {
+                    if (thoughtOption)
+                        setAgentThoughtSelections((current) => {
+                            return { ...current, [thoughtKey]: { id: thoughtOption.id, value: value } };
+                        });
+                }}
+                availableEfforts={availableEfforts}
+                selectedEffort={effectiveEffort}
+                onEffortChange={(effort) => {
+                    return setEffortSelections((current) => {
+                        return { ...current, [effortKey]: effort };
                     });
-            }}
-            agentNeedsWorkspace={agentNeedsWorkspace}
-            agentThoughtOption={thoughtOption}
-            agentThoughtValue={thoughtValue}
-            agentThoughtLoading={
-                thoughtQuery.isLoading || Boolean(effectiveAgentId && !agentNeedsWorkspace && !sessionInput)
-            }
-            agentThoughtError={Boolean(thoughtQuery.error)}
-            agentMenuOpen={agentMenuOpen}
-            onAgentMenuOpenChange={setAgentMenuOpen}
-            onAgentChoosingChange={setChoosingAgent}
-            onAgentThoughtChange={(value) => {
-                if (thoughtOption)
-                    setAgentThoughtSelections((current) => {
-                        return { ...current, [thoughtKey]: { id: thoughtOption.id, value: value } };
-                    });
-            }}
-            availableEfforts={availableEfforts}
-            selectedEffort={effectiveEffort}
-            onEffortChange={(effort) => {
-                return setEffortSelections((current) => {
-                    return { ...current, [effortKey]: effort };
-                });
-            }}
-            mcpSelector={
-                !chat.selectedPersonaId && (
-                    <McpToolsSelector
-                        excluded={excludedMcpTools}
-                        allowedServerIds={allowedServerIds}
-                        onToggle={(serverId, name) => {
-                            return setExcludedMcpTools((current) => {
-                                return current.some((item) => {
-                                    return item.serverId === serverId && item.name === name;
-                                })
-                                    ? current.filter((item) => {
-                                          return item.serverId !== serverId || item.name !== name;
-                                      })
-                                    : [...current, { serverId: serverId, name: name }];
-                            });
-                        }}
-                    />
-                )
-            }
-            handlePersonaSelection={handlePersonaSelection}
-            agents={agents}
-            showAddAgent={agentData !== undefined && agentData.length === 0}
-            agentCwd={agentCwd}
-            input={input}
-            modelSelectorOpen={modelSelectorOpen}
-            onModelChange={onModelChange}
-            onAgentChange={onAgentChange}
-            onAgentCwdChange={setAgentCwd}
-            personaOptions={personaOptions}
-            showAddPersona={personaData !== undefined && personaData.length === 0}
-            personaIntelligence={
-                personas.find((persona) => {
-                    return persona.id === chat.selectedPersonaId;
-                })?.modelIdentifier ?? null
-            }
-            providers={providers}
-            showAddProvider={providerData !== undefined && providerData.length === 0}
-            selectedRuntime={selectedRuntime}
-            selectedAgentId={selectedAgentId}
-            selectedPersonaId={chat.selectedPersonaId ?? null}
-            selectedWebSearchOptionId={selectedWebSearchOptionId}
-            setInput={setInput}
-            setModelSelectorOpen={setModelSelectorOpen}
-            status={status}
-            submitForm={submitForm}
-            webSearchOptions={resolvedWebSearchOptions}
-            hideAgentControls={hideAgentControls}
-            hideWebSearchControls={hideWebSearchControls}
-            onWebSearchChange={onWebSearchChange}
-            activeWorkspaceId={activeWorkspaceId}
-            isWorkspaceLocked={isWorkspaceLocked}
-            onWorkspaceChange={handleWorkspaceChange}
-            stop={stop}
-        />
+                }}
+                mcpSelector={
+                    !chat.selectedPersonaId && (
+                        <McpToolsSelector
+                            excluded={excludedMcpTools}
+                            allowedServerIds={allowedServerIds}
+                            onToggle={(serverId, name) => {
+                                return setExcludedMcpTools((current) => {
+                                    return current.some((item) => {
+                                        return item.serverId === serverId && item.name === name;
+                                    })
+                                        ? current.filter((item) => {
+                                              return item.serverId !== serverId || item.name !== name;
+                                          })
+                                        : [...current, { serverId: serverId, name: name }];
+                                });
+                            }}
+                        />
+                    )
+                }
+                handlePersonaSelection={handlePersonaSelection}
+                agents={agents}
+                showAddAgent={agentData !== undefined && agentData.length === 0}
+                agentCwd={agentCwd}
+                input={input}
+                modelSelectorOpen={modelSelectorOpen}
+                onModelChange={onModelChange}
+                onAgentChange={onAgentChange}
+                onAgentCwdChange={setAgentCwd}
+                personaOptions={personaOptions}
+                showAddPersona={personaData !== undefined && personaData.length === 0}
+                personaIntelligence={
+                    personas.find((persona) => {
+                        return persona.id === chat.selectedPersonaId;
+                    })?.modelIdentifier ?? null
+                }
+                providers={providers}
+                showAddProvider={providerData !== undefined && providerData.length === 0}
+                selectedRuntime={selectedRuntime}
+                selectedAgentId={selectedAgentId}
+                selectedPersonaId={chat.selectedPersonaId ?? null}
+                selectedWebSearchOptionId={selectedWebSearchOptionId}
+                setInput={setInput}
+                setModelSelectorOpen={setModelSelectorOpen}
+                status={status}
+                submitForm={submitForm}
+                webSearchOptions={resolvedWebSearchOptions}
+                hideAgentControls={hideAgentControls}
+                hideWebSearchControls={hideWebSearchControls}
+                onWebSearchChange={onWebSearchChange}
+                activeWorkspaceId={activeWorkspaceId}
+                isWorkspaceLocked={isWorkspaceLocked}
+                onWorkspaceChange={handleWorkspaceChange}
+                stop={stop}
+            />
+        </>
     );
 }
 
@@ -1282,16 +1357,17 @@ function PromptInputContent({
                             size="icon-sm"
                             variant="default"
                             disabled={
-                                (effectiveRuntime === 'model' && !personaIntelligence && !chat.selectedModelId) ||
-                                (effectiveRuntime === 'agent' &&
-                                    (!effectiveAgent ||
-                                        !effectiveAgent.enabled ||
-                                        (!activeWorkspaceId &&
-                                            !chat.workspaceId &&
-                                            !effectiveAgent?.defaultWorkspaceId &&
-                                            !agentCwd.trim() &&
-                                            !effectiveAgent?.defaultCwd))) ||
-                                (!input && status !== 'submitted' && status !== 'streaming')
+                                !taskCommand.test(input.trim()) &&
+                                ((effectiveRuntime === 'model' && !personaIntelligence && !chat.selectedModelId) ||
+                                    (effectiveRuntime === 'agent' &&
+                                        (!effectiveAgent ||
+                                            !effectiveAgent.enabled ||
+                                            (!activeWorkspaceId &&
+                                                !chat.workspaceId &&
+                                                !effectiveAgent?.defaultWorkspaceId &&
+                                                !agentCwd.trim() &&
+                                                !effectiveAgent?.defaultCwd))) ||
+                                    (!input && status !== 'submitted' && status !== 'streaming'))
                             }
                         >
                             {status === 'submitted' ? (
