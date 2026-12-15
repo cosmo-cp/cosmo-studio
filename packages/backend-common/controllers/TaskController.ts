@@ -13,6 +13,7 @@ import { CORETYPES } from 'core/types/types';
 import { inject, injectable } from 'inversify';
 import { z } from 'zod';
 import { IpcController, IpcHandler } from '../ipc/Decorators';
+import { confirmTaskReview } from '../services/TaskManagement';
 import { TaskExecutionService } from '../services/TaskExecutionService';
 import { TYPES } from '../types';
 import { Controller } from './Controller';
@@ -75,6 +76,12 @@ export class TaskController implements Controller {
         @inject(TYPES.TaskExecutionService)
         private readonly taskExecutionService: TaskExecutionService,
     ) {}
+
+    // Resolve only a server-held proposal, never a client-provided patch.
+    @IpcHandler('confirmReview', z.tuple([z.uuid()]))
+    public async confirmReview(requestId: string): Promise<Task> {
+        return confirmTaskReview(requestId);
+    }
 
     // Provide filterable tasks list for the left panel in the tasks dashboard.
     @IpcHandler('list', z.tuple([taskListFilterSchema.optional()]))

@@ -431,3 +431,12 @@ export interface GuardrailsEvaluateResult {
     sanitizedText?: string;
     originalText: string;
 }
+
+// Only reviewable content crosses the chat boundary.
+export type ChatTaskChange = { title?: string; description?: string } | { comment: string } | { close: true };
+export type ChatTaskResult = {
+    requestId: string;
+    tasks: Array<Pick<Task, 'id' | 'title' | 'status'> & { description?: string }>;
+    change?: ChatTaskChange;
+    notice?: string;
+};

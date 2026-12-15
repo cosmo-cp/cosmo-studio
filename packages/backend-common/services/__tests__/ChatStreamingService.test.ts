@@ -133,6 +133,7 @@ describe('ChatStreamingService workspace coordination', () => {
             mockGuardrailsService as unknown as GuardrailsService,
             skills as never,
             { getExperimentalFlags: readFlags } as never,
+            {} as never,
         );
     });
 

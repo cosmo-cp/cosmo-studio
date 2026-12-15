@@ -340,6 +340,9 @@ export function createMockAppDataSource(overrides: AppDataSourceOverrides = {}):
             create: async () => {
                 throw new Error('task.create not mocked');
             },
+            confirmReview: async () => {
+                throw new Error('No review');
+            },
             update: async () => {
                 throw new Error('task.update not mocked');
             },

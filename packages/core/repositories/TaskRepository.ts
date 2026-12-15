@@ -1,8 +1,8 @@
 import { and, desc, eq, ne, type SQL } from 'drizzle-orm';
 import { inject, injectable } from 'inversify';
 import { DatabaseManager } from '../database/DatabaseManager';
-import { task } from '../database/schema/schema';
-import { Task, TaskCreateInput, TaskListFilter, TaskUpdateInput, TaskWithLinks } from '../dto';
+import { task, taskComment } from '../database/schema/schema';
+import { ChatTaskChange, Task, TaskCreateInput, TaskListFilter, TaskUpdateInput, TaskWithLinks } from '../dto';
 import { CORETYPES } from '../types/types';
 
 @injectable()
@@ -11,6 +11,47 @@ export class TaskRepository {
 
     constructor(@inject(CORETYPES.DatabaseManager) databaseManager: DatabaseManager) {
         this.db = databaseManager.getInstance();
+    }
+
+    // Compare the reviewed values and commit any note under the same row lock.
+    public async applyReviewedChange(snapshot: Task, change: ChatTaskChange, requestId: string): Promise<Task> {
+        if (!snapshot.workspaceId || snapshot.status === 'in_progress' || snapshot.status === 'closed')
+            throw new Error('Task is unavailable for changes.');
+        const workspaceId = snapshot.workspaceId;
+        return this.db.transaction(async (tx) => {
+            const now = new Date(Math.max(Date.now(), snapshot.updatedAt.getTime() + 1));
+            const fields =
+                'close' in change
+                    ? { status: 'closed' as const, closedAt: now }
+                    : 'comment' in change
+                      ? {}
+                      : { title: change.title, description: change.description };
+            const [saved] = await tx
+                .update(task)
+                .set({ ...fields, updatedAt: now })
+                .where(
+                    and(
+                        eq(task.id, snapshot.id),
+                        eq(task.workspaceId, workspaceId),
+                        eq(task.workspacePath, snapshot.workspacePath),
+                        eq(task.status, snapshot.status),
+                        eq(task.updatedAt, snapshot.updatedAt),
+                        eq(task.title, snapshot.title),
+                        eq(task.description, snapshot.description),
+                    ),
+                )
+                .returning();
+            if (!saved) throw new Error('Task changed. Request a fresh review.');
+            if ('comment' in change)
+                await tx.insert(taskComment).values({
+                    id: requestId,
+                    taskId: saved.id,
+                    authorType: 'human',
+                    authorLabel: 'User',
+                    content: change.comment,
+                });
+            return saved;
+        });
     }
 
     // Retrieve tasks filtered by execution state and archive status for list rendering.

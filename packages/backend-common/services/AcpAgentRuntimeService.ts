@@ -317,9 +317,9 @@ export class AcpAgentRuntimeService {
             }) ?? [],
             permitted === undefined ? proxyIds : undefined,
             enableDraft
-                ? (input) => {
+                ? (input, name) => {
                       if (!taskLease.handler) throw new Error('No active chat turn');
-                      return taskLease.handler(input);
+                      return taskLease.handler(input, name);
                   }
                 : undefined,
         );

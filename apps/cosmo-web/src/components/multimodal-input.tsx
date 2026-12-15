@@ -1,5 +1,6 @@
 'use client';
 
+import { assistantTasks, TaskResults } from '@/features/tasks/components/task-results';
 import { useExperimentalFlag } from '@/features/experimental/flags';
 import {
     assistantDraft,
@@ -302,6 +303,7 @@ export function MultimodalInput({
     const [receipt, setReceipt] = useState<{ id: string; title: string }>();
     const [manual, setManual] = useState<ChatDraft>();
     const [dismissed, setDismissed] = useState<string>();
+    const result = assistantTasks(messages.at(-1));
     const proposal = assistantDraft(messages.at(-1));
     const draft = manual ?? (proposal?.requestId === dismissed ? undefined : proposal);
     // Manual drafts leave the last assistant proposal in message metadata.
@@ -497,6 +499,18 @@ export function MultimodalInput({
 
     return (
         <>
+            {canDraft && !draft && result && result.requestId !== dismissed && (
+                <TaskResults
+                    key={result.requestId}
+                    result={result}
+                    onClose={() => {
+                        setDismissed(result.requestId);
+                    }}
+                    onChoose={(id) => {
+                        setInput((input.trim() ? input.trim() + ' ' : '') + 'Task ID ' + id);
+                    }}
+                />
+            )}
             {canDraft && receipt && !draft && (
                 <TaskReceipt
                     saved={receipt}
@@ -607,6 +621,7 @@ export function MultimodalInput({
                 status={status}
                 submitForm={submitForm}
                 webSearchOptions={resolvedWebSearchOptions}
+                showTaskWorkspace={Boolean(canDraft)}
                 hideAgentControls={hideAgentControls}
                 hideWebSearchControls={hideWebSearchControls}
                 onWebSearchChange={onWebSearchChange}
@@ -645,6 +660,7 @@ function PromptInputContent({
     agentCwd,
     input,
     modelSelectorOpen,
+    showTaskWorkspace,
     hideAgentControls,
     hideWebSearchControls,
     onAgentChange,
@@ -694,6 +710,7 @@ function PromptInputContent({
     agentCwd: string;
     input: string;
     modelSelectorOpen: boolean;
+    showTaskWorkspace: boolean;
     hideAgentControls: boolean;
     hideWebSearchControls: boolean;
     onAgentChange: (agentId: string | null, runtime: 'model' | 'agent') => void;
@@ -1205,10 +1222,11 @@ function PromptInputContent({
                                 </>
                             ) : null}
                         </div>
-                        {effectiveRuntime === 'agent' &&
-                        (!hideAgentControls || personaIntelligence?.startsWith('agent:')) ? (
+                        {(effectiveRuntime === 'agent' &&
+                            (!hideAgentControls || personaIntelligence?.startsWith('agent:'))) ||
+                        (effectiveRuntime === 'model' && showTaskWorkspace) ? (
                             <WorkspaceSelector
-                                aria-label="Agent workspace"
+                                aria-label={effectiveRuntime === 'agent' ? 'Agent workspace' : 'Task workspace'}
                                 className="h-8 max-w-[min(100%,12rem)] text-xs"
                                 disabled={status === 'submitted' || status === 'streaming'}
                                 locked={isWorkspaceLocked}

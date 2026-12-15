@@ -184,3 +184,16 @@ export function useCreateTaskCommentMutation() {
         },
     });
 }
+
+// Refresh lists, details and comments together after a reviewed write.
+export function useConfirmReviewMutation() {
+    return useBackendMutation({
+        errorMessage: 'Could not confirm task change',
+        run: (source, requestId: string) => {
+            return source.task.confirmReview(requestId);
+        },
+        revalidate: async (_arg, _result, { revalidateMatching }) => {
+            await revalidateTaskData(revalidateMatching);
+        },
+    });
+}

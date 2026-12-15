@@ -1,3 +1,4 @@
+import { managementTools } from './TaskManagement';
 import { z } from 'zod';
 
 export const taskInput = z.strictObject({
@@ -7,7 +8,7 @@ export const taskInput = z.strictObject({
 });
 export const taskInstructions =
     'Only when explicitly asked to create a task, draft one self-contained task from relevant discussion. Omit secrets. The user must review and save it. Never execute it.';
-export type DraftHandler = (input: unknown) => string;
+export type DraftHandler = (input: unknown, name?: string) => string | Promise<string>;
 
 // Share one proposal per turn across retries and both tool transports.
 export function taskProposal(requestId: string) {
@@ -35,12 +36,31 @@ export function taskClient(handler: DraftHandler) {
     return {
         listTools: async function () {
             return {
-                tools: [{ name: 'create_task', description: taskInstructions, inputSchema: z.toJSONSchema(taskInput) }],
+                tools: [
+                    { name: 'create_task', description: taskInstructions, inputSchema: z.toJSONSchema(taskInput) },
+                    ...Object.entries(managementTools).map(([name, tool]) => {
+                        return {
+                            name: name,
+                            description: tool.description,
+                            inputSchema: z.toJSONSchema(tool.inputSchema),
+                        };
+                    }),
+                ],
             };
         },
         callTool: async function (request: { name: string; arguments?: unknown }) {
-            if (request.name !== 'create_task') throw new Error('Unknown task tool');
-            return { content: [{ type: 'text', text: handler(request.arguments) }] };
+            if (request.name !== 'create_task' && !Object.hasOwn(managementTools, request.name))
+                throw new Error('Unknown task tool');
+            return {
+                content: [
+                    {
+                        type: 'text',
+                        text: await (request.name === 'create_task'
+                            ? handler(request.arguments)
+                            : handler(request.arguments, request.name)),
+                    },
+                ],
+            };
         },
     };
 }
