@@ -53,9 +53,6 @@ importers:
       core:
         specifier: workspace:*
         version: link:../../packages/core
-      dotenv:
-        specifier: ^18.0.9
-        version: 18.0.9
       electron-log:
         specifier: 5.4.4
         version: 5.4.4
@@ -117,6 +114,9 @@ importers:
       cross-env:
         specifier: ^10.1.0
         version: 10.1.0
+      dotenv:
+        specifier: ^18.0.9
+        version: 18.0.9
       electron:
         specifier: ^45.1.0
         version: 45.2.1

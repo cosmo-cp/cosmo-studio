@@ -10,8 +10,7 @@ export const isDummyApp = configured === '';
 
 export function getLaunchOptions(): { args: string[]; executablePath?: string } {
   const extra = (process.env.ELECTRON_APP_ARGS ?? '').split(' ').filter(Boolean);
-  const target = isDummyApp ? DUMMY_APP : path.resolve(ROOT, configured);
-
+  const target = isDummyApp? DUMMY_APP: path.isAbsolute(configured)? configured: path.resolve(ROOT, configured);
   if (!fs.existsSync(target)) {
     throw new Error(`ELECTRON_APP_PATH does not exist: ${target}`);
   }
