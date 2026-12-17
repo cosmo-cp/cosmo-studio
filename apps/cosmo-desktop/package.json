@@ -19,12 +19,16 @@
         "publish": "cross-env NODE_ENV=production COSMO_RUNTIME_TARGET=electron electron-forge publish",
         "typecheck": "tsc --noEmit -p tsconfig.json",
         "lint": "biome lint .",
-        "test": "vitest run",
+        "test:unit": "vitest run",
         "test:coverage": "vitest run --coverage",
         "test:watch": "vitest",
         "format": "biome format --write .",
         "format:check": "biome format .",
-        "fix": "biome check --write ."
+        "fix": "biome check --write .",
+        "test": "playwright test",
+        "test:debug": "playwright test --debug",
+        "report": "playwright show-report",
+        "app": "electron app"
     },
     "dependencies": {
         "@electric-sql/pglite": "^0.5.13",
@@ -56,6 +60,10 @@
         "electron": "^45.1.0",
         "electron-winstaller": "5.4.4",
         "superjson": "^2.2.6",
-        "vite": "^8.3.5"
+        "vite": "^8.3.5",
+        "@playwright/test": "^1.60.0",
+        "@types/node": "^24.0.0",
+        "dotenv": "^17.0.0",
+        "typescript": "^5.9.0"
     }
 }
