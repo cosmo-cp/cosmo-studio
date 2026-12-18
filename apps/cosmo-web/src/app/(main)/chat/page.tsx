@@ -7,7 +7,6 @@ import { Spinner } from '@/components/ui/spinner';
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { useChatPageState } from '@/features/chat/use-chat-page-state';
 import { useFilePreview } from '@/features/chat/use-file-preview';
-import { formatHistoryTimestamp } from '@/lib/utils';
 import { Pin, PinOff, Plus, Trash, Zap } from 'lucide-react';
 import { ChatView } from '@/components/chat-view';
 import Link from 'next/link';
@@ -92,25 +91,16 @@ function MainChatPage(): JSX.Element {
                     }}
                     renderPreview={(chat) => {
                         return {
-                            className: 'items-center',
-                            footerTrailing: isChatRunning(chat.id) ? (
+                            headerTrailing: isChatRunning(chat.id) ? (
                                 <Spinner aria-label="Running" className="size-3 shrink-0 text-muted-foreground" />
                             ) : chat.pinned ? (
-                                <Pin className="h-3 w-3 shrink-0 text-muted-foreground" fill="black" />
+                                <Pin className="h-3 w-3 shrink-0 text-muted-foreground" fill="currentColor" />
                             ) : null,
-                            headerTrailing: formatHistoryTimestamp(chat.lastMessageAt),
                             onSelect: () => {
                                 return selectChatById(chat);
                             },
                             selected: selectedChat?.id === chat.id,
-                            summary: (
-                                <p className="max-w-[140px] truncate pr-2 text-sm text-muted-foreground lg:max-w-[170px]">
-                                    {chat.lastMessage}
-                                </p>
-                            ),
-                            title: (
-                                <h3 className="max-w-[160px] truncate font-medium lg:max-w-[180px]">{chat.title}</h3>
-                            ),
+                            title: <h3 className="truncate font-medium">{chat.title}</h3>,
                         };
                     }}
                     searchAriaLabel="Search chats"

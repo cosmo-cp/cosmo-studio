@@ -279,6 +279,7 @@ describe('MainChatPage', () => {
         );
 
         const runningRow = screen.getByRole('button', { name: /active agent chat/i });
+        expect(within(runningRow).queryByText('Hello')).not.toBeInTheDocument();
         const spinner = within(runningRow).getByRole('status', { name: 'Running' });
         expect(spinner).toHaveAttribute('data-slot', 'spinner');
         expect(spinner).toHaveClass('animate-spin');
