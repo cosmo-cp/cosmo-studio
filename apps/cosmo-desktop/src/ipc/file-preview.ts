@@ -19,6 +19,19 @@ const requestSchema = z.tuple([
         z.strictObject({ action: z.literal(['read', 'close']), id: requestId }),
     ]),
 ]);
+const imageTypes = new Map([
+    ['.png', 'image/png'],
+    ['.apng', 'image/apng'],
+    ['.jpg', 'image/jpeg'],
+    ['.jpeg', 'image/jpeg'],
+    ['.webp', 'image/webp'],
+    ['.gif', 'image/gif'],
+    ['.avif', 'image/avif'],
+    ['.bmp', 'image/bmp'],
+    ['.ico', 'image/x-icon'],
+    ['.svg', 'image/svg+xml'],
+]);
+
 const chunkSize = 256 * 1024;
 const closed = { status: 'closed' } as const;
 type PreviewError = Extract<FilePreviewResult, { status: 'error' }>['reason'];
@@ -26,6 +39,7 @@ type PreviewError = Extract<FilePreviewResult, { status: 'error' }>['reason'];
 interface PreviewSession {
     id: string;
     controller: AbortController;
+    mime?: string;
     decoder: TextDecoder;
     file?: FileHandle;
     size: number;
@@ -94,6 +108,17 @@ export function registerFilePreviewHandler(
                 if (current !== session) return closed;
                 session.offset += bytesRead;
                 const done = bytesRead === 0 || session.offset === session.size;
+                if (session.mime) {
+                    if (done) closePreview(session);
+                    // Copy only initialized bytes, including on a short read.
+                    return {
+                        status: 'image',
+                        mime: session.mime,
+                        data: Uint8Array.from(buffer.subarray(0, bytesRead)).buffer,
+                        bytesRead: session.offset,
+                        done: done,
+                    };
+                }
                 let text: string;
                 try {
                     text = session.decoder.decode(buffer.subarray(0, bytesRead), { stream: !done });
@@ -157,6 +182,7 @@ export function registerFilePreviewHandler(
             if (!opened.isFile() || opened.dev !== info.dev || opened.ino !== info.ino)
                 return previewError('unreadable');
             if (opened.size > FILE_PREVIEW_MAX_BYTES) return previewError('tooLarge');
+            session.mime = imageTypes.get(path.extname(resolved).toLowerCase());
             session.size = opened.size;
             session.file = pendingFile;
             pendingFile = undefined;

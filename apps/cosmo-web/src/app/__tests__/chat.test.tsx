@@ -302,6 +302,57 @@ describe('MainChatPage', () => {
         expect(useChatPageStateMock.mock.results.at(-1)?.value.deleteChatById).toHaveBeenCalledWith(pinnedChat);
     });
 
+    it('assembles image chunks, zooms and releases the preview URL after a decode failure and close', async () => {
+        const revoke = vi.fn();
+        const create = vi.fn(() => {
+            return 'blob:sample';
+        });
+        vi.stubGlobal(
+            'URL',
+            class extends URL {
+                static override createObjectURL = create;
+                static override revokeObjectURL = revoke;
+            },
+        );
+        try {
+            let count = 0;
+            const filePreview = vi.fn<DesktopApi['filePreview']>(async (request) => {
+                if (request.action === 'open') return { status: 'opened', name: 'plot.png', size: 2 };
+                if (request.action === 'close') return { status: 'closed' };
+                count += 1;
+                return {
+                    status: 'image',
+                    mime: 'image/png',
+                    data: new ArrayBuffer(1),
+                    bytesRead: count,
+                    done: count === 2,
+                };
+            });
+            useChatPageStateMock.mockReturnValue({
+                selectedChat: buildChat({}),
+                chatReady: true,
+                chatHistory: [],
+                messages: [],
+            });
+            render(
+                <StoreProvider appDataSource={{ ...createMockAppDataSource(), filePreview: filePreview }}>
+                    <ChatPage />
+                </StoreProvider>,
+            );
+            fireEvent.click(screen.getByRole('button', { name: 'Report link' }));
+            const image = await screen.findByRole('img', { name: 'plot.png' });
+            expect(create).toHaveBeenCalledWith(expect.objectContaining({ size: 2, type: 'image/png' }));
+            fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+            expect(image).toHaveStyle({ width: '110%' });
+            fireEvent.error(image);
+            expect(screen.getByRole('alert')).toHaveTextContent('This image could not be displayed.');
+            fireEvent.click(screen.getByRole('button', { name: 'Close preview' }));
+            expect(revoke).toHaveBeenCalledWith('blob:sample');
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
     it('opens the preview beside chat with a loading state, zoom, full screen, and focus restoration', async () => {
         const firstResult = Promise.withResolvers<FilePreviewResult>();
         const filePreview = vi.fn<DesktopApi['filePreview']>(async (request) => {

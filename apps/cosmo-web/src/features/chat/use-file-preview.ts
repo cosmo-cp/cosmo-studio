@@ -16,7 +16,7 @@ const errors: Record<Extract<FilePreviewResult, { status: 'error' }>['reason'], 
     invalid: 'This link does not point to a supported local file.',
     missing: 'This file could not be found.',
     tooLarge: 'File previews support files up to 50 MB.',
-    unsupported: 'This preview supports UTF-8 text files.',
+    unsupported: 'This preview supports UTF-8 text and common image files.',
     unreadable: 'This file could not be read.',
 };
 
@@ -33,6 +33,7 @@ export interface FilePreviewState {
     size?: number;
     bytesRead: number;
     text: PreviewText;
+    image?: Blob;
     diff?: PreviewDiff;
     preferRaw?: boolean;
     error?: string;
@@ -194,12 +195,23 @@ export function useFilePreview(chatId: string | undefined) {
                 workspacePath: opened.workspacePath,
             });
 
+            const parts: ArrayBuffer[] = [];
             let text = emptyPreviewText;
             const diffIndex = new DiffPreviewIndex();
             const indexRow = diffIndex.addRow.bind(diffIndex);
             while (!canceled) {
                 const result = await filePreview({ action: 'read', id: id });
                 if (canceled) return;
+                if (result.status === 'image') {
+                    parts.push(result.data);
+                    updatePreview({
+                        bytesRead: result.bytesRead,
+                        loading: !result.done,
+                        image: result.done ? new Blob(parts, { type: result.mime }) : undefined,
+                    });
+                    if (result.done) return;
+                    continue;
+                }
                 if (result.status !== 'chunk') {
                     updatePreview({
                         loading: false,

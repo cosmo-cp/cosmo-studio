@@ -17,7 +17,7 @@ The main process initializes the local database and provides OS capabilities suc
 
 In development, Electron loads [Cosmo Web](../cosmo-web/) from the Next.js development server. The packaged app ships the static renderer and loads it through Electron's `app://bundle` protocol. Desktop data lives in Electron's per-user application directory.
 
-Click a `file://` link in chat to preview a UTF-8 text or code file of up to 50 MB. The read-only pane opens beside chat and provides scrolling, zoom, and an in-app full-screen view. Links in a saved turn use the workspace selected for that turn, even after the chat switches workspaces. Cosmo asks for confirmation for files outside that workspace or when its original directory is no longer registered. Messages saved before workspace snapshots were added use the chat's current workspace.
+Click a `file://` link in chat to preview a UTF-8 text file or image (PNG, APNG, JPEG, GIF, WebP, AVIF, BMP, ICO or SVG) of up to 50 MB. The read-only pane opens beside chat and provides scrolling, zoom, and an in-app full-screen view. Links in a saved turn use the workspace selected for that turn, even after the chat switches workspaces. Cosmo asks for confirmation for files outside that workspace or when its original directory is no longer registered. Messages saved before workspace snapshots were added use the chat's current workspace.
 
 Unified patches open with old and new source line numbers, highlighted changes, and a picker for changed files. Use **Raw** to view the original patch with its own line numbers. Links with a line fragment open at that line in Raw view.
 
