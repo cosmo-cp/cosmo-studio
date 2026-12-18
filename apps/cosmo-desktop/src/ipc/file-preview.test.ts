@@ -59,6 +59,21 @@ describe('file previews', () => {
         await rm(root, { force: true, recursive: true });
     });
 
+    it('streams image bytes without decoding text and closes at EOF', async () => {
+        const file = path.join(root, 'photo.PNG');
+        const data = Buffer.alloc(256 * 1024 + 2, 255);
+        await writeFile(file, data);
+        const { request } = createPreview(root);
+        await request({ action: 'open', id: id, url: pathToFileURL(file).href, chatId: chatId });
+        const first = await request({ action: 'read', id: id });
+        const last = await request({ action: 'read', id: id });
+        expect(first).toMatchObject({ status: 'image', mime: 'image/png', done: false });
+        expect(last).toMatchObject({ status: 'image', done: true });
+        if (first.status === 'image' && last.status === 'image')
+            expect(Buffer.concat([Buffer.from(first.data), Buffer.from(last.data)]).equals(data)).toBe(true);
+        await expect(request({ action: 'read', id: id })).resolves.toEqual({ status: 'closed' });
+    });
+
     it('reads a 50 MB workspace file a chunk at a time and closes the reader at EOF', async () => {
         const file = path.join(root, 'large report.txt');
         await writeFile(file, Buffer.alloc(FILE_PREVIEW_MAX_BYTES, 97));

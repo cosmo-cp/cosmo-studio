@@ -36,7 +36,7 @@ Power Mode runs outside the app shell in Electron and the local HTTP renderer an
 
 Use the same UUID for a user message in the renderer and database. A retry must preserve the saved user message and its workspace snapshot.
 
-Use the preview's workspace context for the full-screen file tree and live Git changes.
+Keep image previews on the same bounded desktop reader as text. Use the preview's workspace context for the full-screen file tree and live Git changes.
 
 1. Place shared DTOs in `packages/core/dto.ts` or `packages/core/types/`. Define shared request/response handlers in `packages/backend-common/controllers/` with `@IpcHandler` and a Zod argument tuple. Use `@IpcOn` for Electron-only fire-and-forget events.
 2. Register new controllers in `scripts/generate-api.ts` and bind them as `TYPES.Controller` in the desktop container. The HTTP runtime consumes the generated manifest.

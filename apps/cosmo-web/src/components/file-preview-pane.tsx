@@ -13,6 +13,39 @@ const rowsPerPage = 500_000;
 const zoomStep = 10;
 const overscan = 8;
 
+// Keep local bytes scoped to this mounted image, including SVG in image-only context.
+function ImagePreview({ image, name, zoom }: { image: Blob; name: string; zoom: number }) {
+    const [failed, setFailed] = useState(false);
+    const ref = useRef<HTMLImageElement>(null);
+    useEffect(() => {
+        const url = URL.createObjectURL(image);
+        if (ref.current) ref.current.src = url;
+        return () => {
+            URL.revokeObjectURL(url);
+        };
+    }, [image]);
+    if (failed)
+        return (
+            <p role="alert" className="p-4 text-sm text-muted-foreground">
+                This image could not be displayed.
+            </p>
+        );
+    return (
+        <div className="min-h-0 flex-1 overflow-auto p-4">
+            {/* biome-ignore lint/performance/noImgElement: Local blob URLs are only available inside this renderer. */}
+            <img
+                ref={ref}
+                alt={name}
+                className="mx-auto max-w-none object-contain"
+                style={{ width: zoom + '%', height: zoom + '%' }}
+                onError={() => {
+                    setFailed(true);
+                }}
+            />
+        </div>
+    );
+}
+
 // Keep scrolling and zoom responsive by rendering only the visible part of the current page.
 function PreviewViewport({
     preview,
@@ -447,6 +480,8 @@ export function FilePreviewPane({
                         </p>
                     ) : preview.size === 0 && !preview.loading ? (
                         <p className="p-4 text-sm text-muted-foreground">This file is empty.</p>
+                    ) : preview.image ? (
+                        <ImagePreview key={preview.id} image={preview.image} name={preview.name} zoom={zoom} />
                     ) : preview.text.rowCount > 0 ? (
                         <PreviewViewport
                             key={`${preview.id}:${diff ? `diff-${currentJump?.sequence ?? 0}` : 'raw'}`}

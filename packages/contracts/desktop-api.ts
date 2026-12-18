@@ -10,6 +10,7 @@ export type FilePreviewRequest =
 
 export type FilePreviewResult =
     | { status: 'opened'; name: string; size: number; workspacePath?: string[] }
+    | { status: 'image'; mime: string; data: ArrayBuffer; bytesRead: number; done: boolean }
     | { status: 'chunk'; text: string; bytesRead: number; done: boolean }
     | { status: 'closed' }
     | { status: 'error'; reason: 'invalid' | 'missing' | 'tooLarge' | 'unsupported' | 'unreadable' };

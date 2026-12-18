@@ -29,7 +29,7 @@ Keep Power Mode outside the application shell and reuse `ChatView`, `HistoryPane
 
 ## UI conventions
 
-- The chat page docks the desktop file preview beside the conversation. Generate a UUID for each new user message and use it for persistence and local file previews. The preview hook indexes unified patches as chunks arrive, and the preview pane renders the visible rows in Diff or Raw view. The browser continues to display local file references as text.
+- The chat page docks the desktop file preview beside the conversation. Generate a UUID for each new user message and use it for persistence and local file previews. Render image blobs through temporary object URLs in image elements and revoke them on unmount. The preview hook indexes unified patches as chunks arrive, and the preview pane renders the visible rows in Diff or Raw view. The browser continues to display local file references as text.
 - Full-screen previews keep the shadcn workspace tree on the left and live workspace Git changes on the right. Pass the preview's message ID to both sidebars and preserve it when opening another file or live diff. Open the selected file's ancestor folders and fetch folder entries on expansion.
 
 - Use `src/components/intelligence-selector.tsx` for model and ACP agent choices shared by chat and persona forms. Agent model and thought choices are loaded on demand from the chat’s ACP session and use agent-advertised values. Persona selections store models as `provider:model` and agents as `agent:<id>`.
