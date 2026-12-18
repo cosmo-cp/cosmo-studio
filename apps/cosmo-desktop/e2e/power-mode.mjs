@@ -101,6 +101,18 @@ try {
     assert.notEqual(themeColors[0].add, themeColors[1].add);
     await page.getByRole('button', { name: 'Add Chat', exact: true }).click();
     const selector = page.getByRole('textbox', { name: 'Search conversations' });
+    const openChat = page
+        .getByRole('button', { name: 'SaaS Architecture', exact: true })
+        .and(page.locator('[aria-disabled="true"]'));
+    await openChat.hover();
+    await page.getByRole('tooltip', { name: 'Chat already opened' }).waitFor();
+    if (process.env.COSMO_HISTORY_SCREENSHOT) {
+        await page.screenshot({
+            path: process.env.COSMO_HISTORY_SCREENSHOT,
+            scale: 'css',
+            style: 'nextjs-portal { display: none }',
+        });
+    }
     await selector.fill('Authentication Design');
     await page.getByRole('button', { name: longTitle, exact: true }).click();
     await page.getByText('Authentication flow').waitFor();
