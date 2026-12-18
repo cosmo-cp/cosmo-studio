@@ -1,3 +1,4 @@
+import { NotificationController } from 'backend-common/controllers/NotificationController';
 import { PowerModeController } from 'backend-common/controllers/PowerModeController';
 import { SingleUserAuthContext } from 'core/platform/AuthContext';
 import type { PowerModeLayoutRepository } from 'core/repositories/PowerModeLayoutRepository';
@@ -41,6 +42,20 @@ describe('MCP OAuth RPC', () => {
         expect(deserialize(valid as Parameters<typeof deserialize>[0])).toEqual({ ok: true, result: url });
         expect(startOAuth).toHaveBeenCalledWith(serverId);
     });
+});
+
+it('rejects forged notification ownership and exposes only validated inbox operations', async () => {
+    const inbox = vi.fn().mockResolvedValue({ items: [], unread: 0 });
+    getAll.mockReturnValue([new NotificationController({ inbox: inbox } as never)]);
+    const rpc = new RpcController();
+    const status = vi.fn();
+    const response = { status: status } as unknown as Response;
+    await rpc.invoke('notification', 'inbox', serialize({ args: [{ action: 'list', userId: 'other' }] }), response);
+    expect(status).toHaveBeenLastCalledWith(400);
+    expect(inbox).not.toHaveBeenCalled();
+    await rpc.invoke('notification', 'inbox', serialize({ args: [{ action: 'read', id: 1 }] }), response);
+    expect(status).toHaveBeenLastCalledWith(200);
+    expect(inbox).toHaveBeenCalledExactlyOnceWith({ action: 'read', id: 1 });
 });
 
 describe('Power Mode layout RPC', () => {

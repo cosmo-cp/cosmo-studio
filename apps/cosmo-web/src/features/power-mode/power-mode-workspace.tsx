@@ -1,5 +1,6 @@
 'use client';
 
+import { NotificationBell } from '@/features/notifications/notification-bell';
 import { Button } from '@/components/ui/button';
 import { KeyboardShortcutsDialog } from '@/components/keyboard-shortcuts-dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -416,6 +417,23 @@ export function PowerModeWorkspace() {
                         <X /> Exit Power Mode
                     </Button>
                 </div>
+                <NotificationBell
+                    power={{
+                        active:
+                            panels.find((panel) => {
+                                return panel.id === (effectiveMax ?? activeId);
+                            })?.chatId ?? null,
+                        select: (chatId) => {
+                            const match = panels.find((panel) => {
+                                return panel.chatId === chatId;
+                            });
+                            if (!match) return false;
+                            setMaximized(null);
+                            focusPanel(match.id);
+                            return true;
+                        },
+                    }}
+                />
             </header>
             <div className="power-mode-canvas flex min-h-0 flex-1 gap-1 bg-linear-to-b from-neutral-200 to-neutral-100 p-2 dark:from-neutral-800 dark:to-neutral-900">
                 <div className="min-w-0 flex-1 overflow-auto" ref={surface}>

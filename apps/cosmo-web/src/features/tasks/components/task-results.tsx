@@ -18,10 +18,12 @@ export function assistantTasks(message?: UIMessage) {
 export function TaskResults({
     result,
     onClose,
+    onReviewed,
     onChoose,
 }: {
     result: ChatTaskResult;
     onClose: () => void;
+    onReviewed?: () => void;
     onChoose: (id: string) => void;
 }) {
     const [confirm, { isLoading }] = useConfirmReviewMutation();
@@ -34,8 +36,10 @@ export function TaskResults({
     // Only the opaque review ID is sent to the backend.
     async function submit() {
         const response = await confirm(result.requestId);
-        if ('data' in response && response.data) setSaved(response.data);
-        else setFailed(true);
+        if ('data' in response && response.data) {
+            setSaved(response.data);
+            onReviewed?.();
+        } else setFailed(true);
     }
     return (
         <section

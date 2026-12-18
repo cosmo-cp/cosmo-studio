@@ -54,6 +54,7 @@ describe('TaskExecutionService', () => {
 
     let tempWorkspaceDir: string;
 
+    const publish = vi.fn();
     const sampleTask: Task = {
         organizationId: null,
         userId: null,
@@ -127,6 +128,7 @@ describe('TaskExecutionService', () => {
             workspaceLockService,
             mockWorkspaceService as unknown as WorkspaceService,
             skills as never,
+            { publish: publish } as never,
         );
     });
 
@@ -223,6 +225,7 @@ describe('TaskExecutionService', () => {
             mockTaskService.listByStatus.mockResolvedValue([t1, t2]);
 
             await service.reconcileInterruptedTasks();
+            expect(publish).toHaveBeenCalledWith({ taskId: t1.id }, t1.updatedAt.toISOString(), 'interruptedError');
 
             expect(mockTaskService.updateStatus).toHaveBeenCalledWith('task-crash-1', 'failed');
             expect(mockTaskService.updateStatus).toHaveBeenCalledWith('task-crash-2', 'failed');

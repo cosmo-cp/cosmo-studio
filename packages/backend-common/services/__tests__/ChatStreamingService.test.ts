@@ -53,6 +53,7 @@ vi.mock('core/platform/CoreLogger', () => {
     };
 });
 
+const publishNotice = vi.fn();
 describe('ChatStreamingService workspace coordination', () => {
     let service: ChatStreamingService;
     let mockModelProviderService: Record<string, unknown>;
@@ -134,9 +135,41 @@ describe('ChatStreamingService workspace coordination', () => {
             skills as never,
             { getExperimentalFlags: readFlags } as never,
             {} as never,
+            { publish: publishNotice, resolve: vi.fn().mockResolvedValue(undefined) } as never,
         );
     });
 
+    it('keeps approval pauses distinct from terminal outcomes', async () => {
+        publishNotice.mockClear();
+        mockModelProviderService.getModelProviderRegistry = vi
+            .fn()
+            .mockResolvedValue({ languageModel: vi.fn().mockReturnValue('model') });
+        ai.streamText.mockReturnValue({ stream: 'mock-stream' });
+        await service.createMessageStream(
+            {
+                chatId: 'chat-1',
+                runtime: 'model',
+                modelIdentifier: 'test:model',
+                messages: [
+                    { id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1', role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+                ],
+            } as ChatSendMessageArgs,
+            new AbortController().signal,
+        );
+        const options = ai.streamText.mock.calls[0][0] as {
+            onChunk: (event: unknown) => Promise<void>;
+            onFinish: (event: unknown) => Promise<void>;
+        };
+        await options.onChunk({ chunk: { type: 'tool-approval-request', approvalId: 'auto', isAutomatic: true } });
+        await options.onChunk({ chunk: { type: 'tool-approval-request', approvalId: 'manual' } });
+        await options.onFinish({ text: '' });
+        expect(publishNotice).toHaveBeenCalledExactlyOnceWith(
+            { chatId: 'chat-1' },
+            expect.any(String),
+            'approval',
+            'manual',
+        );
+    });
     it('delivers and persists the same workspace changes at the end of the turn', async () => {
         const changedFiles = [{ path: 'README.md', additions: 2, deletions: 1, patch: 'saved patch' }];
         const compare = vi.fn().mockResolvedValue(changedFiles);
@@ -326,6 +359,7 @@ describe('ChatStreamingService workspace coordination', () => {
             onFinish: (result: { text: string }) => Promise<void>;
         };
         await streamOptions.onFinish({ text: 'Answer' });
+        expect(publishNotice).toHaveBeenCalledWith({ chatId: 'chat-1' }, expect.any(String), 'response');
         expect(mockMessageService.createMessage).toHaveBeenCalledWith(
             expect.objectContaining({ role: 'assistant', personaName: 'Researcher' }),
             { path: null },

@@ -18,6 +18,7 @@ export function createDatabaseFlags(read: () => Promise<Record<string, boolean>>
         },
     };
     return {
+        notifications: flag<boolean>({ key: 'notifications', adapter: adapter }),
         tasks: flag<boolean>({ key: 'tasks', adapter: adapter }),
         workflow: flag<boolean>({ key: 'workflow', adapter: adapter }),
     };

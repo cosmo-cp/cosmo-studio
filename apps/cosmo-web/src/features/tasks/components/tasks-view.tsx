@@ -48,7 +48,10 @@ export function TasksView() {
     const hasSelectedTask = Boolean(selectedTask);
 
     return (
-        <div className="flex flex-1 min-h-0 w-full h-full overflow-hidden bg-background">
+        <div
+            data-current-task={selectedTask?.id}
+            className="flex flex-1 min-h-0 w-full h-full overflow-hidden bg-background"
+        >
             {/* Left Column: Tasks List */}
             <TaskList
                 tasks={tasks}

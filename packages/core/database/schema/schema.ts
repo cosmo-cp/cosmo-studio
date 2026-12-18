@@ -13,3 +13,4 @@ export * from './userProfileSchema';
 export * from './experimentalFlagSchema';
 export * from './guardrailsConfigSchema';
 export * from './powerModeSchema';
+export * from './notificationSchema';

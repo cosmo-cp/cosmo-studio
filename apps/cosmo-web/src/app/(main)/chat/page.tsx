@@ -48,7 +48,10 @@ function MainChatPage(): JSX.Element {
     }, []);
 
     return (
-        <div className="flex-1 min-h-0 flex rounded-b-lg border-t-0 overflow-hidden bg-background">
+        <div
+            data-current-chat={selectedChat?.id}
+            className="flex-1 min-h-0 flex rounded-b-lg border-t-0 overflow-hidden bg-background"
+        >
             <div className={filePreview.preview ? 'hidden xl:contents' : 'contents'}>
                 <HistoryPanel
                     action={{

@@ -3,7 +3,8 @@ import type { AppStoreState } from './store';
 
 export interface UiToast {
     id: string;
-    type: 'success' | 'error';
+    type: 'success' | 'error' | 'notice';
+    action?: () => void;
     description: string;
 }
 

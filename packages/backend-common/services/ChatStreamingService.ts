@@ -1,3 +1,4 @@
+import type { NotificationRepository } from 'core/repositories/NotificationRepository';
 import { randomUUID } from 'crypto';
 import {
     convertToModelMessages,
@@ -88,6 +89,7 @@ export class ChatStreamingService {
         private readonly skillService: SkillService,
         @inject(CORETYPES.UserProfileService) private readonly profile: UserProfileService,
         @inject(CORETYPES.TaskRepository) private readonly tasks: TaskRepository,
+        @inject(CORETYPES.NotificationRepository) private readonly notices?: NotificationRepository,
     ) {}
 
     // Capture only scope identifiers while a review is pending, never the chat transcript.
@@ -292,6 +294,18 @@ export class ChatStreamingService {
             ? await captureAgentWorkspace(streamConfig.workspacePath)
             : undefined;
         const responseId = randomUUID();
+        const source = { chatId: args.chatId };
+        await this.notices?.resolve(source);
+        let waiting = false;
+        let failed = false;
+        // Both the provider and the UI stream can report the same error.
+        const reportFailure = () => {
+            if (failed || abortSignal.aborted) return;
+            failed = true;
+            void this.notices?.resolve(source).then(() => {
+                return this.notices?.publish(source, responseId, 'chatError');
+            });
+        };
         let changedFiles: StoredAgentFileChange[] | undefined;
         let comparing: Promise<StoredAgentFileChange[]> | undefined;
         let saved = false;
@@ -349,7 +363,16 @@ export class ChatStreamingService {
             stopWhen: streamConfig.hasTools ? stepCountIs(5) : undefined,
             abortSignal: abortSignal,
             experimental_transform: smoothStream({ delayInMs: 30 }),
-            onAbort: finishInterrupted,
+            onAbort: async () => {
+                await this.notices?.resolve(source);
+                await finishInterrupted();
+            },
+            onChunk: async ({ chunk }) => {
+                if (chunk.type === 'tool-approval-request' && !chunk.isAutomatic) {
+                    waiting = true;
+                    await this.notices?.publish(source, responseId, 'approval', chunk.approvalId);
+                }
+            },
             onFinish: async (result) => {
                 await collectWorkspaceChanges();
                 streamConfig.cleanup?.();
@@ -361,8 +384,26 @@ export class ChatStreamingService {
                     }
                 }
                 await saveAssistant(assistantText, result.reasoningText ?? null);
+                if (
+                    result.finishReason === 'error' ||
+                    result.finishReason === 'content-filter' ||
+                    result.finishReason === 'length'
+                )
+                    reportFailure();
+                if (!waiting && !failed && !abortSignal.aborted) {
+                    await this.notices?.publish(
+                        source,
+                        responseId,
+                        proposal?.draft || management.result?.change
+                            ? 'review'
+                            : runtime === 'agent'
+                              ? 'agent'
+                              : 'response',
+                    );
+                }
             },
             onError: (error) => {
+                reportFailure();
                 getCoreLogger().error('Stream error:', error);
                 const cause = RetryError.isInstance(error) ? error.lastError : (error.error ?? error);
                 if (compareWorkspace) {
@@ -409,6 +450,7 @@ export class ChatStreamingService {
                 };
             },
             onError: (error) => {
+                reportFailure();
                 streamConfig.cleanup?.();
                 getCoreLogger().error('Failed during chat UI message stream:', error);
                 if (error instanceof Error) {
