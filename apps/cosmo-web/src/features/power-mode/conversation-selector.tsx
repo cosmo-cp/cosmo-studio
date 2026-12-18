@@ -71,8 +71,7 @@ export function ConversationSelector({
             renderPreview={(chat) => {
                 return {
                     title: <span className="block truncate">{chat.title}</span>,
-                    disabled: openIds.has(chat.id),
-                    summary: openIds.has(chat.id) ? 'Already open' : null,
+                    disabledReason: openIds.has(chat.id) ? 'Chat already opened' : undefined,
                     onSelect: () => {
                         return onSelect(chat);
                     },

@@ -25,7 +25,8 @@ interface HistoryPanelPreview {
     onSelect: () => void;
     selected?: boolean;
     disabled?: boolean;
-    summary: ReactNode;
+    disabledReason?: string;
+    summary?: ReactNode;
     title: ReactNode;
 }
 
@@ -141,7 +142,7 @@ export function HistoryPanel<TItem>({
                     </div>
                 </div>
                 <ScrollArea className="max-h-[calc(100dvh-200px)] flex-1 border-r">
-                    <div className="p-2 space-y-1">
+                    <div className="p-2 space-y-1 [contain:inline-size]">
                         {uniqueItems.length === 0
                             ? emptyState
                             : groupedItems
@@ -161,19 +162,7 @@ export function HistoryPanel<TItem>({
                                                                 ((_item, preview) => {
                                                                     return preview;
                                                                 })
-                                                            )(
-                                                                item,
-                                                                <HistoryPreviewItem
-                                                                    className={preview.className}
-                                                                    footerTrailing={preview.footerTrailing}
-                                                                    headerTrailing={preview.headerTrailing}
-                                                                    onSelect={preview.onSelect}
-                                                                    selected={preview.selected}
-                                                                    disabled={preview.disabled}
-                                                                    summary={preview.summary}
-                                                                    title={preview.title}
-                                                                />,
-                                                            )}
+                                                            )(item, <HistoryPreviewItem {...preview} />)}
                                                         </div>
                                                     );
                                                 })}
@@ -191,19 +180,7 @@ export function HistoryPanel<TItem>({
                                                 ((_item, preview) => {
                                                     return preview;
                                                 })
-                                            )(
-                                                item,
-                                                <HistoryPreviewItem
-                                                    className={preview.className}
-                                                    footerTrailing={preview.footerTrailing}
-                                                    headerTrailing={preview.headerTrailing}
-                                                    onSelect={preview.onSelect}
-                                                    selected={preview.selected}
-                                                    disabled={preview.disabled}
-                                                    summary={preview.summary}
-                                                    title={preview.title}
-                                                />,
-                                            )}
+                                            )(item, <HistoryPreviewItem {...preview} />)}
                                         </div>
                                     );
                                 })}
