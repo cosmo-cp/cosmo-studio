@@ -7,6 +7,7 @@ const CORETYPES = {
     AuthContext: Symbol.for('AuthContext'),
     // repositories
     ChatRepository: Symbol.for('ChatRepository'),
+    NotificationRepository: Symbol.for('NotificationRepository'),
     PowerModeLayoutRepository: Symbol.for('PowerModeLayoutRepository'),
     MessageRepository: Symbol.for('MessageRepository'),
     ModelProviderRepository: Symbol.for('ModelProviderRepository'),

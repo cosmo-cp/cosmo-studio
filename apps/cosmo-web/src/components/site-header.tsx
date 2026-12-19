@@ -1,3 +1,4 @@
+import { NotificationBell } from '@/features/notifications/notification-bell';
 import { ModeToggle } from '@/components/mode-toggle';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -23,6 +24,7 @@ export function SiteHeader() {
                                 Give us a Star on Github
                             </a>
                         </Button>
+                        <NotificationBell />
                         <ModeToggle />
                     </div>
                 </div>

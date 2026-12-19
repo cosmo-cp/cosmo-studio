@@ -17,7 +17,7 @@ import {
     useUpdateTaskMutation,
 } from '@/features/tasks/tasks-api';
 import type { Task, TaskCreateInput, TaskUpdateInput } from 'core/dto';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 export type TaskStatusFilter = 'all' | 'active' | 'done' | 'failed' | 'closed';
 
@@ -31,6 +31,15 @@ export function useTaskPageState() {
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false);
 
+    useEffect(() => {
+        const select = (event: Event) => {
+            if (event instanceof CustomEvent && typeof event.detail === 'string') setSelectedTaskId(event.detail);
+        };
+        window.addEventListener('cosmo-select-task', select);
+        return () => {
+            return window.removeEventListener('cosmo-select-task', select);
+        };
+    }, []);
     // Queries
     const { data: allTasks = [], isLoading: isTasksLoading } = useGetTasksQuery({
         includeClosed: true,

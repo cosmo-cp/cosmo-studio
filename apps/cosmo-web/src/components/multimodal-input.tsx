@@ -306,11 +306,17 @@ export function MultimodalInput({
     const result = assistantTasks(messages.at(-1));
     const proposal = assistantDraft(messages.at(-1));
     const draft = manual ?? (proposal?.requestId === dismissed ? undefined : proposal);
+    // Clear only the form associated with the assistant response.
+    function dismissReview() {
+        const attempt = messages.at(-1)?.id;
+        if (attempt) window.dispatchEvent(new CustomEvent('cosmo-dismiss-review', { detail: attempt }));
+    }
     // Manual drafts leave the last assistant proposal in message metadata.
     function closeDraft() {
         if (manual) {
             setManual(undefined);
         } else {
+            dismissReview();
             setDismissed(proposal?.requestId);
         }
     }
@@ -503,7 +509,9 @@ export function MultimodalInput({
                 <TaskResults
                     key={result.requestId}
                     result={result}
+                    onReviewed={dismissReview}
                     onClose={() => {
+                        dismissReview();
                         setDismissed(result.requestId);
                     }}
                     onChoose={(id) => {

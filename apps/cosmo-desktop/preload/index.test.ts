@@ -66,12 +66,16 @@ describe('preload index', () => {
             'workspace',
             'user',
             'guardrails',
+            'notification',
             'powerMode',
             'streaming',
         ]);
         expect(rpcApi).not.toHaveProperty('ipcRenderer');
 
         const [, api] = exposeInMainWorld.mock.calls[0];
+        invoke.mockResolvedValueOnce({ items: [], unread: 0 });
+        await expect(api.notification.inbox({ action: 'list' })).resolves.toEqual({ items: [], unread: 0 });
+        expect(invoke).toHaveBeenCalledWith('notification:inbox', { action: 'list' });
         invoke.mockResolvedValueOnce({ status: 'loaded', stored: null });
         await expect(api.powerMode.layout({ action: 'get' })).resolves.toMatchObject({ status: 'loaded' });
         expect(invoke).toHaveBeenCalledWith('powerMode:layout', { action: 'get' });

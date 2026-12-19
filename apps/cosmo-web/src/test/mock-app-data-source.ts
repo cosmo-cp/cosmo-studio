@@ -426,6 +426,11 @@ export function createMockAppDataSource(overrides: AppDataSourceOverrides = {}):
             },
             ...overrides.user,
         },
+        notification: {
+            inbox: async () => {
+                return { items: [], unread: 0 };
+            },
+        },
         powerMode: {
             layout: async () => {
                 return { status: 'error' };

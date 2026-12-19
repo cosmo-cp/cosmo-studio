@@ -8,6 +8,7 @@ import { GuardrailsController } from '../packages/backend-common/controllers/Gua
 import { McpServerController } from '../packages/backend-common/controllers/McpServerController';
 import { MessageController } from '../packages/backend-common/controllers/MessageController';
 import { ModelProviderController } from '../packages/backend-common/controllers/ModelProviderController';
+import { NotificationController } from '../packages/backend-common/controllers/NotificationController';
 import { PowerModeController } from '../packages/backend-common/controllers/PowerModeController';
 import { PersonaController } from '../packages/backend-common/controllers/PersonaController';
 import { SkillController } from '../packages/backend-common/controllers/SkillController';
@@ -37,6 +38,7 @@ const controllers = [
     WorkspaceController,
     UserController,
     GuardrailsController,
+    NotificationController,
     PowerModeController,
 ];
 
@@ -61,6 +63,7 @@ const controllerPaths = {
     TaskController: path.resolve(__dirname, '../packages/backend-common/controllers/TaskController.ts'),
     WorkspaceController: path.resolve(__dirname, '../packages/backend-common/controllers/WorkspaceController.ts'),
     UserController: path.resolve(__dirname, '../packages/backend-common/controllers/UserController.ts'),
+    NotificationController: path.resolve(__dirname, '../packages/backend-common/controllers/NotificationController.ts'),
     PowerModeController: path.resolve(__dirname, '../packages/backend-common/controllers/PowerModeController.ts'),
     GuardrailsController: path.resolve(__dirname, '../packages/backend-common/controllers/GuardrailsController.ts'),
 };

@@ -31,3 +31,5 @@ Follow the [repository agent guide](../../AGENTS.md). Read the [main process ove
 Keep [chat task management](../../docs/specs/chat-task-management.md) scoped to the registered chat workspace. Tools can propose changes. Only an explicit confirmation may consume the server-held review ID. Preserve atomic version checks and keep execution separate.
 
 Use the isolated manage-tasks Electron fixture to verify sequential execution. See [chat delegation](../../docs/specs/chat-delegation.md).
+
+Keep notification events tied to backend decisions and settled attempts. Use the generated inbox API for both transports. Keep external copy generic and navigation separate from execution. See `docs/specs/notification-design.md` at the repository root.

@@ -12,6 +12,7 @@ import { TaskController } from 'backend-common/controllers/TaskController';
 import { WorkspaceController } from 'backend-common/controllers/WorkspaceController';
 import { UserController } from 'backend-common/controllers/UserController';
 import { GuardrailsController } from 'backend-common/controllers/GuardrailsController';
+import { NotificationController } from 'backend-common/controllers/NotificationController';
 import { PowerModeController } from 'backend-common/controllers/PowerModeController';
 
 export const rpcControllerConstructors = [
@@ -29,5 +30,6 @@ export const rpcControllerConstructors = [
     WorkspaceController,
     UserController,
     GuardrailsController,
+    NotificationController,
     PowerModeController,
 ] as const;

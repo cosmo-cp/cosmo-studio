@@ -26,7 +26,12 @@ export default function ExperimentalPage() {
                 )}
                 <FlagValues values={{ tasks: tasks, workflow: workflow }} />
                 <div className="rounded-lg border bg-background divide-y">
-                    {([['tasks', 'Tasks', tasks]] as const).map(([key, label, enabled]) => {
+                    {(
+                        [
+                            ['tasks', 'Tasks', tasks],
+                            ['notifications', 'Notifications', data?.notifications ?? false],
+                        ] as const
+                    ).map(([key, label, enabled]) => {
                         return (
                             <div key={key} className="flex items-center justify-between gap-4 p-4">
                                 <div>

@@ -17,7 +17,12 @@ export function UiFeedbackHost() {
             return;
         }
 
-        if (nextToast.type === 'error') {
+        if (nextToast.type === 'notice' && nextToast.action) {
+            toast(nextToast.description, {
+                position: 'bottom-center',
+                action: { label: 'Open', onClick: nextToast.action },
+            });
+        } else if (nextToast.type === 'error') {
             toast.error(nextToast.description);
         } else {
             toast.success(nextToast.description);
