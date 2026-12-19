@@ -38,10 +38,10 @@ Run Git and filesystem integration tests on Windows, macOS, and Linux. Use nativ
 
 Run `pnpm --filter backend-common run test` and `pnpm --filter backend-common run lint` from the repository root. Run `pnpm run typecheck` and follow the repository verification workflow for code changes. Add controller tests for request validation and service tests for success, failure, and cancellation paths affected by the change. For API or streaming changes, cover the runtime entry points and generated clients as applicable.
 
-Keep chat task proposals subject to the Tasks flag and persona permissions. Only a reviewed submission may save a task. Preserve the draft request UUID across retries and keep execution separate. See the chat task spec in the repository docs/specs directory.
+Keep chat task proposals subject to the Tasks flag and persona permissions. Only a reviewed submission may save a task. Preserve the draft request UUID across retries and keep execution separate.
 
-Keep [chat task management](../../docs/specs/chat-task-management.md) scoped to the registered chat workspace. Tools can propose changes. Only an explicit confirmation may consume the server-held review ID. Preserve atomic version checks and keep execution separate.
+Keep chat task management scoped to the registered chat workspace. Tools can propose changes. Only an explicit confirmation may consume the server-held review ID. Preserve atomic version checks and keep execution separate.
 
-Only accept text steps from chat tools. Use the existing success-only handoff for execution. See [chat delegation](../../docs/specs/chat-delegation.md).
+Only accept text steps from chat tools. Use the existing success-only handoff for execution.
 
-Keep notification events tied to backend decisions and settled attempts. Use the generated inbox API for both transports. Keep external copy generic and navigation separate from execution. See `docs/specs/notification-design.md` at the repository root.
+Keep notification events tied to backend decisions and settled attempts. Use the generated inbox API for both transports. Keep external copy generic and navigation separate from execution.

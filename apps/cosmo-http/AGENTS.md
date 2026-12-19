@@ -24,4 +24,4 @@ Follow the [repository agent guide](../../AGENTS.md) for shared conventions.
 - From the root, use `pnpm run dev:http` for the browser and API together and `pnpm --filter cosmo-http run dev:http` for the development API alone.
 - Run `pnpm --filter cosmo-http test` from the root. Cover boundary validation, response envelopes and status codes, and stream lifecycle for changes in those paths. Verify startup and static asset changes with `pnpm run build:http` followed by `pnpm --filter cosmo-http run start`.
 
-Keep notification events tied to backend decisions and settled attempts. Use the generated inbox API for both transports. Keep external copy generic and navigation separate from execution. See `docs/specs/notification-design.md` at the repository root.
+Keep notification events tied to backend decisions and settled attempts. Use the generated inbox API for both transports. Keep external copy generic and navigation separate from execution.

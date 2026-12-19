@@ -34,10 +34,10 @@ Run `pnpm --filter cosmo-web run download-provider-logos` from the repository ro
 
 Enable experimental Tasks and use an unrestricted chat. Ask a tool-capable model or HTTP MCP agent to create a task, or type `/task` followed by instructions. A bare command uses the latest message locally. Review the workspace, runtime and instructions before saving. Drafts are temporary. Confirming retries with the same request UUID creates one task and never starts execution.
 
-With Tasks enabled and full tool access, select a workspace in chat to list and inspect its registered tasks. Review title edits, instruction changes, comments or closure inline. Running and closed tasks are read-only. Reviews expire after ten minutes. See [chat task management](../../docs/specs/chat-task-management.md).
+With Tasks enabled and full tool access, select a workspace in chat to list and inspect its registered tasks. Review title edits, instruction changes, comments or closure inline. Running and closed tasks are read-only. Reviews expire after ten minutes.
 
-Keep each assignment editable before saving. Recheck the saved chain before starting it. See [chat delegation](../../docs/specs/chat-delegation.md).
+Keep each assignment editable before saving. Recheck the saved chain before starting it.
 
 ## Experimental notifications
 
-Enable Notifications under Experimental. Use Personalization → Notifications to opt into system alerts on each device. The local inbox stores event references for chat, agent, task and workflow activity. A running renderer checks for updates. System delivery depends on browser or OS permissions. See `docs/specs/notification-design.md` at the repository root.
+Enable Notifications under Experimental. Use Personalization → Notifications to opt into system alerts on each device. The local inbox stores event references for chat, agent, task and workflow activity. A running renderer checks for updates. System delivery depends on browser or OS permissions.
