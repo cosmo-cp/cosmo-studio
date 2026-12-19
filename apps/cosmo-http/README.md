@@ -40,4 +40,4 @@ The HTTP build includes the shared [Core migrations](../../packages/core/migrati
 
 ## Experimental notifications
 
-Enable Notifications under Experimental. Use Personalization → Notifications to opt into system alerts on each device. The local inbox stores event references for chat, agent, task and workflow activity. A running renderer checks for updates. System delivery depends on browser or OS permissions. See `docs/specs/notification-design.md` at the repository root.
+Enable Notifications under Experimental. Use Personalization → Notifications to opt into system alerts on each device. The local inbox stores event references for chat, agent, task and workflow activity. A running renderer checks for updates. System delivery depends on browser or OS permissions.

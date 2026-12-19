@@ -69,12 +69,12 @@ Declare build-affecting environment variables and cross-workspace inputs in `tur
 
 - Reuse existing logic and contracts, keep functions focused, and add a short comment before each method explaining why it exists.
 - Use the desktop and renderer `electron-log` scopes and `getCoreLogger()` in shared code. Log startup, DB migrations, IPC boundaries, and stream start, end, and errors with stable IDs such as `chatId` or `providerId`. Keep secrets and sensitive prompts out of logs.
-- Update affected workspace READMEs when architecture, flows, boundaries, or setup change. Record cross-workspace decisions in `docs/` and keep the root README current for setup and releases. Prefer official dependency documentation when changing behavior.
+- Update affected workspace READMEs when architecture, flows, boundaries, or setup change. Record cross-workspace decisions in the affected READMEs and keep the root README current for setup and releases. Prefer official dependency documentation when changing behavior.
 
-Keep chat task proposals subject to the Tasks flag and persona permissions. Only a reviewed submission may save a task. Preserve the draft request UUID across retries and keep execution separate. See the chat task spec in the repository docs/specs directory.
+Keep chat task proposals subject to the Tasks flag and persona permissions. Only a reviewed submission may save a task. Preserve the draft request UUID across retries and keep execution separate.
 
-Keep [chat task management](./docs/specs/chat-task-management.md) scoped to the registered chat workspace. Tools can propose changes. Only an explicit confirmation may consume the server-held review ID. Preserve atomic version checks and keep execution separate.
+Keep chat task management scoped to the registered chat workspace. Tools can propose changes. Only an explicit confirmation may consume the server-held review ID. Preserve atomic version checks and keep execution separate.
 
-Keep plan creation atomic and start execution only on a separate explicit action. See [chat delegation](./docs/specs/chat-delegation.md).
+Keep plan creation atomic and start execution only on a separate explicit action.
 
-Studio has one local user per database. Keep its inbox independent of authentication and tenant identity. Keep notification events tied to backend decisions and settled attempts. Use the generated inbox API for both transports. Keep external copy generic and navigation separate from execution. See `docs/specs/notification-design.md` at the repository root.
+Studio has one local user per database. Keep its inbox independent of authentication and tenant identity. Keep notification events tied to backend decisions and settled attempts. Use the generated inbox API for both transports. Keep external copy generic and navigation separate from execution.

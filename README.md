@@ -53,15 +53,3 @@ Choose how to run Cosmo Studio locally.
 ## License
 
 This project is licensed under the [AGPL license](LICENSE).
-
-## Chat tasks
-
-Enable experimental Tasks and use an unrestricted chat. Ask a tool-capable model or HTTP MCP agent to create a task, or type `/task` followed by instructions. A bare command uses the latest message locally. Review the workspace, runtime and instructions before saving. Drafts are temporary. Confirming retries with the same request UUID creates one task and never starts execution.
-
-With Tasks enabled and full tool access, select a workspace in chat to list and inspect its registered tasks. Review title edits, instruction changes, comments or closure inline. Running and closed tasks are read-only. Reviews expire after ten minutes. See [chat task management](./docs/specs/chat-task-management.md).
-
-With Tasks enabled, ask chat to plan two to ten dependent steps. Review each workspace and worker, then save the sequence. Start it separately to run each step after its predecessor succeeds. See [chat delegation](./docs/specs/chat-delegation.md).
-
-## Experimental notifications
-
-Enable Notifications under Experimental. Use Personalization → Notifications to opt into system alerts on each device. Each Studio database has one local inbox that requires no sign-in. The inbox stores event references for chat, agent, task and workflow activity. A running renderer checks for updates. System delivery depends on browser or OS permissions. See `docs/specs/notification-design.md` at the repository root.

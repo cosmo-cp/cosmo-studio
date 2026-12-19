@@ -44,10 +44,10 @@ Keep Power Mode outside the application shell and reuse `ChatView`, `HistoryPane
 - Run `pnpm --filter cosmo-web run dev` from the root to start the Electron-mode renderer on its own.
 - Check affected exports with `pnpm --filter cosmo-web run build:electron` and `pnpm --filter cosmo-web run build:http`. Run export builds sequentially because they write to the same `out/` directory.
 
-Keep chat task proposals subject to the Tasks flag and persona permissions. Only a reviewed submission may save a task. Preserve the draft request UUID across retries and keep execution separate. See the chat task spec in the repository docs/specs directory.
+Keep chat task proposals subject to the Tasks flag and persona permissions. Only a reviewed submission may save a task. Preserve the draft request UUID across retries and keep execution separate.
 
-Keep [chat task management](../../docs/specs/chat-task-management.md) scoped to the registered chat workspace. Tools can propose changes. Only an explicit confirmation may consume the server-held review ID. Preserve atomic version checks and keep execution separate.
+Keep chat task management scoped to the registered chat workspace. Tools can propose changes. Only an explicit confirmation may consume the server-held review ID. Preserve atomic version checks and keep execution separate.
 
-Keep each assignment editable before saving. Recheck the saved chain before starting it. See [chat delegation](../../docs/specs/chat-delegation.md).
+Keep each assignment editable before saving. Recheck the saved chain before starting it.
 
-Keep notification events tied to backend decisions and settled attempts. Use the generated inbox API for both transports. Keep external copy generic and navigation separate from execution. See `docs/specs/notification-design.md` at the repository root.
+Keep notification events tied to backend decisions and settled attempts. Use the generated inbox API for both transports. Keep external copy generic and navigation separate from execution.

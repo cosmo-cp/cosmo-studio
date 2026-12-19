@@ -24,6 +24,6 @@ The generated interfaces keep method names, arguments, and results aligned acros
 
 The shared backend controllers are the source for the API surface, so backend changes can update both clients together. [Shared backend workspace](../backend-common/README.md)
 
-With Tasks enabled and full tool access, select a workspace in chat to list and inspect its registered tasks. Review title edits, instruction changes, comments or closure inline. Running and closed tasks are read-only. Reviews expire after ten minutes. See [chat task management](../../docs/specs/chat-task-management.md).
+With Tasks enabled and full tool access, select a workspace in chat to list and inspect its registered tasks. Review title edits, instruction changes, comments or closure inline. Running and closed tasks are read-only. Reviews expire after ten minutes.
 
-Generate createPlan from TaskController. Keep execution on its separate RPC. See [chat delegation](../../docs/specs/chat-delegation.md).
+Generate createPlan from TaskController. Keep execution on its separate RPC.
