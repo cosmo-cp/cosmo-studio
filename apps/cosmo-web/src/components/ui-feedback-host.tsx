@@ -19,7 +19,7 @@ export function UiFeedbackHost() {
 
         if (nextToast.type === 'notice' && nextToast.action) {
             toast(nextToast.description, {
-                position: 'bottom-center',
+                position: 'top-right',
                 action: { label: 'Open', onClick: nextToast.action },
             });
         } else if (nextToast.type === 'error') {
