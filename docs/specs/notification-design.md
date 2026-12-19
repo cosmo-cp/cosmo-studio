@@ -4,7 +4,7 @@
 
 Use one database inbox per local runtime. Foreign keys remove events when their source disappears. A unique transition key protects retries. Services publish after business updates. Notification exceptions are isolated and logged. A crash between writes can lose an event, so transactional recovery remains a release gate.
 
-Chat uses response IDs and structured approval events. Tasks use execution IDs and suppress successful intermediate handoffs. Workflows use run IDs and approval visits. Keep decision resolution separate from read state. Only the local identity can use this adapter. Multi-user deployments require a tenant-specific implementation before enablement.
+Chat uses response IDs and structured approval events. Tasks use execution IDs and suppress successful intermediate handoffs. Workflows use run IDs and approval visits. Keep decision resolution separate from read state. Each Studio database serves one local user. The inbox requires no sign-in or identity lookup. Multi-user deployments require a tenant-specific implementation before enablement.
 
 Expose strict generated RPC operations. The shared bell in the shell and Power Mode polls the newest 50 inbox records once a second using SWR and refreshes on focus. Older records remain available through cursor pagination. Compare actual active work with document focus and modal visibility. Use the feedback host in Cosmo and the renderer Notification API for opted-in background delivery. Keep content out of notifications. Navigation reuses existing selection state and never submits decisions.
 
@@ -16,7 +16,7 @@ The Notifications experiment defaults off. It stops new records and hides delive
 
 - Presentation is best effort. Tabs coordinate via a foreground heartbeat and Web Locks where available. After ten seconds, missed outcomes remain in the inbox without a system replay. Bursts beyond the live page can require paging to find a decision.
 - Chat approval requests and review forms depend on live session state. The inbox never reconstructs executable actions. A new turn clears outstanding prompts in the chat. A workflow click shows recorded run events. The existing runner has no approval submission API. Task clicks open current details and comments.
-- A local identity guard prevents use by authenticated tenant identities. Cloud delivery, reviewer assignment, policy, revocation and replica failover need a downstream implementation and isolation tests.
+- Cloud delivery, reviewer assignment, policy, revocation and replica failover need a downstream implementation and isolation tests.
 - Confirm native delivery on all supported platforms, reconnect behavior, inactive panel handling and failure recovery before removing the flag.
 
 ## Verification

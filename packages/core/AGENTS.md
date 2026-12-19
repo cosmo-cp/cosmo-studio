@@ -31,4 +31,4 @@ Keep [chat task management](../../docs/specs/chat-task-management.md) scoped to 
 
 Insert all plan rows together and reject partial ID collisions. See [chat delegation](../../docs/specs/chat-delegation.md).
 
-Keep notification events tied to backend decisions and settled attempts. Use the generated inbox API for both transports. Keep external copy generic and navigation separate from execution. See `docs/specs/notification-design.md` at the repository root.
+Studio has one local user per database. Keep its inbox independent of authentication and tenant identity. Keep notification events tied to backend decisions and settled attempts. Use the generated inbox API for both transports. Keep external copy generic and navigation separate from execution. See `docs/specs/notification-design.md` at the repository root.

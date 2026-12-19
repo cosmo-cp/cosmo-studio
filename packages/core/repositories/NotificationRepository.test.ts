@@ -3,11 +3,10 @@ import { eq } from 'drizzle-orm';
 import { beforeAll, afterAll, it, expect } from 'vitest';
 import { experimentalFlag } from '../database/schema/experimentalFlagSchema';
 import { chat } from '../database/schema/chatSchema';
-import { coreContainer } from '../inversify.config';
 import { createTestDb, type TestDb } from '../test-utils/testDb';
 import { inboxSchema } from '../types/notifications';
 import { CORETYPES } from '../types/types';
-import type { NotificationRepository } from './NotificationRepository';
+import { NotificationRepository } from './NotificationRepository';
 
 it('rejects ownership, forged actions and invalid cursors', () => {
     for (const input of [
@@ -32,7 +31,9 @@ afterAll(async () => {
 
 it('deduplicates transitions, keeps parallel requests and protects new arrivals', async () => {
     const { db } = fixture;
-    const container = new Container({ parent: coreContainer });
+    // Studio must work with only the runtime database bound.
+    const container = new Container();
+    container.bind(CORETYPES.NotificationRepository).to(NotificationRepository);
     container.bind(CORETYPES.DatabaseManager).toConstantValue({
         getInstance: () => {
             return db;

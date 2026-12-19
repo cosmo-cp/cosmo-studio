@@ -2,7 +2,6 @@ import { and, eq, lt, lte, desc, count } from 'drizzle-orm';
 import { inject, injectable } from 'inversify';
 import type { DatabaseManager } from '../database/DatabaseManager';
 import { experimentalFlag, notification as n, workflowRun } from '../database/schema/schema';
-import { type AuthContext, LOCAL_DEFAULT_TENANT_ID } from '../platform/AuthContext';
 import { getCoreLogger } from '../platform/CoreLogger';
 import type { InboxRequest, InboxResult, NoticeKind } from '../types/notifications';
 import { CORETYPES } from '../types/types';
@@ -13,21 +12,12 @@ export class NotificationRepository {
     private readonly db;
     private nextSweep = 0;
     // Share the runtime database without exposing execution data to the renderer.
-    constructor(
-        @inject(CORETYPES.DatabaseManager) manager: DatabaseManager,
-        @inject(CORETYPES.AuthContext) private readonly auth: AuthContext,
-    ) {
+    constructor(@inject(CORETYPES.DatabaseManager) manager: DatabaseManager) {
         this.db = manager.getInstance();
-    }
-    // Fail closed for deployments requiring a different recipient policy.
-    private local() {
-        const identity = this.auth.getCurrentIdentity();
-        return identity.userId === LOCAL_DEFAULT_TENANT_ID && identity.organizationId === LOCAL_DEFAULT_TENANT_ID;
     }
     // Resolve stale requests when the owning execution advances.
     async resolve(source: Source) {
         try {
-            if (!this.local()) return;
             const match =
                 'chatId' in source
                     ? eq(n.chatId, source.chatId)
@@ -45,7 +35,6 @@ export class NotificationRepository {
     // Isolate delivery failures from the original execution.
     async publish(source: Source, attempt: string, kind: NoticeKind, occurrence?: string) {
         try {
-            if (!this.local()) return;
             const [flag] = await this.db
                 .select()
                 .from(experimentalFlag)
@@ -63,7 +52,6 @@ export class NotificationRepository {
     }
     // Bound reads by cursor and preserve concurrent arrivals during mark-all.
     async inbox(request: InboxRequest): Promise<InboxResult> {
-        if (!this.local()) throw new Error('Inbox unavailable');
         if (Date.now() >= this.nextSweep) {
             await this.db
                 .delete(n)
