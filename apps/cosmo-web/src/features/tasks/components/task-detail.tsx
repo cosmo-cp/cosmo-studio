@@ -8,7 +8,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { ScrollArea } from '@/components/ui/scroll-area';
+
 import { TaskComments } from '@/features/tasks/components/task-comments';
 import { TaskLinkCard } from '@/features/tasks/components/task-link-card';
 import { TaskStatusBadge } from '@/features/tasks/components/task-status-badge';
@@ -81,7 +81,7 @@ export function TaskDetail({
     return (
         <div className="flex-1 flex flex-col h-full bg-background overflow-hidden">
             {/* Top Action Bar */}
-            <div className="p-4 border-b border-border flex items-center justify-between gap-3 bg-card/20 shrink-0">
+            <div className="p-4 border-b border-border flex flex-wrap items-center justify-between gap-3 bg-card/20 shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0">
                     <h2 className="text-lg font-semibold truncate text-foreground">{task.title}</h2>
                     <DropdownMenu>
@@ -161,7 +161,7 @@ export function TaskDetail({
             </div>
 
             {/* Scrollable Main Content */}
-            <ScrollArea className="flex-1 p-6">
+            <div data-testid="task-detail-scroll" className="min-h-0 flex-1 overflow-auto p-6">
                 <div className="max-w-3xl space-y-6">
                     {/* Metadata Strip */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3.5 rounded-lg border border-border bg-card/40 text-xs">
@@ -228,7 +228,7 @@ export function TaskDetail({
                         disabled={isRunning}
                     />
                 </div>
-            </ScrollArea>
+            </div>
         </div>
     );
 }
