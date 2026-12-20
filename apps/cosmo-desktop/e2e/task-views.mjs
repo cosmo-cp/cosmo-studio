@@ -60,7 +60,9 @@ try {
                 return el.scrollTop > 0;
             }),
         );
-        await page.getByRole('button', { name: 'Back to tasks' }).click();
+        if (process.env.COSMO_TASK_SCREENSHOTS)
+            await page.screenshot({ path: process.env.COSMO_TASK_SCREENSHOTS + '/' + view + '-detail.png' });
+        await page.getByRole('button', { name: 'Close view' }).press('Enter');
         await detail.waitFor({ state: 'hidden' });
     }
 } finally {

@@ -6,6 +6,7 @@ import { LinkTaskDialog } from '@/features/tasks/components/link-task-dialog';
 import { TaskDetail } from '@/features/tasks/components/task-detail';
 import { TaskList } from '@/features/tasks/components/task-list';
 import { useTaskPageState } from '@/features/tasks/use-task-page-state';
+import { X } from 'lucide-react';
 import React from 'react';
 
 export function TasksView() {
@@ -48,6 +49,11 @@ export function TasksView() {
     } = useTaskPageState();
     const hasSelectedTask = Boolean(selectedTask);
 
+    // Dismiss the pane without changing task status or interrupting execution.
+    function dismissDetails() {
+        setSelectedTaskId(null);
+    }
+
     return (
         <div
             data-current-task={selectedTask?.id}
@@ -71,16 +77,15 @@ export function TasksView() {
             {/* Right Column: Selected Task Detail */}
             {hasSelectedTask ? (
                 <div className="flex min-w-0 flex-1 flex-col">
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        className="self-start m-1"
-                        onClick={() => {
-                            return setSelectedTaskId(null);
-                        }}
-                    >
-                        Back to tasks
-                    </Button>
+                    <div className="flex flex-wrap items-center justify-between p-1">
+                        <Button variant="ghost" size="sm" onClick={dismissDetails}>
+                            Back to tasks
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={dismissDetails}>
+                            <X aria-hidden="true" />
+                            Close view
+                        </Button>
+                    </div>
                     <TaskDetail
                         task={selectedTask}
                         comments={comments}
