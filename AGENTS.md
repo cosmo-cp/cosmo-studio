@@ -78,3 +78,5 @@ Keep chat task management scoped to the registered chat workspace. Tools can pro
 Keep plan creation atomic and start execution only on a separate explicit action.
 
 Studio has one local user per database. Keep its inbox independent of authentication and tenant identity. Keep notification events tied to backend decisions and settled attempts. Use the generated inbox API for both transports. Keep external copy generic and navigation separate from execution.
+
+Keep List, Kanban and Calendar on the same task filters and detail actions.

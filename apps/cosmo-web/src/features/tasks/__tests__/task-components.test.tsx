@@ -112,6 +112,41 @@ describe('TaskStatusBadge', () => {
 });
 
 describe('TaskList', () => {
+    it('groups filtered tasks and preserves the calendar month across views', () => {
+        const onSelectTask = vi.fn();
+        const date = new Date();
+        date.setMonth(date.getMonth() - 1, 1);
+        render(
+            <TaskList
+                tasks={[
+                    { ...mockTaskA, createdAt: date },
+                    { ...mockTaskB, createdAt: date },
+                ]}
+                selectedTaskId={null}
+                searchQuery=""
+                statusFilter="all"
+                onSearchChange={vi.fn()}
+                onStatusFilterChange={vi.fn()}
+                onSelectTask={onSelectTask}
+                onOpenCreateDialog={vi.fn()}
+            />,
+        );
+        fireEvent.click(screen.getByText('Kanban'));
+        expect(screen.getByText('Not Started').closest('section')).toHaveTextContent('Task Alpha');
+        expect(screen.getByText('In Progress').closest('section')).toHaveTextContent('Task Beta');
+        fireEvent.click(screen.getByText('Task Beta'));
+        expect(onSelectTask).toHaveBeenCalledWith(mockTaskB.id);
+        fireEvent.click(screen.getByText('Calendar'));
+        expect(screen.queryByText('Task Alpha')).toBeNull();
+        fireEvent.click(screen.getByText('Previous'));
+        fireEvent.click(screen.getByText('List'));
+        fireEvent.click(screen.getByText('Calendar'));
+        fireEvent.click(screen.getByText('Task Alpha'));
+        expect(onSelectTask).toHaveBeenLastCalledWith(mockTaskA.id);
+        fireEvent.click(screen.getByText('Next'));
+        expect(screen.queryByText('Task Beta')).toBeNull();
+    });
+
     it('renders tasks, triggers search, and handles task selection', () => {
         const onSelectTask = vi.fn();
         const onSearchChange = vi.fn();
@@ -691,6 +726,10 @@ describe('TasksView integration', () => {
 
         await waitFor(() => {
             expect(screen.getByText('Instructions & Acceptance Criteria')).toBeInTheDocument();
+        });
+        fireEvent.click(screen.getByText('Back to tasks'));
+        await waitFor(() => {
+            expect(screen.queryByText('Instructions & Acceptance Criteria')).toBeNull();
         });
     });
 });

@@ -33,3 +33,5 @@ Keep chat task management scoped to the registered chat workspace. Tools can pro
 Use the isolated manage-tasks Electron fixture to verify sequential execution.
 
 Keep notification events tied to backend decisions and settled attempts. Use the generated inbox API for both transports. Keep external copy generic and navigation separate from execution.
+
+Use a fresh database for the task views Electron fixture. It seeds long tasks to check scrolling.

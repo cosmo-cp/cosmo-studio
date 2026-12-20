@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@/components/ui/button';
 import { CreateTaskDialog } from '@/features/tasks/components/create-task-dialog';
 import { LinkTaskDialog } from '@/features/tasks/components/link-task-dialog';
 import { TaskDetail } from '@/features/tasks/components/task-detail';
@@ -69,25 +70,37 @@ export function TasksView() {
 
             {/* Right Column: Selected Task Detail */}
             {hasSelectedTask ? (
-                <TaskDetail
-                    task={selectedTask}
-                    comments={comments}
-                    onExecute={handleExecuteTask}
-                    onCancel={handleCancelTask}
-                    onClose={handleCloseTask}
-                    onOverrideStatus={handleOverrideStatus}
-                    onSelectTask={setSelectedTaskId}
-                    onOpenLinkDialog={() => {
-                        return setIsLinkDialogOpen(true);
-                    }}
-                    onUnlinkTask={handleUnlinkTask}
-                    onAddComment={handleAddComment}
-                    isExecuting={isExecuting}
-                    isCancelling={isCancelling}
-                    isClosing={isClosing}
-                    isUnlinking={isUnlinking}
-                    isPostingComment={isPostingComment}
-                />
+                <div className="flex min-w-0 flex-1 flex-col">
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        className="self-start m-1"
+                        onClick={() => {
+                            return setSelectedTaskId(null);
+                        }}
+                    >
+                        Back to tasks
+                    </Button>
+                    <TaskDetail
+                        task={selectedTask}
+                        comments={comments}
+                        onExecute={handleExecuteTask}
+                        onCancel={handleCancelTask}
+                        onClose={handleCloseTask}
+                        onOverrideStatus={handleOverrideStatus}
+                        onSelectTask={setSelectedTaskId}
+                        onOpenLinkDialog={() => {
+                            return setIsLinkDialogOpen(true);
+                        }}
+                        onUnlinkTask={handleUnlinkTask}
+                        onAddComment={handleAddComment}
+                        isExecuting={isExecuting}
+                        isCancelling={isCancelling}
+                        isClosing={isClosing}
+                        isUnlinking={isUnlinking}
+                        isPostingComment={isPostingComment}
+                    />
+                </div>
             ) : null}
 
             {/* Create Task Dialog */}

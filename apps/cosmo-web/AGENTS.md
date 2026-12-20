@@ -51,3 +51,5 @@ Keep chat task management scoped to the registered chat workspace. Tools can pro
 Keep each assignment editable before saving. Recheck the saved chain before starting it.
 
 Keep notification events tied to backend decisions and settled attempts. Use the generated inbox API for both transports. Keep external copy generic and navigation separate from execution.
+
+Keep task views on the shared filtered collection and preserve selection across layouts. Calendar uses local creation dates.

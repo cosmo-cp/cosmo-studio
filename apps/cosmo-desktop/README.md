@@ -63,3 +63,5 @@ Use the isolated manage-tasks Electron fixture to verify sequential execution.
 ## Experimental notifications
 
 Enable Notifications under Experimental. Use Personalization → Notifications to opt into system alerts on each device. The local inbox stores event references for chat, agent, task and workflow activity. A running renderer checks for updates. System delivery depends on browser or OS permissions.
+
+With a fresh isolated Electron database and the renderer and debugging port described above, run `node apps/cosmo-desktop/e2e/task-views.mjs` from the root to check task scrolling and keyboard selection. Set `COSMO_TASK_SCREENSHOTS` to an external directory to capture the board and calendar.
