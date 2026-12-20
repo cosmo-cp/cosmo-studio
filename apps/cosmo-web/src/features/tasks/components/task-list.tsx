@@ -8,7 +8,7 @@ import { TaskBoard, TaskCalendar } from './task-layouts';
 import { TaskStatusBadge } from '@/features/tasks/components/task-status-badge';
 import type { TaskStatusFilter } from '@/features/tasks/use-task-page-state';
 import type { Task } from 'core/dto';
-import { Bot, Cpu, FolderGit2, Link2, Plus, Search } from 'lucide-react';
+import { FolderGit2, Link2, Plus, Search } from 'lucide-react';
 import React from 'react';
 
 interface TaskListProps {
@@ -57,7 +57,6 @@ export function TaskList({
             <div className="p-4 border-b border-border flex items-center justify-between gap-2">
                 <div>
                     <h2 className="text-lg font-semibold tracking-tight">Tasks</h2>
-                    <p className="text-xs text-muted-foreground">Autonomous project tasks</p>
                 </div>
                 <Button size="sm" onClick={onOpenCreateDialog} className="gap-1.5" data-testid="create-task-btn">
                     <Plus className="size-4" />
@@ -140,7 +139,7 @@ export function TaskList({
                                 return (
                                     <Card
                                         key={task.id}
-                                        className={`relative p-3.5 cursor-pointer transition-all border text-left rounded-lg ${
+                                        className={`relative gap-0 p-3 cursor-pointer transition-all border text-left rounded-lg ${
                                             isSelected
                                                 ? 'border-primary/80 bg-accent/60 shadow-xs ring-1 ring-primary/40'
                                                 : 'border-border/70 hover:border-border hover:bg-accent/20 bg-background'
@@ -162,11 +161,11 @@ export function TaskList({
                                             <TaskStatusBadge status={task.status} />
                                         </div>
 
-                                        <p className="text-xs text-muted-foreground line-clamp-2 mb-2.5">
+                                        <p className="text-xs text-muted-foreground line-clamp-1 mb-1">
                                             {task.description}
                                         </p>
 
-                                        <div className="flex items-center justify-between text-[11px] text-muted-foreground border-t border-border/50 pt-2 gap-2">
+                                        <div className="flex items-center justify-between text-[11px] text-muted-foreground  gap-2">
                                             <div
                                                 className="flex items-center gap-1.5 truncate max-w-[170px]"
                                                 title={task.workspacePath}
@@ -179,18 +178,6 @@ export function TaskList({
                                             </div>
 
                                             <div className="flex items-center gap-2 shrink-0">
-                                                {task.runtime === 'agent' ? (
-                                                    <span className="flex items-center gap-1 text-[10px] bg-secondary px-1.5 py-0.5 rounded text-secondary-foreground font-mono">
-                                                        <Bot className="size-3" />
-                                                        Agent
-                                                    </span>
-                                                ) : (
-                                                    <span className="flex items-center gap-1 text-[10px] bg-secondary px-1.5 py-0.5 rounded text-secondary-foreground font-mono">
-                                                        <Cpu className="size-3" />
-                                                        {task.modelId ? task.modelId.split('/').pop() : 'Model'}
-                                                    </span>
-                                                )}
-
                                                 {task.nextTaskId && (
                                                     <span title="Linked to follow-up task">
                                                         <Link2 className="size-3 text-primary" />

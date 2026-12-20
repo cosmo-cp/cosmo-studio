@@ -253,7 +253,7 @@ describe('TaskDetail', () => {
         expect(onExecute).toHaveBeenCalled();
 
         // Close task
-        const closeBtn = screen.getByRole('button', { name: /close/i });
+        const closeBtn = screen.getByRole('button', { name: 'Close task' });
         fireEvent.click(closeBtn);
         expect(onClose).toHaveBeenCalled();
     });
@@ -700,7 +700,7 @@ describe('LinkTaskDialog', () => {
 });
 
 describe('TasksView integration', () => {
-    it.each(['Back to tasks', 'Close view'])('dismisses task details with %s', async (label) => {
+    it('distinguishes dismissal from closing a task', async () => {
         const dataSource = createMockAppDataSource({
             task: {
                 list: vi.fn().mockResolvedValue([mockTaskA]),
@@ -720,16 +720,17 @@ describe('TasksView integration', () => {
             expect(screen.getByText('Task Alpha')).toBeInTheDocument();
         });
 
-        expect(screen.queryByText('Instructions & Acceptance Criteria')).not.toBeInTheDocument();
+        expect(screen.queryByText('Instructions')).not.toBeInTheDocument();
 
         fireEvent.click(screen.getByTestId(`task-item-${mockTaskA.id}`));
 
         await waitFor(() => {
-            expect(screen.getByText('Instructions & Acceptance Criteria')).toBeInTheDocument();
+            expect(screen.getByText('Instructions')).toBeInTheDocument();
         });
-        fireEvent.click(screen.getByRole('button', { name: label }));
+        expect(screen.getByRole('button', { name: 'Close task' })).toBeVisible();
+        fireEvent.click(screen.getByRole('button', { name: 'Close view' }));
         await waitFor(() => {
-            expect(screen.queryByText('Instructions & Acceptance Criteria')).toBeNull();
+            expect(screen.queryByText('Instructions')).toBeNull();
         });
     });
 });

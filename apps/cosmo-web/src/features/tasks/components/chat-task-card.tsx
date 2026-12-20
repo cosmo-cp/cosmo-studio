@@ -83,7 +83,7 @@ export function ChatTaskCard({
     return (
         <section
             aria-label="Task review"
-            className="mb-3 max-h-[48dvh] overflow-auto rounded-xl border bg-card text-card-foreground"
+            className="mb-3 max-h-[58dvh] overflow-auto rounded-xl border bg-card text-card-foreground"
         >
             {failed && (
                 <p role="alert" className="px-6 pt-3 text-sm text-destructive">

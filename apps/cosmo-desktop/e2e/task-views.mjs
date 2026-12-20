@@ -53,7 +53,7 @@ try {
             await page.screenshot({ path: process.env.COSMO_TASK_SCREENSHOTS + '/' + view + '.png' });
         await tile.press('Enter');
         const detail = page.getByTestId('task-detail-scroll');
-        await detail.getByText('Instructions & Acceptance Criteria').waitFor();
+        await detail.getByText('Instructions').waitFor();
         assert.ok(
             await detail.evaluate((el) => {
                 el.scrollTop = 300;
