@@ -120,14 +120,14 @@ export function CreateTaskForm({
     };
 
     return (
-        <form onSubmit={handleSubmit} className="flex min-h-0 flex-col">
+        <form onSubmit={handleSubmit} className="@container flex min-h-0 flex-col">
             {initial ? (
-                <div className="px-6 py-4">
+                <div className="px-4 pt-3 pb-1">
                     <h3 className="font-semibold">{planStep ?? 'Review task'}</h3>
                     <p className="text-sm text-muted-foreground">
                         {planStep
                             ? 'Choose a saved workspace and worker. Nothing is saved until final review.'
-                            : 'This task will stay in Not started until you run it.'}
+                            : 'Saving creates the task. Run it separately.'}
                     </p>
                 </div>
             ) : (
@@ -139,7 +139,7 @@ export function CreateTaskForm({
                 </DialogHeader>
             )}
 
-            <div className="min-h-0 space-y-4 overflow-y-auto px-6 py-1">
+            <div className="min-h-0 space-y-3 overflow-y-auto px-4 py-2">
                 <div className="space-y-2">
                     <label htmlFor={prefix + '-task-title'} className="text-sm font-medium">
                         Title
@@ -168,72 +168,74 @@ export function CreateTaskForm({
                             return setDescription(event.target.value);
                         }}
                         required
-                        className="min-h-24 resize-y"
+                        className={initial ? 'min-h-16 resize-y' : 'min-h-24 resize-y'}
                         data-testid="task-description-input"
                     />
                 </div>
 
-                <fieldset className="min-w-0 space-y-2">
-                    <legend className="mb-2 text-sm font-medium">Workspace</legend>
-                    {useManualPath ? (
-                        <Input
-                            id={prefix + '-task-workspace'}
-                            aria-label="Workspace path"
-                            placeholder="Enter a folder path"
-                            value={workspacePath}
-                            onChange={(event) => {
-                                return setWorkspacePath(event.target.value);
-                            }}
-                            required
-                            data-testid="task-workspace-input"
-                        />
-                    ) : (
-                        <WorkspaceSelector
-                            value={workspaceId}
-                            onChange={setWorkspaceId}
-                            className="w-full justify-between"
-                            placeholder="Select workspace"
-                        />
-                    )}
-                    {!planStep && (
-                        <Button
-                            type="button"
-                            variant="link"
-                            className="h-auto px-0"
-                            aria-expanded={useManualPath}
-                            onClick={() => {
-                                return setUseManualPath(!useManualPath);
-                            }}
-                        >
-                            {useManualPath ? 'Choose a saved workspace' : 'Enter a folder path'}
-                        </Button>
-                    )}
-                </fieldset>
-
-                <fieldset className="min-w-0">
-                    <legend className="mb-2 text-sm font-medium">Run with</legend>
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2">
-                        <span className="min-w-0 break-all text-sm text-muted-foreground">
-                            {agent?.name ?? model?.label ?? 'Choose a model or agent'}
-                        </span>
-                        <div className="flex gap-1 rounded-lg bg-muted p-1">
-                            <IntelligenceSelector
-                                providers={providers}
-                                agents={agents}
-                                value={agent ? selectedChoice : (model?.value ?? null)}
-                                onChange={setExecutionChoice}
-                                showAddProvider
-                                showAddAgent
+                <div className="grid gap-3 @lg:grid-cols-2">
+                    <fieldset className="min-w-0">
+                        <legend className="mb-2 text-sm font-medium">Workspace</legend>
+                        {useManualPath ? (
+                            <Input
+                                id={prefix + '-task-workspace'}
+                                aria-label="Workspace path"
+                                placeholder="Enter a folder path"
+                                value={workspacePath}
+                                onChange={(event) => {
+                                    return setWorkspacePath(event.target.value);
+                                }}
+                                required
+                                data-testid="task-workspace-input"
                             />
+                        ) : (
+                            <WorkspaceSelector
+                                value={workspaceId}
+                                onChange={setWorkspaceId}
+                                className="w-full justify-between"
+                                placeholder="Select workspace"
+                            />
+                        )}
+                        {!planStep && (
+                            <Button
+                                type="button"
+                                variant="link"
+                                className="h-auto px-0"
+                                aria-expanded={useManualPath}
+                                onClick={() => {
+                                    return setUseManualPath(!useManualPath);
+                                }}
+                            >
+                                {useManualPath ? 'Choose a saved workspace' : 'Enter a folder path'}
+                            </Button>
+                        )}
+                    </fieldset>
+
+                    <fieldset className="min-w-0">
+                        <legend className="mb-2 text-sm font-medium">Run with</legend>
+                        <div className="flex flex-wrap items-center justify-between gap-2 ">
+                            <span className="min-w-0 break-all text-sm text-muted-foreground">
+                                {agent?.name ?? model?.label ?? 'Choose a model or agent'}
+                            </span>
+                            <div className="flex gap-1 rounded-lg bg-muted p-1">
+                                <IntelligenceSelector
+                                    providers={providers}
+                                    agents={agents}
+                                    value={agent ? selectedChoice : (model?.value ?? null)}
+                                    onChange={setExecutionChoice}
+                                    showAddProvider
+                                    showAddAgent
+                                />
+                            </div>
                         </div>
-                    </div>
-                </fieldset>
+                    </fieldset>
+                </div>
             </div>
 
             <DialogFooter
                 className={
                     initial
-                        ? 'sticky bottom-0 shrink-0 flex-row justify-end border-t bg-card px-6 py-3'
+                        ? 'sticky bottom-0 shrink-0 flex-row justify-end border-t bg-card px-4 py-2'
                         : 'mx-6 mt-4 shrink-0 border-t py-4'
                 }
             >

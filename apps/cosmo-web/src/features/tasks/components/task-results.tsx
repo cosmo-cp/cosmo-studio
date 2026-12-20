@@ -79,9 +79,17 @@ export function TaskResults({
                             {!change && 'description' in task && task.status !== 'not_started' && (
                                 <TaskOutcome id={task.id} />
                             )}
-                            {'description' in task && (
-                                <p className="whitespace-pre-wrap text-muted-foreground">{task.description}</p>
-                            )}
+                            {'description' in task &&
+                                (change ? (
+                                    <details>
+                                        <summary className="cursor-pointer text-xs font-medium text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                                            Current instructions
+                                        </summary>
+                                        <p className="whitespace-pre-wrap text-muted-foreground">{task.description}</p>
+                                    </details>
+                                ) : (
+                                    <p className="whitespace-pre-wrap text-muted-foreground">{task.description}</p>
+                                ))}
                         </div>
                     );
                 })}

@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -13,7 +13,7 @@ import { TaskComments } from '@/features/tasks/components/task-comments';
 import { TaskLinkCard } from '@/features/tasks/components/task-link-card';
 import { TaskStatusBadge } from '@/features/tasks/components/task-status-badge';
 import type { Task, TaskComment, TaskWithLinks } from 'core/dto';
-import { Archive, Bot, ChevronDown, Clock, Cpu, FolderGit2, Play, SquareCheck, StopCircle } from 'lucide-react';
+import { Archive, Bot, ChevronDown, Clock, Cpu, FolderGit2, Play, SquareCheck, StopCircle, X } from 'lucide-react';
 import React from 'react';
 
 interface TaskDetailProps {
@@ -21,6 +21,7 @@ interface TaskDetailProps {
     comments: TaskComment[];
     onExecute: () => Promise<void>;
     onCancel: () => Promise<void>;
+    onDismiss?: () => void;
     onClose: () => Promise<void>;
     onOverrideStatus: (status: Task['status']) => Promise<void>;
     onSelectTask: (taskId: string) => void;
@@ -48,6 +49,7 @@ export function TaskDetail({
     comments,
     onExecute,
     onCancel,
+    onDismiss,
     onClose,
     onOverrideStatus,
     onSelectTask,
@@ -89,7 +91,7 @@ export function TaskDetail({
                             <button
                                 type="button"
                                 disabled={isRunning}
-                                className="cursor-pointer focus:outline-none flex items-center gap-1 group"
+                                className="cursor-pointer focus-visible:ring-2 focus-visible:ring-ring flex items-center gap-1 group"
                                 title="Change status override"
                             >
                                 <TaskStatusBadge status={task.status} />
@@ -118,7 +120,7 @@ export function TaskDetail({
                 </div>
 
                 {/* Primary Action Buttons */}
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2">
                     {isRunning ? (
                         <Button
                             size="sm"
@@ -151,10 +153,15 @@ export function TaskDetail({
                             onClick={onClose}
                             disabled={isRunning || isClosing}
                             className="text-xs h-8 gap-1.5 text-muted-foreground hover:text-foreground"
-                            title="Soft-close task"
                         >
                             <Archive className="size-3.5" />
-                            <span>Close</span>
+                            <span>Close task</span>
+                        </Button>
+                    )}
+                    {onDismiss && (
+                        <Button variant="ghost" size="sm" onClick={onDismiss}>
+                            <X aria-hidden="true" />
+                            Close view
                         </Button>
                     )}
                 </div>
@@ -163,9 +170,12 @@ export function TaskDetail({
             {/* Scrollable Main Content */}
             <div data-testid="task-detail-scroll" className="min-h-0 flex-1 overflow-auto p-6">
                 <div className="max-w-3xl space-y-6">
-                    {/* Metadata Strip */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3.5 rounded-lg border border-border bg-card/40 text-xs">
-                        <div className="flex items-center gap-2 text-muted-foreground">
+                    <section className="space-y-2">
+                        <h3 className="text-sm font-semibold">Instructions</h3>
+                        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{task.description}</p>
+                    </section>
+                    <div className="flex flex-wrap gap-x-5 gap-y-2 border-y py-3 text-xs">
+                        <div className="flex min-w-0 items-center gap-2 text-muted-foreground">
                             <FolderGit2 className="size-4 shrink-0 text-primary" />
                             <span className="font-medium text-foreground">Workspace:</span>
                             <span className="font-mono truncate" title={task.workspacePath}>
@@ -173,7 +183,7 @@ export function TaskDetail({
                             </span>
                         </div>
 
-                        <div className="flex items-center gap-2 text-muted-foreground">
+                        <div className="flex min-w-0 items-center gap-2 text-muted-foreground">
                             {task.runtime === 'agent' ? (
                                 <>
                                     <Bot className="size-4 shrink-0 text-primary" />
@@ -193,23 +203,13 @@ export function TaskDetail({
                         </div>
 
                         {createdAtStr && (
-                            <div className="flex items-center gap-2 text-muted-foreground col-span-full">
+                            <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
                                 <Clock className="size-4 shrink-0" />
                                 <span>Created {createdAtStr}</span>
                                 {updatedAtStr && <span>• Updated {updatedAtStr}</span>}
                             </div>
                         )}
                     </div>
-
-                    {/* Task Description & Acceptance Criteria */}
-                    <Card className="p-4 border-border bg-card/60 rounded-lg space-y-2">
-                        <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                            Instructions & Acceptance Criteria
-                        </h4>
-                        <div className="text-xs text-foreground leading-relaxed whitespace-pre-wrap font-sans">
-                            {task.description}
-                        </div>
-                    </Card>
 
                     {/* Pipeline Execution Linking Slot */}
                     <TaskLinkCard

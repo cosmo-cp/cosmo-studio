@@ -24,10 +24,21 @@ it('previews the edit and offers a fresh review after conflict', async () => {
     const confirmReview = vi.fn().mockRejectedValue(new Error('Task changed'));
     render(
         <StoreProvider appDataSource={createMockAppDataSource({ task: { confirmReview: confirmReview } })}>
-            <TaskResults result={{ ...result, change: { title: 'Revised' } }} onChoose={vi.fn()} onClose={vi.fn()} />
+            <TaskResults
+                result={{
+                    ...result,
+                    tasks: [{ ...task, description: 'Original instructions' }],
+                    change: { title: 'Revised' },
+                }}
+                onChoose={vi.fn()}
+                onClose={vi.fn()}
+            />
         </StoreProvider>,
     );
     expect(screen.getByText('Revised')).toBeVisible();
+    expect(screen.getByText('Original instructions')).not.toBeVisible();
+    await userEvent.click(screen.getByText('Current instructions'));
+    expect(screen.getByText('Original instructions')).toBeVisible();
     expect(confirmReview).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(await screen.findByText(/request a fresh review/)).toBeVisible();

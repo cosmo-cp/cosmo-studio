@@ -1,12 +1,11 @@
 'use client';
 
-import { Button } from '@/components/ui/button';
 import { CreateTaskDialog } from '@/features/tasks/components/create-task-dialog';
 import { LinkTaskDialog } from '@/features/tasks/components/link-task-dialog';
 import { TaskDetail } from '@/features/tasks/components/task-detail';
 import { TaskList } from '@/features/tasks/components/task-list';
 import { useTaskPageState } from '@/features/tasks/use-task-page-state';
-import { X } from 'lucide-react';
+
 import React from 'react';
 
 export function TasksView() {
@@ -77,17 +76,9 @@ export function TasksView() {
             {/* Right Column: Selected Task Detail */}
             {hasSelectedTask ? (
                 <div className="flex min-w-0 flex-1 flex-col">
-                    <div className="flex flex-wrap items-center justify-between p-1">
-                        <Button variant="ghost" size="sm" onClick={dismissDetails}>
-                            Back to tasks
-                        </Button>
-                        <Button variant="ghost" size="sm" onClick={dismissDetails}>
-                            <X aria-hidden="true" />
-                            Close view
-                        </Button>
-                    </div>
                     <TaskDetail
                         task={selectedTask}
+                        onDismiss={dismissDetails}
                         comments={comments}
                         onExecute={handleExecuteTask}
                         onCancel={handleCancelTask}
