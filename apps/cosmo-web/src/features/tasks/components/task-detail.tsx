@@ -9,11 +9,24 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
+import { taskStatuses } from './task-layouts';
 import { TaskComments } from '@/features/tasks/components/task-comments';
 import { TaskLinkCard } from '@/features/tasks/components/task-link-card';
 import { TaskStatusBadge } from '@/features/tasks/components/task-status-badge';
 import type { Task, TaskComment, TaskWithLinks } from 'core/dto';
-import { Archive, Bot, ChevronDown, Clock, Cpu, FolderGit2, Play, SquareCheck, StopCircle, X } from 'lucide-react';
+import {
+    Archive,
+    Bot,
+    Check,
+    ChevronDown,
+    Clock,
+    Cpu,
+    FolderGit2,
+    Play,
+    SquareCheck,
+    StopCircle,
+    X,
+} from 'lucide-react';
 import React from 'react';
 
 interface TaskDetailProps {
@@ -34,15 +47,6 @@ interface TaskDetailProps {
     isUnlinking?: boolean;
     isPostingComment?: boolean;
 }
-
-const statusOptions: Array<{ label: string; value: Task['status'] }> = [
-    { label: 'Not Started', value: 'not_started' },
-    { label: 'In Progress', value: 'in_progress' },
-    { label: 'Done', value: 'done' },
-    { label: 'Failed', value: 'failed' },
-    { label: 'Cancelled', value: 'cancelled' },
-    { label: 'Closed', value: 'closed' },
-];
 
 export function TaskDetail({
     task,
@@ -85,14 +89,19 @@ export function TaskDetail({
             {/* Top Action Bar */}
             <div className="p-4 border-b border-border flex flex-wrap items-center justify-between gap-3 bg-card/20 shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0">
-                    <h2 className="text-lg font-semibold truncate text-foreground">{task.title}</h2>
+                    <h2
+                        title={task.title}
+                        className="text-lg font-semibold line-clamp-2 [overflow-wrap:anywhere] text-foreground"
+                    >
+                        {task.title}
+                    </h2>
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <button
                                 type="button"
                                 disabled={isRunning}
-                                className="cursor-pointer focus-visible:ring-2 focus-visible:ring-ring flex items-center gap-1 group"
-                                title="Change status override"
+                                className="cursor-pointer focus-visible:ring-2 focus-visible:ring-ring flex shrink-0 items-center gap-1 group"
+                                title="Change status"
                             >
                                 <TaskStatusBadge status={task.status} />
                                 {!isRunning && (
@@ -100,18 +109,20 @@ export function TaskDetail({
                                 )}
                             </button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start">
-                            {statusOptions.map((opt) => {
+                        <DropdownMenuContent align="start" className="w-44">
+                            {taskStatuses.map((status) => {
                                 return (
                                     <DropdownMenuItem
-                                        key={opt.value}
+                                        key={status}
                                         onClick={() => {
-                                            return onOverrideStatus(opt.value);
+                                            return onOverrideStatus(status);
                                         }}
                                         className="text-xs"
                                     >
-                                        <TaskStatusBadge status={opt.value} className="mr-2" />
-                                        <span>{opt.label}</span>
+                                        <TaskStatusBadge status={status} />
+                                        {status === task.status && (
+                                            <Check className="ml-auto size-4" aria-label="Current status" />
+                                        )}
                                     </DropdownMenuItem>
                                 );
                             })}
@@ -169,7 +180,7 @@ export function TaskDetail({
 
             {/* Scrollable Main Content */}
             <div data-testid="task-detail-scroll" className="min-h-0 flex-1 overflow-auto p-6">
-                <div className="max-w-3xl space-y-6">
+                <div className="mx-auto max-w-4xl space-y-5">
                     <section className="space-y-2">
                         <h3 className="text-sm font-semibold">Instructions</h3>
                         <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{task.description}</p>

@@ -25,9 +25,9 @@ export function TaskLinkCard({
     return (
         <div className="space-y-3">
             <div className="flex items-center justify-between">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <h4 className="text-sm font-semibold flex items-center gap-1.5">
                     <Link2 className="size-3.5" />
-                    <span>Pipeline Execution Linking (1:1)</span>
+                    <span>Linked tasks</span>
                 </h4>
             </div>
 

@@ -34,7 +34,7 @@ const filterOptions: { label: string; value: TaskStatusFilter }[] = [
 export function TaskList({
     tasks,
     selectedTaskId,
-    isExpanded = false,
+    isExpanded = true,
     searchQuery,
     statusFilter,
     onSearchChange,
@@ -49,8 +49,12 @@ export function TaskList({
     const layout = { tasks: tasks, selectedTaskId: selectedTaskId, onSelectTask: onSelectTask };
     return (
         <div
-            className={`flex min-h-0 flex-col h-full bg-card/40 ${
-                isExpanded ? 'flex-1 min-w-0' : 'hidden @3xl/main:flex border-r border-border w-80 shrink-0'
+            className={`min-h-0 flex-col h-full bg-card/40 ${
+                isExpanded
+                    ? 'flex flex-1 min-w-0'
+                    : mode === 'List'
+                      ? 'hidden @3xl/main:flex border-r border-border w-80 shrink-0'
+                      : 'hidden'
             }`}
         >
             {/* Header & New Task button */}
