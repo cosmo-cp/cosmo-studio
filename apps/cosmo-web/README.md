@@ -44,4 +44,4 @@ Enable Notifications under Experimental. Use Personalization → Notifications t
 
 ## Task views
 
-List, Kanban and Calendar share search and status filters. Calendar shows local creation dates. Select a task to review or run it and use Close view to return to the same view.
+List, Kanban and Calendar share search and status filters. Calendar shows local creation dates. Opening a task from Kanban or Calendar gives details the full workspace. Wide List layouts keep the list beside details. Select a task to review or run it and use Close view to return to the same view.

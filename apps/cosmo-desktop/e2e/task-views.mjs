@@ -54,6 +54,22 @@ try {
         await tile.press('Enter');
         const detail = page.getByTestId('task-detail-scroll');
         await detail.getByText('Instructions').waitFor();
+        await results.waitFor({ state: 'hidden' });
+        await page.getByTitle('Change status').press('Enter');
+        const menu = page.getByRole('menu');
+        await menu.waitFor();
+        assert.deepEqual(await menu.getByRole('menuitem').allTextContents(), [
+            'Not Started',
+            'In Progress',
+            'Done',
+            'Failed',
+            'Cancelled',
+            'Closed',
+        ]);
+        if (process.env.COSMO_TASK_SCREENSHOTS)
+            await page.screenshot({ path: process.env.COSMO_TASK_SCREENSHOTS + '/' + view + '-menu.png' });
+        await page.keyboard.press('Escape');
+        await menu.waitFor({ state: 'hidden' });
         assert.ok(
             await detail.evaluate((el) => {
                 el.scrollTop = 300;
@@ -64,6 +80,7 @@ try {
             await page.screenshot({ path: process.env.COSMO_TASK_SCREENSHOTS + '/' + view + '-detail.png' });
         await page.getByRole('button', { name: 'Close view' }).press('Enter');
         await detail.waitFor({ state: 'hidden' });
+        await tile.waitFor();
     }
 } finally {
     await browser.close();

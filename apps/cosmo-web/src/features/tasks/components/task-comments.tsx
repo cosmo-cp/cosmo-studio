@@ -30,9 +30,9 @@ export function TaskComments({ comments, onAddComment, isPosting = false, disabl
     return (
         <div className="flex flex-col h-full border-t border-border pt-4 space-y-3">
             <div className="flex items-center justify-between">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <h4 className="text-sm font-semibold flex items-center gap-1.5">
                     <MessageSquare className="size-3.5" />
-                    <span>Audit Trail & Execution Notes ({comments.length})</span>
+                    <span>Activity ({comments.length})</span>
                 </h4>
             </div>
 

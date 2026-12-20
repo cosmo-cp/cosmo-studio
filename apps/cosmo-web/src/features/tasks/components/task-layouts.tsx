@@ -10,7 +10,7 @@ interface LayoutProps {
     onSelectTask: (id: string) => void;
 }
 
-const columns = ['not_started', 'in_progress', 'done', 'failed', 'cancelled', 'closed'] as const;
+export const taskStatuses = ['not_started', 'in_progress', 'done', 'failed', 'cancelled', 'closed'] as const;
 
 // Keep selection independent of execution and status changes.
 function TaskTile({
@@ -43,7 +43,7 @@ function TaskTile({
 export function TaskBoard({ tasks, ...selection }: LayoutProps) {
     return (
         <div className="flex min-w-max gap-3 p-3">
-            {columns.map((status) => {
+            {taskStatuses.map((status) => {
                 const group = tasks.filter((task) => {
                     return task.status === status;
                 });
