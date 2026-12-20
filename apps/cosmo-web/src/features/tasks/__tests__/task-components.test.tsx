@@ -700,7 +700,7 @@ describe('LinkTaskDialog', () => {
 });
 
 describe('TasksView integration', () => {
-    it('renders tasks page and lists tasks from data source', async () => {
+    it.each(['Back to tasks', 'Close view'])('dismisses task details with %s', async (label) => {
         const dataSource = createMockAppDataSource({
             task: {
                 list: vi.fn().mockResolvedValue([mockTaskA]),
@@ -727,7 +727,7 @@ describe('TasksView integration', () => {
         await waitFor(() => {
             expect(screen.getByText('Instructions & Acceptance Criteria')).toBeInTheDocument();
         });
-        fireEvent.click(screen.getByText('Back to tasks'));
+        fireEvent.click(screen.getByRole('button', { name: label }));
         await waitFor(() => {
             expect(screen.queryByText('Instructions & Acceptance Criteria')).toBeNull();
         });
