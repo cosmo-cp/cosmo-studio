@@ -1,3 +1,4 @@
+/** Derives browser contracts and runtime adapters from controller metadata. The CLI owns file writes. */
 import {
     IPC_ARGS_SCHEMA_METADATA_KEY,
     IPC_CONTROLLER_METADATA_KEY,
@@ -21,6 +22,7 @@ type HandlerDescriptor = {
 };
 
 type PreloadMethodDescriptor = {
+    documentation?: string;
     methodName: string;
     handlerName: string;
     channel: string;
@@ -119,15 +121,18 @@ const PRELOAD_TYPE_IMPORTS = [
 ] as const;
 
 const PRELOAD_TYPE_IMPORT_NAMES: ReadonlySet<string> = new Set(
+    /** Index each imported DTO by name. */
     PRELOAD_TYPE_IMPORTS.map((entry) => {
         return entry.name;
     }),
 );
 
+/** Normalize an API prefix for generated type names. */
 function capitalize(value: string): string {
     return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
+/** Read handler parameters and unwrap the asynchronous return type. */
 function getMethodSignature(
     controllerFileContent: string,
     methodName: string,
@@ -156,14 +161,17 @@ function getMethodSignature(
 
         const paramParts = paramsStr
             .split(',')
+            /** Normalize signature whitespace. */
             .map((param) => {
                 return param.trim();
             })
+            /** Exclude runtime events from client arguments. */
             .filter((param) => {
                 return param && !param.includes('IpcMainEvent');
             });
         const typedParams = paramParts.join(', ');
         const argNames = paramParts
+            /** Extract invocation names without optional markers. */
             .map((param) => {
                 return param.split(':')[0].trim().replace(/\?$/, '');
             })
@@ -177,6 +185,7 @@ function getMethodSignature(
     return { params: '', args: '', returnType: 'void' };
 }
 
+/** Find DTO references needed by generated signatures. */
 function collectImportedTypeNames(...values: string[]): string[] {
     const importedTypeNames = new Set<string>();
     for (const value of values) {
@@ -189,6 +198,7 @@ function collectImportedTypeNames(...values: string[]): string[] {
     return Array.from(importedTypeNames);
 }
 
+/** Combine referenced DTOs by source module. */
 function groupImportedTypeNames(typeNames: string[]): string[] {
     const groupedNames = new Map<string, string[]>();
     const importedTypeNameSet = new Set(typeNames);
@@ -217,6 +227,7 @@ function groupImportedTypeNames(typeNames: string[]): string[] {
     return groupedImports;
 }
 
+/** Initialize a transport group for a controller prefix. */
 function createPreloadGroupDescriptor(prefix: string): PreloadGroupDescriptor {
     return {
         interfaceName: `${capitalize(prefix)}Api`,
@@ -227,23 +238,37 @@ function createPreloadGroupDescriptor(prefix: string): PreloadGroupDescriptor {
     };
 }
 
+/** Record DTO dependencies from a handler signature. */
 function addPreloadImports(group: PreloadGroupDescriptor, ...values: string[]): void {
     for (const typeName of collectImportedTypeNames(...values)) {
         group.importNames.add(typeName);
     }
 }
 
+/** Identify documented clients while leaving unrelated generated groups untouched. */
+function clientHeader(group: PreloadGroupDescriptor): string {
+    return group.methods.some(
+        /** Detect published controller documentation. */ (method) => {
+            return Boolean(method.documentation);
+        },
+    )
+        ? `/** Generated ${group.interfaceName} transport surface. The controller owns validation and execution. */\n`
+        : '';
+}
+
+/** Render the browser interface for request handlers. */
 function renderContractGroupFileContent(group: PreloadGroupDescriptor): string {
     const importNames = Array.from(group.importNames);
     const importLines = [...groupImportedTypeNames(importNames)];
 
     const interfaceMembers = [
-        ...group.methods.map(({ methodName, params, returnType }) => {
-            return `    ${methodName}(${params}): Promise<${returnType}>;`;
+        /** Declare the typed asynchronous request. */
+        ...group.methods.map(({ documentation, methodName, params, returnType }) => {
+            return `${documentation}    ${methodName}(${params}): Promise<${returnType}>;`;
         }),
     ];
 
-    return `${importLines.join('\n')}
+    return `${clientHeader(group)}${importLines.join('\n')}
 
 export interface ${group.interfaceName} {
 ${interfaceMembers.join('\n')}
@@ -251,6 +276,7 @@ ${interfaceMembers.join('\n')}
 `;
 }
 
+/** Emit Electron wrappers with the registered IPC channels. */
 function renderRpcGroupFileContent(group: PreloadGroupDescriptor): string {
     const importNames = Array.from(group.importNames);
     const importLines = [
@@ -260,15 +286,17 @@ function renderRpcGroupFileContent(group: PreloadGroupDescriptor): string {
     ];
 
     const objectMembers = [
-        ...group.methods.map(({ methodName, params, args, channel }) => {
-            return `    ${methodName}: (${params}) => { return ipcRenderer.invoke('${channel}'${args ? `, ${args}` : ''}); }`;
+        /** Forward a request and its result through IPC. */
+        ...group.methods.map(({ documentation, methodName, params, args, channel }) => {
+            return `${documentation}    ${methodName}: (${params}) => { return ipcRenderer.invoke('${channel}'${args ? `, ${args}` : ''}); }`;
         }),
+        /** Send one desktop event. */
         ...group.onMethods.map(({ methodName, params, args, channel }) => {
             return `    ${methodName}: (${params}) => { return ipcRenderer.send('${channel}'${args ? `, ${args}` : ''}); }`;
         }),
     ];
 
-    return `${importLines.join('\n')}
+    return `${clientHeader(group)}${importLines.join('\n')}
 
 export const ${group.constName}: ${group.interfaceName} = {
 ${objectMembers.join(',\n')}
@@ -276,6 +304,7 @@ ${objectMembers.join(',\n')}
 `;
 }
 
+/** Emit browser wrappers with the registered RPC paths. */
 function renderHttpGroupFileContent(groupName: string, group: PreloadGroupDescriptor): string {
     const importNames = Array.from(group.importNames);
     const importLines = [
@@ -285,12 +314,13 @@ function renderHttpGroupFileContent(groupName: string, group: PreloadGroupDescri
     ];
 
     const objectMembers = [
-        ...group.methods.map(({ methodName, params, args, handlerName, returnType }) => {
-            return `    ${methodName}: (${params}) => { return callRpc<${returnType}>('${groupName}', '${handlerName}', [${args}]); }`;
+        /** Forward an ordered request over HTTP. */
+        ...group.methods.map(({ documentation, methodName, params, args, handlerName, returnType }) => {
+            return `${documentation}    ${methodName}: (${params}) => { return callRpc<${returnType}>('${groupName}', '${handlerName}', [${args}]); }`;
         }),
     ];
 
-    return `${importLines.join('\n')}
+    return `${clientHeader(group)}${importLines.join('\n')}
 
 export const ${groupName}HttpApi: ${group.interfaceName} = {
 ${objectMembers.join(',\n')}
@@ -298,12 +328,14 @@ ${objectMembers.join(',\n')}
 `;
 }
 
+/** Declare streaming lifecycle methods for the renderer. */
 function renderContractStreamingFileContent(group: PreloadGroupDescriptor): string {
     const importNames = new Set(group.importNames);
     importNames.add('UIMessageChunk');
     const importLines = [...groupImportedTypeNames(Array.from(importNames))];
 
     const interfaceMembers = [
+        /** Declare the event signature. */
         ...group.onMethods.map(({ methodName, params }) => {
             return `    ${methodName}(${params}): void;`;
         }),
@@ -321,6 +353,7 @@ ${interfaceMembers.join('\n')}
 `;
 }
 
+/** Generate desktop stream listeners and disposal. */
 function renderRpcStreamingFileContent(group: PreloadGroupDescriptor): string {
     const importNames = new Set(group.importNames);
     importNames.add('UIMessageChunk');
@@ -331,6 +364,7 @@ function renderRpcStreamingFileContent(group: PreloadGroupDescriptor): string {
     ];
 
     const objectMembers = [
+        /** Generate a desktop stream sender. */
         ...group.onMethods.map(({ methodName, params, args, channel }) => {
             return `    ${methodName}: (${params}) => { return ipcRenderer.send('${channel}'${args ? `, ${args}` : ''}); }`;
         }),
@@ -360,6 +394,7 @@ ${objectMembers.join(',\n')}
 `;
 }
 
+/** Supply HTTP placeholders for desktop event methods. */
 function renderHttpStreamingFileContent(group: PreloadGroupDescriptor): string {
     const importNames = new Set(group.importNames);
     importNames.add('UIMessageChunk');
@@ -376,9 +411,11 @@ function renderHttpStreamingFileContent(group: PreloadGroupDescriptor): string {
       throw new Error('Streaming is handled by createChatTransport() in HTTP builds.');
     }`,
         ...group.onMethods
+            /** Exclude explicitly implemented channels. */
             .filter(({ methodName }) => {
                 return methodName !== 'sendMessage' && methodName !== 'abortMessage';
             })
+            /** Stub remaining desktop-only events. */
             .map(({ methodName }) => {
                 return `    ${methodName}: () => {
       throw new Error('Workflow streaming is not available through the HTTP RPC client.');
@@ -398,6 +435,7 @@ ${objectMembers.join(',\n')}
 `;
 }
 
+/** Collect validated runtime metadata into API groups. */
 function buildPreloadApiModel(controllers: ControllerSource[]): {
     groups: Record<string, PreloadGroupDescriptor>;
     streamingGroup: PreloadGroupDescriptor | null;
@@ -429,7 +467,11 @@ function buildPreloadApiModel(controllers: ControllerSource[]): {
 
             const group = groups[controllerPrefix];
 
+            const documentation = source.match(
+                new RegExp(`/\\*\\* ([^\\n*]+) @public \\*/\\s*@IpcHandler\\(['"]${handlerName}['"]`),
+            )?.[1];
             group.methods.push({
+                documentation: documentation ? `/** ${documentation} */\n` : '',
                 methodName: methodName,
                 handlerName: handlerName,
                 channel: channel,
@@ -466,6 +508,7 @@ function buildPreloadApiModel(controllers: ControllerSource[]): {
 }
 
 // Builds the preload API file set so generator tests can validate deterministic output.
+/** Return generated client files for the CLI to write. */
 export function generatePreloadApiFiles(controllers: ControllerSource[]): Record<string, string> {
     const { groups, streamingGroup } = buildPreloadApiModel(controllers);
     const fileContents: Record<string, string> = {};
@@ -528,10 +571,12 @@ ${rpcRootObjectMembers.join('\n')}
 }
 
 // Builds the preload API string so existing callers can still generate the barrel file directly.
+/** Assemble the public client barrel without backend imports. */
 export function generateApiContent(controllers: ControllerSource[]): string {
     return generatePreloadApiFiles(controllers)['packages/contracts/api.ts'];
 }
 
+/** Collect HTTP handlers and reject missing boundary schemas. */
 function getHandleDescriptors(controllers: ControllerSource[]): HandlerDescriptor[] {
     const descriptors: HandlerDescriptor[] = [];
 
@@ -570,16 +615,19 @@ function getHandleDescriptors(controllers: ControllerSource[]): HandlerDescripto
 }
 
 // Builds a tiny generated manifest so the Nest runtime can import the same controller source of truth.
+/** Emit imports for the HTTP controller registry. */
 export function generateHttpRpcManifestContent(controllers: ControllerSource[]): string {
     const descriptors = getHandleDescriptors(controllers);
     const controllerNames = Array.from(
         new Set(
+            /** Select registered controllers. */
             descriptors.map((descriptor) => {
                 return descriptor.controllerName;
             }),
         ),
     );
     const controllerImports = controllerNames
+        /** Build the controller import. */
         .map((controllerName) => {
             return `import {${controllerName}} from 'backend-common/controllers/${controllerName}';`;
         })

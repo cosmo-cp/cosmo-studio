@@ -1,3 +1,4 @@
+/** Exercises task orchestration with isolated provider and persistence doubles. */
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -13,21 +14,42 @@ import type { AcpAgentRuntimeService } from '../AcpAgentRuntimeService';
 import { TaskExecutionService } from '../TaskExecutionService';
 import { WorkspaceExecutionLockService } from '../WorkspaceExecutionLockService';
 
+/** Share provider spies with the module mock. */
 const ai = vi.hoisted(() => {
     return {
-        generateText: vi.fn(),
+        streamText: vi.fn(),
+        /** Expose the requested step limit for assertions. */
         stepCountIs: vi.fn((count: number) => {
             return `steps:${count}`;
         }),
+        /** Retain the tool implementation for direct invocation. */
         tool: vi.fn((config: unknown) => {
             return config;
         }),
     };
 });
 
+/** Substitute the runtime dependency for isolated tests. */
 vi.mock('ai', () => {
     return {
-        generateText: ai.generateText,
+        /** Simulate the SDK stream and last-step text independently. */
+        streamText: (options: unknown) => {
+            const result = ai.streamText(options);
+            return {
+                /** Yield response chunks before the final summary resolves. */
+                fullStream: (async function* () {
+                    yield* (await result).parts ?? [];
+                })(),
+                /** Expose final text only when requested by the worker. */
+                get text() {
+                    return result.then(
+                        /** Extract the last step. */ (value: { text: string }) => {
+                            return value.text;
+                        },
+                    );
+                },
+            };
+        },
         stepCountIs: ai.stepCountIs,
         tool: ai.tool,
     };
@@ -39,6 +61,7 @@ const testLogger = {
     error: vi.fn(),
 };
 
+/** Group isolated checks for TaskExecutionService. */
 describe('TaskExecutionService', () => {
     let service: TaskExecutionService;
     let mockTaskService: Record<keyof TaskService, ReturnType<typeof vi.fn>>;
@@ -74,6 +97,7 @@ describe('TaskExecutionService', () => {
         updatedAt: new Date(),
     };
 
+    /** Reset services and fixtures between cases. */
     beforeEach(() => {
         setCoreLogger(testLogger);
         tempWorkspaceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cosmo-task-test-'));
@@ -132,6 +156,7 @@ describe('TaskExecutionService', () => {
         );
     });
 
+    /** Restore resources after each case. */
     afterEach(() => {
         try {
             fs.rmSync(tempWorkspaceDir, { recursive: true, force: true });
@@ -141,14 +166,18 @@ describe('TaskExecutionService', () => {
         vi.clearAllMocks();
     });
 
+    /** Group isolated checks for validateAndLockWorkspace and isWorkspaceActive. */
     describe('validateAndLockWorkspace and isWorkspaceActive', () => {
+        /** Verify the task fixture throws if workspace path does not exist. */
         it('throws if workspace path does not exist', () => {
             const missing = path.join(tempWorkspaceDir, 'does-not-exist');
+            /** Capture synchronous validation failures. */
             expect(() => {
                 return service.validateAndLockWorkspace(missing, 'task-1');
             }).toThrow(`Workspace path does not exist: ${missing}`);
         });
 
+        /** Verify the task fixture throws if workspace path targets protected system or credentials roots. */
         it('throws if workspace path targets protected system or credentials roots', () => {
             const forbiddenPaths = [
                 path.resolve('/'),
@@ -159,6 +188,7 @@ describe('TaskExecutionService', () => {
 
             for (const f of forbiddenPaths) {
                 if (fs.existsSync(f)) {
+                    /** Capture synchronous validation failures. */
                     expect(() => {
                         return service.validateAndLockWorkspace(f, 'task-1');
                     }).toThrow('Targeting sensitive system directory or credential root is not permitted');
@@ -166,6 +196,7 @@ describe('TaskExecutionService', () => {
             }
         });
 
+        /** Verify the task fixture locks workspace path and detects collision. */
         it('locks workspace path and detects collision', () => {
             expect(service.isWorkspaceActive(tempWorkspaceDir)).toBe(false);
 
@@ -174,11 +205,13 @@ describe('TaskExecutionService', () => {
             expect(service.isWorkspaceActive(tempWorkspaceDir)).toBe(true);
 
             // Second attempt on the same workspace throws collision error
+            /** Capture synchronous validation failures. */
             expect(() => {
                 return service.validateAndLockWorkspace(tempWorkspaceDir, 'task-2');
             }).toThrow('Workspace is currently busy running Task task-1.');
         });
 
+        /** Verify the task fixture tracks concurrent tasks until each execution releases its lease. */
         it('tracks concurrent tasks until each execution releases its lease', () => {
             const canonical = service.validateAndLockWorkspace(tempWorkspaceDir, 'task-1', 'run-1', undefined, true);
             service.validateAndLockWorkspace(tempWorkspaceDir, 'task-2', 'run-2', undefined, true);
@@ -190,6 +223,7 @@ describe('TaskExecutionService', () => {
             expect(service.isWorkspaceActive(tempWorkspaceDir)).toBe(false);
         });
 
+        /** Verify the task fixture preserves workspace lock when a stale execution attempts release with different executionId. */
         it('preserves workspace lock when a stale execution attempts release with different executionId', () => {
             const lockedCanonical = service.validateAndLockWorkspace(tempWorkspaceDir, 'task-1', 'token-1');
             expect(service.isWorkspaceActive(tempWorkspaceDir)).toBe(true);
@@ -207,10 +241,12 @@ describe('TaskExecutionService', () => {
             expect(service.isWorkspaceActive(tempWorkspaceDir)).toBe(false);
         });
 
+        /** Verify the task fixture returns false for isWorkspaceActive if path is non-existent or error thrown. */
         it('returns false for isWorkspaceActive if path is non-existent or error thrown', () => {
             expect(service.isWorkspaceActive('/non/existent/path/abc')).toBe(false);
 
             // Spy on realpathSync to throw error
+            /** Exercise path resolution failure. */
             vi.spyOn(fs, 'realpathSync').mockImplementationOnce(() => {
                 throw new Error('IO failure');
             });
@@ -218,7 +254,9 @@ describe('TaskExecutionService', () => {
         });
     });
 
+    /** Group isolated checks for reconcileInterruptedTasks. */
     describe('reconcileInterruptedTasks', () => {
+        /** Verify the task fixture marks in_progress tasks as failed on recovery. */
         it('marks in_progress tasks as failed on recovery', async () => {
             const t1: Task = { ...sampleTask, id: 'task-crash-1', status: 'in_progress' };
             const t2: Task = { ...sampleTask, id: 'task-crash-2', status: 'in_progress' };
@@ -239,6 +277,7 @@ describe('TaskExecutionService', () => {
             );
         });
 
+        /** Verify the task fixture is a no-op if no tasks are in_progress. */
         it('is a no-op if no tasks are in_progress', async () => {
             mockTaskService.listByStatus.mockResolvedValue([]);
             await service.reconcileInterruptedTasks();
@@ -247,12 +286,15 @@ describe('TaskExecutionService', () => {
         });
     });
 
+    /** Group isolated checks for execute. */
     describe('execute', () => {
+        /** Verify the task fixture throws if task does not exist. */
         it('throws if task does not exist', async () => {
             mockTaskService.getById.mockResolvedValue(undefined);
             await expect(service.execute('missing')).rejects.toThrow('Task missing does not exist.');
         });
 
+        /** Verify the task fixture starts non-blocking execution and completes with model runtime. */
         it('starts non-blocking execution and completes with model runtime', async () => {
             const taskRecord: Task = {
                 organizationId: null,
@@ -261,6 +303,7 @@ describe('TaskExecutionService', () => {
                 workspacePath: tempWorkspaceDir,
             };
             mockTaskService.getById.mockResolvedValue(taskRecord);
+            /** Return the fixture with the requested status. */
             mockTaskService.updateStatus.mockImplementation(async (id, status) => {
                 return {
                     ...taskRecord,
@@ -273,7 +316,8 @@ describe('TaskExecutionService', () => {
                 previousTask: null,
             });
 
-            ai.generateText.mockImplementation(async (opts) => {
+            /** Simulate provider behavior during this execution. */
+            ai.streamText.mockImplementation(async (opts) => {
                 // Call completeTask tool
                 if (opts.tools?.completeTask?.execute) {
                     await opts.tools.completeTask.execute({
@@ -290,6 +334,7 @@ describe('TaskExecutionService', () => {
             expect(service.isWorkspaceActive(tempWorkspaceDir)).toBe(true);
 
             // Wait a tick for the background promise to finish
+            /** Allow the background worker to settle before assertions. */
             await new Promise((resolve) => {
                 return setTimeout(resolve, 50);
             });
@@ -306,6 +351,7 @@ describe('TaskExecutionService', () => {
             expect(service.isWorkspaceActive(tempWorkspaceDir)).toBe(false);
         });
 
+        /** Verify the task fixture resolves target directory from workspaceService when workspaceId is present. */
         it('resolves target directory from workspaceService when workspaceId is present', async () => {
             const wsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cosmo-ws-id-test-'));
             try {
@@ -325,7 +371,7 @@ describe('TaskExecutionService', () => {
                 mockTaskService.getById.mockResolvedValue(taskWithWs);
                 mockTaskService.updateStatus.mockResolvedValue({ ...taskWithWs, status: 'in_progress' });
                 mockTaskService.getWithLinks.mockResolvedValue({ ...taskWithWs, nextTask: null, previousTask: null });
-                ai.generateText.mockResolvedValue({ text: 'Done' });
+                ai.streamText.mockResolvedValue({ text: 'Done' });
 
                 await service.execute(taskWithWs.id);
                 expect(mockWorkspaceService.get).toHaveBeenCalledWith('ws-test-id');
@@ -334,6 +380,7 @@ describe('TaskExecutionService', () => {
             }
         });
 
+        /** Verify the task fixture defaults to done when model finishes without calling completeTask tool. */
         it('defaults to done when model finishes without calling completeTask tool', async () => {
             const taskRecord: Task = {
                 organizationId: null,
@@ -342,6 +389,7 @@ describe('TaskExecutionService', () => {
                 workspacePath: tempWorkspaceDir,
             };
             mockTaskService.getById.mockResolvedValue(taskRecord);
+            /** Return the fixture with the requested status. */
             mockTaskService.updateStatus.mockImplementation(async (id, status) => {
                 return {
                     ...taskRecord,
@@ -354,15 +402,24 @@ describe('TaskExecutionService', () => {
                 previousTask: null,
             });
 
-            ai.generateText.mockResolvedValue({
+            ai.streamText.mockResolvedValue({
+                parts: [
+                    { type: 'reasoning-delta', text: 'hidden' },
+                    { type: 'text-delta', text: 'visible' },
+                ],
                 text: 'Generated text without tool call.',
             });
 
+            expect(service.openOutput(taskRecord.id)).toBeNull();
             await service.execute(taskRecord.id);
+            const reader = service.openOutput(taskRecord.id) as string;
+            /** Allow the background worker to settle before assertions. */
             await new Promise((resolve) => {
                 return setTimeout(resolve, 50);
             });
 
+            expect(service.readOutput(taskRecord.id, reader, false)).toBe('visible');
+            expect(service.readOutput(taskRecord.id, reader, false)).toBeNull();
             expect(mockTaskCommentService.createComment).toHaveBeenCalledWith(
                 expect.objectContaining({
                     taskId: taskRecord.id,
@@ -373,6 +430,7 @@ describe('TaskExecutionService', () => {
             expect(mockTaskService.updateStatus).toHaveBeenCalledWith(taskRecord.id, 'done');
         });
 
+        /** Verify the task fixture executes ACP agent runtime and releases provider. */
         it('executes ACP agent runtime and releases provider', async () => {
             const cleanupFn = vi.fn();
             const providerMock = {
@@ -392,6 +450,7 @@ describe('TaskExecutionService', () => {
                 workspacePath: tempWorkspaceDir,
             };
             mockTaskService.getById.mockResolvedValue(agentTask);
+            /** Return the fixture with the requested status. */
             mockTaskService.updateStatus.mockImplementation(async (id, status) => {
                 return {
                     ...agentTask,
@@ -407,9 +466,10 @@ describe('TaskExecutionService', () => {
             skills.getAllSkills.mockResolvedValue([
                 { name: 'alpha', description: 'A', path: '/skills/alpha', content: 'Skill body' },
             ]);
-            ai.generateText.mockResolvedValue({ text: 'ACP agent output' });
+            ai.streamText.mockResolvedValue({ text: 'ACP agent output' });
 
             await service.execute(agentTask.id);
+            /** Allow the background worker to settle before assertions. */
             await new Promise((resolve) => {
                 return setTimeout(resolve, 50);
             });
@@ -419,13 +479,14 @@ describe('TaskExecutionService', () => {
                 fs.realpathSync(agentTask.workspacePath),
                 agentTask.id,
             );
-            expect(ai.generateText).toHaveBeenCalledWith(
+            expect(ai.streamText).toHaveBeenCalledWith(
                 expect.objectContaining({ prompt: expect.stringContaining('Skill body') }),
             );
             expect(cleanupFn).toHaveBeenCalled();
             expect(mockTaskService.updateStatus).toHaveBeenCalledWith(agentTask.id, 'done');
         });
 
+        /** Verify the task fixture throws if ACP agent task has no agentId. */
         it('throws if ACP agent task has no agentId', async () => {
             const agentTaskNoId: Task = {
                 organizationId: null,
@@ -437,6 +498,7 @@ describe('TaskExecutionService', () => {
                 workspacePath: tempWorkspaceDir,
             };
             mockTaskService.getById.mockResolvedValue(agentTaskNoId);
+            /** Return the fixture with the requested status. */
             mockTaskService.updateStatus.mockImplementation(async (id, status) => {
                 return {
                     ...agentTaskNoId,
@@ -450,6 +512,7 @@ describe('TaskExecutionService', () => {
             });
 
             await service.execute(agentTaskNoId.id);
+            /** Allow the background worker to settle before assertions. */
             await new Promise((resolve) => {
                 return setTimeout(resolve, 50);
             });
@@ -465,6 +528,7 @@ describe('TaskExecutionService', () => {
             expect(service.isWorkspaceActive(tempWorkspaceDir)).toBe(false);
         });
 
+        /** Verify the task fixture handles execution failure and records system comment. */
         it('handles execution failure and records system comment', async () => {
             const taskRecord: Task = {
                 organizationId: null,
@@ -473,6 +537,7 @@ describe('TaskExecutionService', () => {
                 workspacePath: tempWorkspaceDir,
             };
             mockTaskService.getById.mockResolvedValue(taskRecord);
+            /** Return the fixture with the requested status. */
             mockTaskService.updateStatus.mockImplementation(async (id, status) => {
                 return {
                     ...taskRecord,
@@ -485,9 +550,10 @@ describe('TaskExecutionService', () => {
                 previousTask: null,
             });
 
-            ai.generateText.mockRejectedValue(new Error('API quota exceeded'));
+            ai.streamText.mockRejectedValue(new Error('API quota exceeded'));
 
             await service.execute(taskRecord.id);
+            /** Allow the background worker to settle before assertions. */
             await new Promise((resolve) => {
                 return setTimeout(resolve, 50);
             });
@@ -503,6 +569,7 @@ describe('TaskExecutionService', () => {
             expect(service.isWorkspaceActive(tempWorkspaceDir)).toBe(false);
         });
 
+        /** Verify the task fixture assembles upstream task context within XML tags and truncates if large. */
         it('assembles upstream task context within XML tags and truncates if large', async () => {
             const upstreamTask: Task = {
                 organizationId: null,
@@ -524,6 +591,7 @@ describe('TaskExecutionService', () => {
             };
 
             mockTaskService.getById.mockResolvedValue(downstreamTask);
+            /** Return the fixture with the requested status. */
             mockTaskService.updateStatus.mockImplementation(async (id, status) => {
                 return {
                     ...downstreamTask,
@@ -549,24 +617,26 @@ describe('TaskExecutionService', () => {
                 } as TaskComment,
             ]);
 
-            ai.generateText.mockResolvedValue({ text: 'All tests passed' });
+            ai.streamText.mockResolvedValue({ text: 'All tests passed' });
 
             await service.execute(downstreamTask.id);
+            /** Allow the background worker to settle before assertions. */
             await new Promise((resolve) => {
                 return setTimeout(resolve, 50);
             });
 
-            expect(ai.generateText).toHaveBeenCalledWith(
+            expect(ai.streamText).toHaveBeenCalledWith(
                 expect.objectContaining({
                     prompt: expect.stringContaining('<upstream_task_context>'),
                 }),
             );
-            const promptArg = ai.generateText.mock.calls[0][0].prompt as string;
+            const promptArg = ai.streamText.mock.calls[0][0].prompt as string;
             expect(promptArg).toContain('### Upstream Task: Task A (Upstream)');
             expect(promptArg).toContain('... [truncated]');
             expect(promptArg).toContain('</upstream_task_context>');
         });
 
+        /** Verify the task fixture advances sequential chain handoff on done without workspace collision. */
         it('advances sequential chain handoff on done without workspace collision', async () => {
             const taskA: Task = {
                 organizationId: null,
@@ -586,11 +656,13 @@ describe('TaskExecutionService', () => {
                 status: 'not_started',
             };
 
+            /** Resolve the requested fixture by task ID. */
             mockTaskService.getById.mockImplementation(async (id: string) => {
                 if (id === 'task-chain-A') return taskA;
                 if (id === 'task-chain-B') return taskB;
                 return undefined;
             });
+            /** Return the fixture with the requested status. */
             mockTaskService.updateStatus.mockImplementation(async (id, status) => {
                 if (id === 'task-chain-A') return { ...taskA, status: status };
                 if (id === 'task-chain-B') return { ...taskB, status: status };
@@ -602,9 +674,10 @@ describe('TaskExecutionService', () => {
                 previousTask: null,
             });
 
-            ai.generateText.mockResolvedValue({ text: 'Success' });
+            ai.streamText.mockResolvedValue({ text: 'Success' });
 
             await service.execute(taskA.id);
+            /** Allow the background worker to settle before assertions. */
             await new Promise((resolve) => {
                 return setTimeout(resolve, 100);
             });
@@ -615,6 +688,7 @@ describe('TaskExecutionService', () => {
             expect(mockTaskService.updateStatus).toHaveBeenCalledWith('task-chain-B', 'in_progress');
         });
 
+        /** Verify the task fixture advances sequential chain when follow-up task is linked mid-flight while task is in_progress. */
         it('advances sequential chain when follow-up task is linked mid-flight while task is in_progress', async () => {
             const taskA: Task = {
                 organizationId: null,
@@ -635,6 +709,7 @@ describe('TaskExecutionService', () => {
             };
 
             let queryCount = 0;
+            /** Resolve the requested fixture by task ID. */
             mockTaskService.getById.mockImplementation(async (id: string) => {
                 if (id === 'task-midflight-A') {
                     queryCount++;
@@ -647,6 +722,7 @@ describe('TaskExecutionService', () => {
                 if (id === 'task-midflight-B') return taskB;
                 return undefined;
             });
+            /** Return the fixture with the requested status. */
             mockTaskService.updateStatus.mockImplementation(async (id, status) => {
                 if (id === 'task-midflight-A') return { ...taskA, status: status };
                 if (id === 'task-midflight-B') return { ...taskB, status: status };
@@ -658,9 +734,10 @@ describe('TaskExecutionService', () => {
                 previousTask: null,
             });
 
-            ai.generateText.mockResolvedValue({ text: 'Success' });
+            ai.streamText.mockResolvedValue({ text: 'Success' });
 
             await service.execute(taskA.id);
+            /** Allow the background worker to settle before assertions. */
             await new Promise((resolve) => {
                 return setTimeout(resolve, 100);
             });
@@ -669,6 +746,7 @@ describe('TaskExecutionService', () => {
             expect(mockTaskService.updateStatus).toHaveBeenCalledWith('task-midflight-B', 'in_progress');
         });
 
+        /** Verify the task fixture isolates downstream handoff failure so upstream task remains done. */
         it('isolates downstream handoff failure so upstream task remains done', async () => {
             const taskA: Task = {
                 organizationId: null,
@@ -689,11 +767,13 @@ describe('TaskExecutionService', () => {
                 status: 'not_started',
             };
 
+            /** Resolve the requested fixture by task ID. */
             mockTaskService.getById.mockImplementation(async (id: string) => {
                 if (id === 'task-handoff-A') return taskA;
                 if (id === 'task-handoff-B') return taskB;
                 return undefined;
             });
+            /** Return the fixture with the requested status. */
             mockTaskService.updateStatus.mockImplementation(async (id, status) => {
                 if (id === 'task-handoff-A') return { ...taskA, status: status };
                 if (id === 'task-handoff-B') return { ...taskB, status: status };
@@ -705,9 +785,10 @@ describe('TaskExecutionService', () => {
                 previousTask: null,
             });
 
-            ai.generateText.mockResolvedValue({ text: 'Task A succeeded completely.' });
+            ai.streamText.mockResolvedValue({ text: 'Task A succeeded completely.' });
 
             await service.execute(taskA.id);
+            /** Allow the background worker to settle before assertions. */
             await new Promise((resolve) => {
                 return setTimeout(resolve, 100);
             });
@@ -727,7 +808,9 @@ describe('TaskExecutionService', () => {
         });
     });
 
+    /** Group isolated checks for cancel. */
     describe('cancel', () => {
+        /** Verify the task fixture aborts running task and transitions to cancelled. */
         it('aborts running task and transitions to cancelled', async () => {
             const taskRecord: Task = {
                 organizationId: null,
@@ -736,6 +819,7 @@ describe('TaskExecutionService', () => {
                 workspacePath: tempWorkspaceDir,
             };
             mockTaskService.getById.mockResolvedValue({ ...taskRecord, status: 'in_progress' });
+            /** Return the fixture with the requested status. */
             mockTaskService.updateStatus.mockImplementation(async (id, status) => {
                 return {
                     ...taskRecord,
@@ -749,8 +833,11 @@ describe('TaskExecutionService', () => {
             });
 
             // Long-running execution
-            ai.generateText.mockImplementation(async ({ abortSignal }: { abortSignal?: AbortSignal }) => {
+            /** Simulate provider behavior during this execution. */
+            ai.streamText.mockImplementation(async ({ abortSignal }: { abortSignal?: AbortSignal }) => {
+                /** Keep generation pending until cancellation. */
                 return new Promise((resolve, reject) => {
+                    /** Reject the provider call when the run is cancelled. */
                     abortSignal?.addEventListener('abort', () => {
                         reject(new Error('Execution was aborted'));
                     });
@@ -761,6 +848,7 @@ describe('TaskExecutionService', () => {
             expect(service.isWorkspaceActive(tempWorkspaceDir)).toBe(true);
 
             await service.cancel(taskRecord.id);
+            /** Allow the background worker to settle before assertions. */
             await new Promise((resolve) => {
                 return setTimeout(resolve, 50);
             });
@@ -776,7 +864,8 @@ describe('TaskExecutionService', () => {
             expect(service.isWorkspaceActive(tempWorkspaceDir)).toBe(false);
         });
 
-        it('silently returns if aborted right after generateText finishes', async () => {
+        /** Verify the task fixture silently returns if aborted right after streamText finishes. */
+        it('silently returns if aborted right after streamText finishes', async () => {
             const taskRecord: Task = {
                 organizationId: null,
                 userId: null,
@@ -784,6 +873,7 @@ describe('TaskExecutionService', () => {
                 workspacePath: tempWorkspaceDir,
             };
             mockTaskService.getById.mockResolvedValue(taskRecord);
+            /** Return the fixture with the requested status. */
             mockTaskService.updateStatus.mockImplementation(async (id, status) => {
                 return {
                     ...taskRecord,
@@ -796,12 +886,14 @@ describe('TaskExecutionService', () => {
                 previousTask: null,
             });
 
-            ai.generateText.mockImplementation(async () => {
+            /** Simulate provider behavior during this execution. */
+            ai.streamText.mockImplementation(async () => {
                 await service.cancel(taskRecord.id);
                 return { text: 'Done' };
             });
 
             await service.execute(taskRecord.id);
+            /** Allow the background worker to settle before assertions. */
             await new Promise((resolve) => {
                 return setTimeout(resolve, 50);
             });
@@ -810,6 +902,7 @@ describe('TaskExecutionService', () => {
             expect(mockTaskService.updateStatus).not.toHaveBeenCalledWith(taskRecord.id, 'done');
         });
 
+        /** Verify the task fixture logs and continues if recording failure throws an error. */
         it('logs and continues if recording failure throws an error', async () => {
             const taskRecord: Task = {
                 organizationId: null,
@@ -818,6 +911,7 @@ describe('TaskExecutionService', () => {
                 workspacePath: tempWorkspaceDir,
             };
             mockTaskService.getById.mockResolvedValue(taskRecord);
+            /** Return the fixture with the requested status. */
             mockTaskService.updateStatus.mockImplementation(async (id, status) => {
                 return {
                     ...taskRecord,
@@ -830,10 +924,11 @@ describe('TaskExecutionService', () => {
                 previousTask: null,
             });
 
-            ai.generateText.mockRejectedValue('String error');
+            ai.streamText.mockRejectedValue('String error');
             mockTaskCommentService.createComment.mockRejectedValue(new Error('DB connection dead'));
 
             await service.execute(taskRecord.id);
+            /** Allow the background worker to settle before assertions. */
             await new Promise((resolve) => {
                 return setTimeout(resolve, 50);
             });
@@ -841,6 +936,7 @@ describe('TaskExecutionService', () => {
             expect(service.isWorkspaceActive(tempWorkspaceDir)).toBe(false);
         });
 
+        /** Verify the task fixture catches error and silently returns if signal was aborted. */
         it('catches error and silently returns if signal was aborted', async () => {
             const taskRecord: Task = {
                 organizationId: null,
@@ -850,6 +946,7 @@ describe('TaskExecutionService', () => {
                 workspacePath: tempWorkspaceDir,
             };
             mockTaskService.getById.mockResolvedValue(taskRecord);
+            /** Return the fixture with the requested status. */
             mockTaskService.updateStatus.mockImplementation(async (id, status) => {
                 return {
                     ...taskRecord,
@@ -862,12 +959,14 @@ describe('TaskExecutionService', () => {
                 previousTask: null,
             });
 
-            ai.generateText.mockImplementation(async () => {
+            /** Simulate provider behavior during this execution. */
+            ai.streamText.mockImplementation(async () => {
                 await service.cancel(taskRecord.id);
                 throw new Error('Aborted error from provider');
             });
 
             await service.execute(taskRecord.id);
+            /** Allow the background worker to settle before assertions. */
             await new Promise((resolve) => {
                 return setTimeout(resolve, 50);
             });

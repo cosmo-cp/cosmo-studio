@@ -82,3 +82,5 @@ Studio has one local user per database. Keep its inbox independent of authentica
 Keep List, Kanban and Calendar on the same task filters and detail actions.
 
 Keep notification settings window-scoped and argument-free. Only Electron selects the native panel. Preserve manual browser and desktop instructions.
+
+Keep live task text scoped to an open viewer and a single execution. Exclude reasoning and tool payloads. Closing a viewer must leave execution unchanged.

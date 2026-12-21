@@ -1,9 +1,12 @@
+/** Verifies generated local task clients against IPC and HTTP test doubles. */
 import { describe, expect, it, vi } from 'vitest';
 
 const invokeMock = vi.fn();
+/** Substitute the runtime dependency for isolated tests. */
 vi.mock('electron', () => {
     return {
         ipcRenderer: {
+            /** Record IPC channels and ordered arguments. */
             invoke: (...args: unknown[]) => {
                 return invokeMock(...args);
             },
@@ -11,7 +14,9 @@ vi.mock('electron', () => {
     };
 });
 
+/** Group isolated checks for task preload and http api. */
 describe('task preload and http api', () => {
+    /** Verify the task fixture delegates taskApi calls to ipcRenderer.invoke with correct channel and args. */
     it('delegates taskApi calls to ipcRenderer.invoke with correct channel and args', async () => {
         const { taskApi } = await import('../api/task');
 
@@ -58,6 +63,10 @@ describe('task preload and http api', () => {
         invokeMock.mockResolvedValueOnce({ id: '123' });
         await taskApi.execute('123');
         expect(invokeMock).toHaveBeenCalledWith('task:execute', '123');
+        await taskApi.openOutput('123');
+        expect(invokeMock).toHaveBeenCalledWith('task:openOutput', '123');
+        await taskApi.readOutput('123', 'reader', false);
+        expect(invokeMock).toHaveBeenCalledWith('task:readOutput', '123', 'reader', false);
 
         invokeMock.mockResolvedValueOnce(undefined);
         await taskApi.cancel('123');
@@ -80,6 +89,7 @@ describe('task preload and http api', () => {
         });
     });
 
+    /** Verify the task fixture delegates taskHttpApi calls to HTTP RPC endpoint. */
     it('delegates taskHttpApi calls to HTTP RPC endpoint', async () => {
         const { stringify } = await import('superjson');
         const { taskHttpApi } = await import('contracts/http-api/task');
@@ -88,6 +98,7 @@ describe('task preload and http api', () => {
         const fetchMock = vi.fn().mockResolvedValue({
             ok: true,
             status: 200,
+            /** Serialize the mock HTTP response for the client. */
             text: async () => {
                 return stringify(envelope);
             },
@@ -159,6 +170,16 @@ describe('task preload and http api', () => {
             }),
         );
 
+        await taskHttpApi.openOutput('123');
+        expect(fetchMock).toHaveBeenCalledWith(
+            '/api/rpc/task/openOutput',
+            expect.objectContaining({ body: stringify({ args: ['123'] }) }),
+        );
+        await taskHttpApi.readOutput('123', 'reader', true);
+        expect(fetchMock).toHaveBeenCalledWith(
+            '/api/rpc/task/readOutput',
+            expect.objectContaining({ body: stringify({ args: ['123', 'reader', true] }) }),
+        );
         await taskHttpApi.execute('123');
         expect(fetchMock).toHaveBeenCalledWith(
             '/api/rpc/task/execute',

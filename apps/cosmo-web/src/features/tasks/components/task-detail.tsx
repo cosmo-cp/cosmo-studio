@@ -1,5 +1,7 @@
+/** Presents selected task details and delegates task mutations to the page. */
 'use client';
 
+import { TaskLiveOutput } from './task-live-output';
 import { Button } from '@/components/ui/button';
 
 import {
@@ -48,6 +50,7 @@ interface TaskDetailProps {
     isPostingComment?: boolean;
 }
 
+/** Compose shared actions for the selected task across all task layouts. */
 export function TaskDetail({
     task,
     comments,
@@ -110,28 +113,33 @@ export function TaskDetail({
                             </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="start" className="w-44">
-                            {taskStatuses.map((status) => {
-                                return (
-                                    <DropdownMenuItem
-                                        key={status}
-                                        onClick={() => {
-                                            return onOverrideStatus(status);
-                                        }}
-                                        className="text-xs"
-                                    >
-                                        <TaskStatusBadge status={status} />
-                                        {status === task.status && (
-                                            <Check className="ml-auto size-4" aria-label="Current status" />
-                                        )}
-                                    </DropdownMenuItem>
-                                );
-                            })}
+                            {taskStatuses.map(
+                                /** Offer one status override per known state. */ (status) => {
+                                    return (
+                                        <DropdownMenuItem
+                                            key={status}
+                                            onClick={
+                                                /** Request the selected override through the parent. */ () => {
+                                                    return onOverrideStatus(status);
+                                                }
+                                            }
+                                            className="text-xs"
+                                        >
+                                            <TaskStatusBadge status={status} />
+                                            {status === task.status && (
+                                                <Check className="ml-auto size-4" aria-label="Current status" />
+                                            )}
+                                        </DropdownMenuItem>
+                                    );
+                                },
+                            )}
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </div>
 
                 {/* Primary Action Buttons */}
                 <div className="flex flex-wrap items-center gap-2">
+                    <TaskLiveOutput key={task.id} taskId={task.id} running={isRunning} />
                     {isRunning ? (
                         <Button
                             size="sm"

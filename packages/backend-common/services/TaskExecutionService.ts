@@ -1,8 +1,10 @@
+/** Runs workspace tasks and routes transient response text. Core owns durable task records. */
+import { TaskOutput } from './TaskOutput';
 import type { NotificationRepository } from 'core/repositories/NotificationRepository';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { generateText, stepCountIs, tool, type ToolSet } from 'ai';
+import { streamText, stepCountIs, tool, type ToolSet } from 'ai';
 import type { Task } from 'core/dto';
 import { getCoreLogger } from 'core/platform/CoreLogger';
 import { McpClientManager } from 'core/services/McpClientManager';
@@ -31,6 +33,20 @@ export class TaskExecutionService {
     >();
     private readonly activeAbortControllers = new Map<string, { controller: AbortController; executionId: string }>();
 
+    private readonly output = new TaskOutput();
+
+    /** Start a fresh controller view only while this process owns the run. */
+    public openOutput(taskId: string): string | null {
+        const active = this.activeAbortControllers.get(taskId);
+        return active ? this.output.open(taskId, active.executionId) : null;
+    }
+
+    /** Drain or release an existing view without affecting task execution. */
+    public readOutput(taskId: string, id: string, close: boolean): string | null {
+        return this.output.read(taskId, id, this.activeAbortControllers.get(taskId)?.executionId, close);
+    }
+
+    /** Supply runtime dependencies for background execution. */
     constructor(
         @inject(CORETYPES.TaskService)
         private readonly taskService: TaskService,
@@ -51,7 +67,7 @@ export class TaskExecutionService {
         @inject(CORETYPES.NotificationRepository) private readonly notices?: NotificationRepository,
     ) {}
 
-    // Verify workspace existence, prevent forbidden root access, and acquire mutual exclusion.
+    /** Verify workspace existence, prevent forbidden root access, and acquire mutual exclusion. */
     public validateAndLockWorkspace(
         workspacePath: string,
         taskId: string,
@@ -104,7 +120,7 @@ export class TaskExecutionService {
         return canonicalPath;
     }
 
-    // Safely release workspace lock and abort controller only if executionId matches.
+    /** Safely release workspace lock and abort controller only if executionId matches. */
     private releaseLock(canonicalPath: string, taskId: string, executionId: string): void {
         const activeLock = this.activeWorkspaces.get(taskId);
         if (activeLock && activeLock.executionId === executionId) {
@@ -118,7 +134,7 @@ export class TaskExecutionService {
         }
     }
 
-    // Inspect if a workspace directory is currently locked by a running task.
+    /** Inspect if a workspace directory is currently locked by a running task. */
     public isWorkspaceActive(workspacePath: string): boolean {
         try {
             if (!fs.existsSync(workspacePath)) {
@@ -131,7 +147,7 @@ export class TaskExecutionService {
         }
     }
 
-    // Launch non-blocking background task execution, returning the in-progress task immediately.
+    /** Launch non-blocking background task execution, returning the in-progress task immediately. */
     public async execute(taskId: string): Promise<Task> {
         const targetTask = await this.taskService.getById(taskId);
         if (!targetTask) {
@@ -182,7 +198,7 @@ export class TaskExecutionService {
         return inProgressTask;
     }
 
-    // Cancel an actively running task execution, aborting the process and releasing the workspace.
+    /** Cancel an actively running task execution, aborting the process and releasing the workspace. */
     public async cancel(taskId: string): Promise<void> {
         const active = this.activeAbortControllers.get(taskId);
         if (active) {
@@ -211,7 +227,7 @@ export class TaskExecutionService {
         }
     }
 
-    // Reset tasks left in progress during an ungraceful shutdown or crash.
+    /** Reset tasks left in progress during an ungraceful shutdown or crash. */
     public async reconcileInterruptedTasks(): Promise<void> {
         const interruptedTasks = await this.taskService.listByStatus('in_progress');
         if (interruptedTasks.length === 0) {
@@ -233,7 +249,7 @@ export class TaskExecutionService {
         }
     }
 
-    // Build task prompt encapsulating upstream context within XML delimiters.
+    /** Build task prompt encapsulating upstream context within XML delimiters. */
     private async assemblePrompt(currentTask: Task): Promise<string> {
         const withLinks = await this.taskService.getWithLinks(currentTask.id);
         const upstreamTask = withLinks?.previousTask;
@@ -244,9 +260,11 @@ export class TaskExecutionService {
 
         // Retrieve upstream summary comments
         const upstreamComments = await this.taskCommentService.listComments(upstreamTask.id);
-        const lastAgentComment = [...upstreamComments].reverse().find((c) => {
-            return c.authorType === 'agent';
-        });
+        const lastAgentComment = [...upstreamComments].reverse().find(
+            /** Select only the latest agent outcome for handoff. */ (c) => {
+                return c.authorType === 'agent';
+            },
+        );
 
         const upstreamSummary = lastAgentComment?.content ?? 'No outcome summary recorded.';
 
@@ -265,7 +283,7 @@ export class TaskExecutionService {
         ].join('\n');
     }
 
-    // Background execution worker executing tools, updating database, and triggering downstream tasks.
+    /** Background execution worker executing tools, updating database, and triggering downstream tasks. */
     private async runTask(
         currentTask: Task,
         canonicalPath: string,
@@ -283,6 +301,7 @@ export class TaskExecutionService {
                     .string()
                     .describe('Detailed summary of the actions taken, files modified, or failure reason.'),
             }),
+            /** Capture the model verdict for persistence after generation. */
             execute: async ({ status, summary }) => {
                 taskVerdict = { status: status, summary: summary };
                 return `Task status recorded as ${status}.`;
@@ -292,6 +311,21 @@ export class TaskExecutionService {
         try {
             const prompt = await this.assemblePrompt(currentTask);
             let finalOutputText = '';
+            /** Consume both runtimes identically, propagating provider errors and preserving last-step summaries. */
+            const generate = async (options: Parameters<typeof streamText>[0]) => {
+                const result = streamText({
+                    ...options,
+                    /** Errors are handled by the worker without logging raw SDK payloads. */
+                    onError: () => {
+                        return undefined;
+                    },
+                });
+                for await (const part of result.fullStream) {
+                    if (part.type === 'error') throw part.error;
+                    if (part.type === 'text-delta' && !signal.aborted) this.output.publish(executionId, part.text);
+                }
+                return signal.aborted ? '' : await result.text;
+            };
 
             if (currentTask.runtime === 'agent') {
                 if (!currentTask.agentId) {
@@ -305,7 +339,7 @@ export class TaskExecutionService {
                 );
 
                 try {
-                    const result = await generateText({
+                    finalOutputText = await generate({
                         model: provider.languageModel(),
                         prompt: skills ? `${skills}\n\n${prompt}` : prompt,
                         tools: {
@@ -315,7 +349,6 @@ export class TaskExecutionService {
                         stopWhen: stepCountIs(20),
                         abortSignal: signal,
                     });
-                    finalOutputText = result.text;
                 } finally {
                     provider.cleanup();
                 }
@@ -324,7 +357,7 @@ export class TaskExecutionService {
                 const registry = await this.modelProviderService.getModelProviderRegistry();
                 const mcpTools = await this.mcpClientManager.getAllTools();
 
-                const result = await generateText({
+                finalOutputText = await generate({
                     model: registry.languageModel(modelIdentifier as `${string}:${string}`),
                     prompt: prompt,
                     tools: {
@@ -334,7 +367,6 @@ export class TaskExecutionService {
                     stopWhen: stepCountIs(20),
                     abortSignal: signal,
                 });
-                finalOutputText = result.text;
             }
 
             if (signal.aborted) {

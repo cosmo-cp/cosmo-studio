@@ -1,3 +1,4 @@
+/** Tests task argument validation and service routing without running providers. */
 import type {
     Task,
     TaskComment,
@@ -11,14 +12,17 @@ import type { TaskCommentService } from 'core/services/TaskCommentService';
 import type { TaskService } from 'core/services/TaskService';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TaskExecutionService } from '../services/TaskExecutionService';
+import { IPC_ARGS_SCHEMA_METADATA_KEY } from '../ipc/Decorators';
 import { TaskController } from './TaskController';
 
+/** Group isolated checks for TaskController. */
 describe('TaskController', () => {
     let taskService: TaskService;
     let taskCommentService: TaskCommentService;
     let taskExecutionService: TaskExecutionService;
     let controller: TaskController;
 
+    /** Verify the task fixture rejects malformed and unavailable reviews. */
     it('rejects malformed and unavailable reviews', async () => {
         await expect(controller.confirmReview('invalid')).rejects.toThrow();
         await expect(controller.confirmReview(crypto.randomUUID())).rejects.toThrow('unavailable');
@@ -42,6 +46,7 @@ describe('TaskController', () => {
         updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     };
 
+    /** Reset services and fixtures between cases. */
     beforeEach(() => {
         taskService = {
             createPlan: vi.fn(),
@@ -73,6 +78,8 @@ describe('TaskController', () => {
         } as unknown as TaskCommentService;
 
         taskExecutionService = {
+            openOutput: vi.fn(),
+            readOutput: vi.fn(),
             execute: vi.fn().mockResolvedValue({ ...mockTask, status: 'in_progress' }),
             cancel: vi.fn().mockResolvedValue(undefined),
         } as unknown as TaskExecutionService;
@@ -80,7 +87,20 @@ describe('TaskController', () => {
         controller = new TaskController(taskService, taskCommentService, taskExecutionService);
     });
 
+    /** Verify malformed requests cannot reach the local reader registry. */
+    it('validates live reader handles before dispatch', async () => {
+        const schemas = Reflect.getMetadata(IPC_ARGS_SCHEMA_METADATA_KEY, TaskController);
+        expect(schemas.openOutput.safeParse(['bad']).success).toBe(false);
+        expect(schemas.readOutput.safeParse([mockTask.id, 'bad', false]).success).toBe(false);
+        expect(taskExecutionService.readOutput).not.toHaveBeenCalled();
+        const reader = crypto.randomUUID();
+        await controller.openOutput(mockTask.id);
+        await controller.readOutput(mockTask.id, reader, true);
+        expect(taskExecutionService.readOutput).toHaveBeenCalledWith(mockTask.id, reader, true);
+    });
+    /** Group isolated checks for list. */
     describe('list', () => {
+        /** Verify the task fixture forwards filter to taskService.list. */
         it('forwards filter to taskService.list', async () => {
             const filter: TaskListFilter = { status: 'in_progress', includeClosed: false };
             const result = await controller.list(filter);
@@ -89,6 +109,7 @@ describe('TaskController', () => {
             expect(taskService.list).toHaveBeenCalledWith(filter);
         });
 
+        /** Verify the task fixture works without filter argument. */
         it('works without filter argument', async () => {
             const result = await controller.list();
 
@@ -97,7 +118,9 @@ describe('TaskController', () => {
         });
     });
 
+    /** Group isolated checks for get. */
     describe('get', () => {
+        /** Verify the task fixture retrieves task with links by id. */
         it('retrieves task with links by id', async () => {
             const result = await controller.get(mockTask.id);
 
@@ -107,7 +130,9 @@ describe('TaskController', () => {
         });
     });
 
+    /** Group isolated checks for create. */
     describe('create', () => {
+        /** Verify the task fixture rejects invalid request IDs and task ownership or execution fields. */
         it('rejects invalid request IDs and task ownership or execution fields', async () => {
             for (const extra of [{ requestId: 'bad' }, { userId: crypto.randomUUID() }, { status: 'in_progress' }]) {
                 await expect(
@@ -121,6 +146,7 @@ describe('TaskController', () => {
             }
             expect(taskService.create).not.toHaveBeenCalled();
         });
+        /** Verify the task fixture validates input and creates task. */
         it('validates input and creates task', async () => {
             const input: TaskCreateInput = {
                 title: 'New task',
@@ -137,6 +163,7 @@ describe('TaskController', () => {
             expect(taskService.create).toHaveBeenCalledWith(input);
         });
 
+        /** Verify the task fixture throws when title or workspacePath is empty. */
         it('throws when title or workspacePath is empty', async () => {
             await expect(
                 controller.create({
@@ -164,7 +191,9 @@ describe('TaskController', () => {
         });
     });
 
+    /** Group isolated checks for update. */
     describe('update', () => {
+        /** Verify the task fixture validates updates and delegates to taskService.update. */
         it('validates updates and delegates to taskService.update', async () => {
             const updates: TaskUpdateInput = {
                 title: 'Updated title',
@@ -178,6 +207,7 @@ describe('TaskController', () => {
             expect(taskService.update).toHaveBeenCalledWith(mockTask.id, updates);
         });
 
+        /** Verify the task fixture throws when invalid uuid or empty title is passed. */
         it('throws when invalid uuid or empty title is passed', async () => {
             await expect(
                 controller.update(mockTask.id, {
@@ -187,7 +217,9 @@ describe('TaskController', () => {
         });
     });
 
+    /** Group isolated checks for close. */
     describe('close', () => {
+        /** Verify the task fixture delegates to taskService.close. */
         it('delegates to taskService.close', async () => {
             const result = await controller.close(mockTask.id);
 
@@ -196,7 +228,9 @@ describe('TaskController', () => {
         });
     });
 
+    /** Group isolated checks for overrideStatus. */
     describe('overrideStatus', () => {
+        /** Verify the task fixture validates status and delegates to taskService.overrideStatus. */
         it('validates status and delegates to taskService.overrideStatus', async () => {
             const result = await controller.overrideStatus(mockTask.id, 'done');
 
@@ -204,6 +238,7 @@ describe('TaskController', () => {
             expect(taskService.overrideStatus).toHaveBeenCalledWith(mockTask.id, 'done');
         });
 
+        /** Verify the task fixture throws for invalid status enum value. */
         it('throws for invalid status enum value', async () => {
             await expect(
                 // @ts-expect-error test invalid enum
@@ -212,7 +247,9 @@ describe('TaskController', () => {
         });
     });
 
+    /** Group isolated checks for link & unlink. */
     describe('link & unlink', () => {
+        /** Verify the task fixture delegates linkTasks to taskService.linkTasks. */
         it('delegates linkTasks to taskService.linkTasks', async () => {
             const targetId = '44444444-4444-4444-8444-444444444444';
             await controller.link(mockTask.id, targetId);
@@ -220,6 +257,7 @@ describe('TaskController', () => {
             expect(taskService.linkTasks).toHaveBeenCalledWith(mockTask.id, targetId);
         });
 
+        /** Verify the task fixture delegates unlink to taskService.unlinkTasks. */
         it('delegates unlink to taskService.unlinkTasks', async () => {
             await controller.unlink(mockTask.id);
 
@@ -227,7 +265,9 @@ describe('TaskController', () => {
         });
     });
 
+    /** Group isolated checks for execute & cancel. */
     describe('execute & cancel', () => {
+        /** Verify the task fixture delegates execute to taskExecutionService.execute. */
         it('delegates execute to taskExecutionService.execute', async () => {
             const result = await controller.execute(mockTask.id);
 
@@ -235,6 +275,7 @@ describe('TaskController', () => {
             expect(taskExecutionService.execute).toHaveBeenCalledWith(mockTask.id);
         });
 
+        /** Verify the task fixture delegates cancel to taskExecutionService.cancel. */
         it('delegates cancel to taskExecutionService.cancel', async () => {
             await controller.cancel(mockTask.id);
 
@@ -242,7 +283,9 @@ describe('TaskController', () => {
         });
     });
 
+    /** Group isolated checks for comments. */
     describe('comments', () => {
+        /** Verify the task fixture delegates listComments to taskCommentService.listComments. */
         it('delegates listComments to taskCommentService.listComments', async () => {
             const result = await controller.listComments(mockTask.id);
 
@@ -250,6 +293,7 @@ describe('TaskController', () => {
             expect(taskCommentService.listComments).toHaveBeenCalledWith(mockTask.id);
         });
 
+        /** Verify the task fixture validates and delegates createComment to taskCommentService.createComment. */
         it('validates and delegates createComment to taskCommentService.createComment', async () => {
             const input: TaskCommentInput = {
                 authorType: 'human',
@@ -267,6 +311,7 @@ describe('TaskController', () => {
             });
         });
 
+        /** Verify the task fixture rejects non-object comment metadata. */
         it('rejects non-object comment metadata', async () => {
             await expect(
                 controller.createComment(mockTask.id, {
@@ -279,6 +324,7 @@ describe('TaskController', () => {
             expect(taskCommentService.createComment).not.toHaveBeenCalled();
         });
 
+        /** Verify the task fixture throws when comment content is empty. */
         it('throws when comment content is empty', async () => {
             await expect(
                 controller.createComment(mockTask.id, {
@@ -290,6 +336,7 @@ describe('TaskController', () => {
         });
     });
 
+    /** Verify the task fixture rejects injected state and incomplete assignments at the plan boundary. */
     it('rejects injected state and incomplete assignments at the plan boundary', async () => {
         const a = {
             title: 'Audit',

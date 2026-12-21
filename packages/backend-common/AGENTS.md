@@ -45,3 +45,5 @@ Keep chat task management scoped to the registered chat workspace. Tools can pro
 Only accept text steps from chat tools. Use the existing success-only handoff for execution.
 
 Keep notification events tied to backend decisions and settled attempts. Use the generated inbox API for both transports. Keep external copy generic and navigation separate from execution.
+
+Keep live task text scoped to an open viewer and a single execution. Exclude reasoning and tool payloads. Closing a viewer must leave execution unchanged.

@@ -22,7 +22,7 @@ Cosmo Studio is a local-first AI workspace and chat application for Windows, mac
 - **Connect Coding Agents & Tools:** Add coding agents and external tool integrations. Agent turns in Git workspaces show a list of changed files and available line counts below the response.
 - **Search the Web:** Enable web search when you want responses backed by up-to-date information.
 - **Built-in Guardrails:** Protect your chats with local safeguards that help detect prompt injection, prevent prompt leakage, and redact sensitive details like personal data and secrets.
-- **Tasks & Workflows (Optional):** Turn on experimental Tasks and Workflows in Settings to run background tasks and build multi-step visual workflows.
+- **Tasks & Workflows (Optional):** Turn on experimental Tasks and Workflows in Settings to run background tasks and build multi-step visual workflows. While a task runs, choose **Show live output** in task details to follow new response text. Closing clears the view without stopping the task. Reopening starts fresh. Long views retain the latest text. The final task comment is saved as usual.
 - **Light & Dark Themes:** Switch effortlessly between light and dark appearance modes.
 
 ## Development setup

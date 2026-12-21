@@ -55,3 +55,5 @@ Keep notification events tied to backend decisions and settled attempts. Use the
 Keep task views on the shared filtered collection and preserve selection across layouts. Calendar uses local creation dates.
 
 Keep notification settings window-scoped and argument-free. Only Electron selects the native panel. Preserve manual browser and desktop instructions.
+
+Keep live task text scoped to an open viewer and a single execution. Exclude reasoning and tool payloads. Closing a viewer must leave execution unchanged.
