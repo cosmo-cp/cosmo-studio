@@ -1,3 +1,4 @@
+/** Provides profile navigation and shortcut access. Destination pages own preference changes. */
 'use client';
 
 import { KeyboardShortcutsDialog } from '@/components/keyboard-shortcuts-dialog';
@@ -39,10 +40,13 @@ export function NavUser() {
     const { user } = useUserProfileQuery();
     const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
 
+    /** Register the shortcut while the menu trigger is mounted. */
     useEffect(() => {
+        /** Handle the shortcuts key combination at window level. */
         const handleKeyDown = (event: KeyboardEvent) => {
             if ((event.metaKey || event.ctrlKey) && event.key === '/') {
                 event.preventDefault();
+                /** Toggle against the latest dialog state. */
                 setIsShortcutsOpen((prev) => {
                     return !prev;
                 });
@@ -50,6 +54,7 @@ export function NavUser() {
         };
 
         window.addEventListener('keydown', handleKeyDown);
+        /** Release the listener on unmount. */
         return () => {
             return window.removeEventListener('keydown', handleKeyDown);
         };
@@ -58,6 +63,7 @@ export function NavUser() {
     const displayName = user?.name?.trim() ? user.name : 'Gaurav';
     const displayInitials = user?.initials?.trim() ? user.initials : displayName.slice(0, 2).toUpperCase() || 'GA';
 
+    /** Open a predefined help destination outside the renderer. */
     const openExternalUrl = (url: string) => {
         if (typeof window !== 'undefined') {
             window.open(url, '_blank');
@@ -97,7 +103,7 @@ export function NavUser() {
                         asChild
                         className="flex items-center gap-3 px-2.5 py-2 rounded-xl cursor-pointer text-sm font-medium"
                     >
-                        <Link href="/personalization/general" prefetch={false}>
+                        <Link href="/personalization/appearance" prefetch={false}>
                             <Smile className="size-4 shrink-0" />
                             <span>Personalization</span>
                         </Link>
@@ -139,6 +145,7 @@ export function NavUser() {
                             {/* Help center */}
                             <DropdownMenuItem
                                 className="flex items-center gap-3 px-2.5 py-2 rounded-xl cursor-pointer text-sm font-medium"
+                                /** Open product documentation. */
                                 onClick={() => {
                                     return openExternalUrl('https://cosmocp.com/docs/home');
                                 }}
@@ -150,6 +157,7 @@ export function NavUser() {
                             {/* Privacy center */}
                             <DropdownMenuItem
                                 className="flex items-center gap-3 px-2.5 py-2 rounded-xl cursor-pointer text-sm font-medium"
+                                /** Open privacy documentation. */
                                 onClick={() => {
                                     return openExternalUrl('https://cosmocp.com/docs/privacy-and-data');
                                 }}
@@ -161,6 +169,7 @@ export function NavUser() {
                             {/* Release notes */}
                             <DropdownMenuItem
                                 className="flex items-center gap-3 px-2.5 py-2 rounded-xl cursor-pointer text-sm font-medium"
+                                /** Open release notes. */
                                 onClick={() => {
                                     return openExternalUrl('https://cosmocp.com/docs/release-notes');
                                 }}
@@ -172,6 +181,7 @@ export function NavUser() {
                             {/* Download apps */}
                             <DropdownMenuItem
                                 className="flex items-center gap-3 px-2.5 py-2 rounded-xl cursor-pointer text-sm font-medium"
+                                /** Open the download page. */
                                 onClick={() => {
                                     return openExternalUrl('https://cosmocp.com/download');
                                 }}
@@ -183,6 +193,7 @@ export function NavUser() {
                             {/* Keyboard shortcuts */}
                             <DropdownMenuItem
                                 className="flex items-center gap-3 px-2.5 py-2 rounded-xl cursor-pointer text-sm font-medium"
+                                /** Open the shortcuts dialog. */
                                 onClick={() => {
                                     return setIsShortcutsOpen(true);
                                 }}
@@ -196,6 +207,7 @@ export function NavUser() {
 
                             <DropdownMenuItem
                                 className="flex items-center gap-3 px-2.5 py-2 rounded-xl cursor-pointer text-sm font-medium"
+                                /** Open the project license. */
                                 onClick={() => {
                                     return openExternalUrl(
                                         'https://github.com/cosmo-cp/cosmo-studio/blob/main/LICENSE',
@@ -209,6 +221,7 @@ export function NavUser() {
                             {/* Report a bug */}
                             <DropdownMenuItem
                                 className="flex items-center gap-3 px-2.5 py-2 rounded-xl cursor-pointer text-sm font-medium"
+                                /** Open the issue tracker. */
                                 onClick={() => {
                                     return openExternalUrl('https://github.com/cosmo-cp/cosmo-studio/issues');
                                 }}

@@ -1,3 +1,4 @@
+/** Checks menu destinations and shortcut interactions without opening external pages. */
 import { StoreContext } from '@/app/store-provider';
 import { NavUser } from '@/components/nav-user';
 import { SidebarProvider } from '@/components/ui/sidebar';
@@ -11,16 +12,24 @@ import { SWRConfig } from 'swr';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 class ResizeObserverMock {
-    // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
-    observe() {}
-    // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
-    unobserve() {}
-    // biome-ignore lint/suspicious/noEmptyBlockStatements: Intentional no-op implementation.
-    disconnect() {}
+    /** Accept sidebar observation without layout events. */
+    observe() {
+        return;
+    }
+    /** Allow individual targets to unmount. */
+    unobserve() {
+        return;
+    }
+    /** Allow observer cleanup after each render. */
+    disconnect() {
+        return;
+    }
 }
 
+/** Replace client navigation with inspectable links. */
 vi.mock('next/link', () => {
     return {
+        /** Forward anchor attributes while dropping Next prefetch options. */
         default: ({ children, href, ...props }: ComponentProps<'a'> & { href: string; prefetch?: boolean }) => {
             const { prefetch, ...anchorProps } = props;
             void prefetch;
@@ -34,12 +43,14 @@ vi.mock('next/link', () => {
     };
 });
 
+/** Mount the menu with an optional profile store. */
 function renderNavUser(customStore?: ReturnType<typeof createAppStore>) {
     const store = customStore ?? createAppStore(createMockAppDataSource());
 
     return render(
         <SWRConfig
             value={{
+                /** Isolate cached profile data between tests. */
                 provider: () => {
                     return new Map();
                 },
@@ -56,13 +67,16 @@ function renderNavUser(customStore?: ReturnType<typeof createAppStore>) {
     );
 }
 
+/** Exercise the user menu in the sidebar. */
 describe('NavUser', () => {
+    /** Provide browser layout APIs before rendering. */
     beforeEach(() => {
         vi.stubGlobal('ResizeObserver', ResizeObserverMock);
         document.body.removeAttribute('data-scroll-locked');
         document.body.style.pointerEvents = '';
     });
 
+    /** Check default profile details. */
     it('renders the user trigger button with avatar initials and name without plus', () => {
         renderNavUser();
 
@@ -71,6 +85,7 @@ describe('NavUser', () => {
         expect(screen.queryByText('Plus')).not.toBeInTheDocument();
     });
 
+    /** Verify menu availability and preference destinations. */
     it('opens the dropdown menu without logout or find workspaces or plus', async () => {
         const user = userEvent.setup();
         renderNavUser();
@@ -90,7 +105,7 @@ describe('NavUser', () => {
 
         // Links have proper destinations
         const personalizationLink = screen.getByRole('menuitem', { name: 'Personalization' });
-        expect(personalizationLink).toHaveAttribute('href', '/personalization/general');
+        expect(personalizationLink).toHaveAttribute('href', '/personalization/appearance');
 
         const experimentalLink = screen.getByRole('menuitem', { name: /experimental/i });
         expect(personalizationLink.nextElementSibling).toBe(experimentalLink);
@@ -100,8 +115,10 @@ describe('NavUser', () => {
         expect(profileLink).toHaveAttribute('href', '/profile');
     });
 
+    /** Check external help destinations. */
     it('renders all help submenu options and opens their links', async () => {
         const user = userEvent.setup();
+        /** Capture popup requests without leaving the test. */
         const openSpy = vi.spyOn(window, 'open').mockImplementation(() => {
             return null;
         });
@@ -135,6 +152,7 @@ describe('NavUser', () => {
         openSpy.mockRestore();
     });
 
+    /** Verify menu access to shortcuts. */
     it('opens keyboard shortcuts dialog via menu item', async () => {
         const user = userEvent.setup();
         renderNavUser();
@@ -151,6 +169,7 @@ describe('NavUser', () => {
         expect(await screen.findByRole('heading', { name: /keyboard shortcuts/i })).toBeInTheDocument();
     });
 
+    /** Verify keyboard access to shortcuts. */
     it('opens keyboard shortcuts dialog via ⌘/ shortcut key', async () => {
         renderNavUser();
 
@@ -158,10 +177,12 @@ describe('NavUser', () => {
         expect(await screen.findByRole('heading', { name: /keyboard shortcuts/i })).toBeInTheDocument();
     });
 
+    /** Check the configured profile picture. */
     it('renders avatar photo when user has a photo configured', async () => {
         const store = createAppStore(
             createMockAppDataSource({
                 user: {
+                    /** Supply a saved photo without backend access. */
                     getProfile: async () => {
                         return {
                             name: 'Gaurav',
