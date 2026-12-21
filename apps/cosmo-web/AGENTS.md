@@ -53,3 +53,5 @@ Keep each assignment editable before saving. Recheck the saved chain before star
 Keep notification events tied to backend decisions and settled attempts. Use the generated inbox API for both transports. Keep external copy generic and navigation separate from execution.
 
 Keep task views on the shared filtered collection and preserve selection across layouts. Calendar uses local creation dates.
+
+Keep notification settings window-scoped and argument-free. Only Electron selects the native panel. Preserve manual browser and desktop instructions.

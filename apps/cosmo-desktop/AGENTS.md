@@ -35,3 +35,5 @@ Use the isolated manage-tasks Electron fixture to verify sequential execution.
 Keep notification events tied to backend decisions and settled attempts. Use the generated inbox API for both transports. Keep external copy generic and navigation separate from execution.
 
 Use a fresh database for the task views Electron fixture. It seeds long tasks to check scrolling.
+
+Keep notification settings window-scoped and argument-free. Only Electron selects the native panel. Preserve manual browser and desktop instructions.

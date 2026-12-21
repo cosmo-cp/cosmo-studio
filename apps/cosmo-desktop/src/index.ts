@@ -17,6 +17,7 @@ import { updateElectronApp, UpdateSourceType } from 'update-electron-app';
 import { registerExternalWindowHandler } from './external-window-handler';
 import container from './inversify.config';
 import { registerFilePreviewHandler } from './ipc/file-preview';
+import { registerNotificationSettings } from './ipc/notification-settings';
 import { registerLocalFileHandler } from './ipc/local-file';
 import { registerWorkspaceTreeHandler } from './ipc/workspace-tree';
 import { registerWorkspaceGitHandler } from './ipc/workspace-git';
@@ -112,6 +113,7 @@ export class Main {
         });
         registerExternalWindowHandler(this.mainWindow.webContents);
         const rendererUrl = this.MAIN_WINDOW_VITE_DEV_SERVER_URL ?? 'app://bundle/splash/';
+        registerNotificationSettings(this.mainWindow, rendererUrl);
         registerLocalFileHandler(this.mainWindow, rendererUrl);
         const workspaceForChat = async (chatId: string) => {
             const workspaceId = await container.get<ChatRepository>(CORETYPES.ChatRepository).getWorkspaceId(chatId);

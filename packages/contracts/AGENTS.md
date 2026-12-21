@@ -30,3 +30,5 @@ Run `pnpm --filter contracts run lint` and `pnpm run typecheck` from the reposit
 Keep chat task management scoped to the registered chat workspace. Tools can propose changes. Only an explicit confirmation may consume the server-held review ID. Preserve atomic version checks and keep execution separate.
 
 Generate createPlan from TaskController. Keep execution on its separate RPC.
+
+Keep notification settings window-scoped and argument-free. Only Electron selects the native panel. Preserve manual browser and desktop instructions.

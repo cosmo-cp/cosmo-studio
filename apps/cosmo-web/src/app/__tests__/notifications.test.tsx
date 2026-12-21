@@ -72,3 +72,21 @@ it('handles constructor failures and permission revocation', () => {
     expect(api).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/Allow notifications/)).toBeVisible();
 });
+
+it('offers manual browser steps without a native bridge', () => {
+    setup();
+    expect(screen.queryByText('Open notification settings')).toBeNull();
+    expect(screen.getByText(/site settings/)).toBeVisible();
+});
+
+it('opens only on request and rechecks permission on return', async () => {
+    const openNotificationSettings = vi.fn().mockResolvedValue(false);
+    vi.stubGlobal('api', { openNotificationSettings: openNotificationSettings });
+    const { api } = setup();
+    expect(openNotificationSettings).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Open notification settings'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('manually');
+    api.permission = 'denied';
+    fireEvent.focus(window);
+    expect(screen.queryByText('Send test notification')).toBeNull();
+});

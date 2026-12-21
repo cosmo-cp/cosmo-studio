@@ -2,6 +2,7 @@ import type { CosmoApi } from 'contracts/api';
 import {
     type DesktopApi,
     FILE_PREVIEW_CHANNEL,
+    NOTIFICATION_SETTINGS_CHANNEL,
     OPEN_LOCAL_FILE_CHANNEL,
     WORKSPACE_TREE_CHANNEL,
     WORKSPACE_GIT_CHANNEL,
@@ -14,6 +15,10 @@ const logger = log.scope('preload');
 
 const api: CosmoApi & DesktopApi = {
     ...rpcApi,
+    // Ask main to choose the native notification panel.
+    openNotificationSettings: () => {
+        return ipcRenderer.invoke(NOTIFICATION_SETTINGS_CHANNEL);
+    },
     // Send only a file URL for approval by the main process.
     openLocalFile: (url) => {
         return ipcRenderer.invoke(OPEN_LOCAL_FILE_CHANNEL, url);
