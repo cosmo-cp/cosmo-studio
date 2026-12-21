@@ -47,3 +47,7 @@ Enable Notifications under Experimental. Use Personalization → Notifications t
 List, Kanban and Calendar share search and status filters. Calendar shows local creation dates. Opening a task from Kanban or Calendar gives details the full workspace. Wide List layouts keep the list beside details. Select a task to review or run it and use Close view to return to the same view.
 
 In Personalization → Notifications, choose **Open notification settings** on desktop and allow alerts for Cosmo Studio. If the panel is unavailable, open Notifications manually. In a browser, allow both site and browser notifications. Return to Studio and send a test.
+
+## Live task output
+
+While a task runs, choose **Show live output** in task details to follow new response text. Closing clears the view without stopping the task. Reopening starts fresh. Long views retain the latest text. The final task comment is saved as usual. The generated task API opens and drains an in-memory reader in TaskExecutionService. Disconnected readers expire after 30 seconds.

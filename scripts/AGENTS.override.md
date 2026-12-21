@@ -14,3 +14,5 @@ This file applies under `scripts/`. Follow the repository guide for shared conve
 - Treat checked-in generated code as output: change the source or generator rather than hand-editing generated files.
 - For a new shared controller, register its constructor and source path in `generate-api.ts` and its desktop binding as described in the [backend-common guide](../packages/backend-common/AGENTS.md). Run `pnpm run generate-api` from the root and review all affected outputs.
 - Verify generator changes with the relevant contracts, preload, and runtime tests; follow the repository verification workflow for code changes.
+
+Use a single-line JSDoc ending in `@public` immediately above an IPC handler to publish its description to generated request clients.
