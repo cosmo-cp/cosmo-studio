@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { channels, configure, enabled, groups } from '@/features/notifications/delivery';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 // Request OS access exclusively from an explicit gesture.
 export default function NotificationsPage() {
@@ -12,8 +12,56 @@ export default function NotificationsPage() {
     const [permission, setPermission] = useState<string>();
     const [error, setError] = useState(false);
     const [, refresh] = useState(0);
+    const [status, setStatus] = useState('');
+    const [sending, setSending] = useState(false);
+    const cleanup = useRef<() => void>(undefined);
+
+    // A successful constructor alone cannot confirm system delivery.
+    function sendTest() {
+        setError(false);
+        setPermission(Notification.permission);
+        if (Notification.permission !== 'granted') {
+            setStatus('');
+            return;
+        }
+        const guidance =
+            'In system notification settings, allow alerts for Cosmo Studio or your browser. Check Focus or Do Not Disturb.';
+        const failure = 'Could not send the test notification. ' + guidance;
+        try {
+            const test = new Notification('Cosmo', { body: 'This is a test notification.' });
+            setSending(true);
+            setStatus('Sending test notification…');
+            // Detach the previous attempt before allowing a retry.
+            function finish(message: string) {
+                cleanup.current?.();
+                setSending(false);
+                setStatus(message);
+            }
+            const timer = window.setTimeout(() => {
+                finish('Delivery could not be confirmed. ' + guidance);
+            }, 5000);
+            cleanup.current = () => {
+                window.clearTimeout(timer);
+                test.onshow = null;
+                test.onerror = null;
+                cleanup.current = undefined;
+            };
+            test.onshow = () => {
+                finish('Test notification sent. No banner? ' + guidance);
+            };
+            test.onerror = () => {
+                finish(failure);
+            };
+        } catch {
+            setStatus(failure);
+        }
+    }
+
     useEffect(() => {
         setPermission('Notification' in window ? Notification.permission : 'unsupported');
+        return () => {
+            cleanup.current?.();
+        };
     }, []);
     if (!active)
         return (
@@ -32,7 +80,7 @@ export default function NotificationsPage() {
                 Choose interruptions on this device. Your inbox keeps all activity. Both the feature and event type must
                 be enabled.
             </p>
-            <p className="text-sm">System permission · {permission}</p>
+            <p className="text-sm">App or browser permission · {permission}</p>
             {(permission === 'default' ||
                 (permission === 'granted' &&
                     !groups.some((group) => {
@@ -57,18 +105,14 @@ export default function NotificationsPage() {
             )}
             {permission === 'denied' && <p>Allow notifications in browser or system settings and reload Cosmo.</p>}
             {permission === 'granted' && (
-                <Button
-                    variant="outline"
-                    onClick={() => {
-                        try {
-                            new Notification('Cosmo · Test notification');
-                        } catch {
-                            setError(true);
-                        }
-                    }}
-                >
+                <Button variant="outline" disabled={sending} onClick={sendTest}>
                     Send test notification
                 </Button>
+            )}
+            {status && (
+                <p role="status" className="text-sm">
+                    {status}
+                </p>
             )}
             {error && <p role="alert">Could not update or send notifications on this device.</p>}
             {permission && (
