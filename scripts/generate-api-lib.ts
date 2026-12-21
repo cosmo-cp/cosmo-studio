@@ -61,6 +61,7 @@ const PRELOAD_TYPE_IMPORTS = [
     { name: 'McpServerCreateInput', source: PRELOAD_CORE_DTO_IMPORT },
     { name: 'McpServerUpdateInput', source: PRELOAD_CORE_DTO_IMPORT },
     { name: 'McpToolDefinition', source: PRELOAD_CORE_DTO_IMPORT },
+    { name: 'McpConnectionStatus', source: PRELOAD_CORE_DTO_IMPORT },
     { name: 'CommandCreateInput', source: PRELOAD_CORE_DTO_IMPORT },
     { name: 'CommandDefinition', source: PRELOAD_CORE_DTO_IMPORT },
     { name: 'CommandExecution', source: PRELOAD_CORE_DTO_IMPORT },
@@ -103,6 +104,10 @@ const PRELOAD_TYPE_IMPORTS = [
     { name: 'GuardrailsConfigView', source: PRELOAD_CORE_DTO_IMPORT },
     { name: 'GuardrailsConfigSaveInput', source: PRELOAD_CORE_DTO_IMPORT },
     { name: 'GuardrailsEvaluateResult', source: PRELOAD_CORE_DTO_IMPORT },
+    { name: 'InboxRequest', source: 'core/types/notifications' },
+    { name: 'InboxResult', source: 'core/types/notifications' },
+    { name: 'PowerModeLayoutRequest', source: 'core/types/power-mode' },
+    { name: 'PowerModeLayoutResult', source: 'core/types/power-mode' },
     { name: 'SkillManifest', source: PRELOAD_CORE_DTO_IMPORT },
     { name: 'SkillUploadInput', source: PRELOAD_CORE_DTO_IMPORT },
     {

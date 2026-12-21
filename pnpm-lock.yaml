@@ -68,6 +68,9 @@ importers:
       update-electron-app:
         specifier: ^3.3.0
         version: 3.3.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@electron-forge/cli':
         specifier: ^8.0.1
@@ -123,6 +126,9 @@ importers:
       electron-winstaller:
         specifier: 5.4.4
         version: 5.4.4
+      playwright-core:
+        specifier: ^1.66.0
+        version: 1.66.0
       superjson:
         specifier: ^2.2.6
         version: 2.2.6
@@ -304,6 +310,9 @@ importers:
       date-fns:
         specifier: 4.4.0
         version: 4.4.0
+      dockview-react:
+        specifier: ^8.11.1
+        version: 8.11.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       electron-log:
         specifier: 5.4.4
         version: 5.4.4
@@ -4039,6 +4048,18 @@ packages:
   diff@4.0.4:
     resolution: {integrity: sha512-X07nttJQkwkfKfvTPG/KSnE2OMdcUCao6+eXF3wmnIQRn2aPAHH3VxDbDOdegkd6JbPsXqShpvEOHfAT+nCNwQ==}
     engines: {node: '>=0.3.1'}
+
+  dockview-core@8.11.1:
+    resolution: {integrity: sha512-i/SeMMke/i08MdFO9DvQNR06dZNGBIzP/V3oKw8lhxaZDltjUkv97ch6RKSmMbIb54X4Dr3Edotcc+p+nUwfZw==}
+
+  dockview-react@8.11.1:
+    resolution: {integrity: sha512-52BlHgJ9KadQ33pQhHiM/lZDmPbSjNi/m8icpGr6Sr1UOtwUwcLQeLtVbz4bfFHaymTNn8Tn3o33XagNmGfIgg==}
+    peerDependencies:
+      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+      react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+
+  dockview@8.11.1:
+    resolution: {integrity: sha512-a5taS1AWXiyuqMzrzwouwW3nn6GIxUjnfNGKm2YLhQ+t+3k6Zb0S1lnEngwfWYX2wwctI5z0FT77/YxyuCArGA==}
 
   dom-accessibility-api@0.5.16:
     resolution: {integrity: sha512-X7BJ2yElsnOJ30pZF4uIIDfBEVgF4XEBxL9Bxhy6dnrm5hkzqmsWHGTiHqRiITNhMyFLyAiWndIJP7Z1NTteDg==}
@@ -9769,6 +9790,18 @@ snapshots:
       dequal: 2.0.3
 
   diff@4.0.4: {}
+
+  dockview-core@8.11.1: {}
+
+  dockview-react@8.11.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+    dependencies:
+      dockview: 8.11.1
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+
+  dockview@8.11.1:
+    dependencies:
+      dockview-core: 8.11.1
 
   dom-accessibility-api@0.5.16: {}
 

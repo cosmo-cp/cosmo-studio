@@ -1,5 +1,6 @@
 'use client';
 
+import { Toaster } from 'sonner';
 import { StoreProvider } from '@/app/store-provider';
 import { UiFeedbackHost } from '@/components/ui-feedback-host';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -12,6 +13,7 @@ export function Providers({ children }: { children: ReactNode }) {
             <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
                 <TooltipProvider>
                     <UiFeedbackHost />
+                    <Toaster position="top-center" />
                     {children}
                 </TooltipProvider>
             </ThemeProvider>

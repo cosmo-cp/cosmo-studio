@@ -1,3 +1,4 @@
+import { startMcpOAuth } from '@/lib/store/app-data-source';
 import type { BackendCacheHelpers } from '@/lib/store/backend-hooks';
 import { useBackendMutation, useBackendQuery } from '@/lib/store/backend-hooks';
 import type { McpServer, McpServerCreateInput, McpToolDefinition } from 'core/dto';
@@ -12,6 +13,9 @@ const mcpServerKeys = {
     tools: (serverId: string) => {
         return ['mcp-servers', 'tools', serverId] as const;
     },
+    connection: (serverId: string) => {
+        return ['mcp-servers', 'connection', serverId] as const;
+    },
     catalog: ['mcp-servers', 'catalog'] as const,
 };
 
@@ -24,13 +28,77 @@ async function revalidateMcpServerData(revalidateKeys: BackendCacheHelpers['reva
     await revalidateKeys([
         mcpServerKeys.list,
         mcpServerKeys.catalog,
-        ...(serverId ? [mcpServerKeys.tools(serverId)] : []),
+        ...(serverId ? [mcpServerKeys.tools(serverId), mcpServerKeys.connection(serverId)] : []),
     ]);
 }
 
 export function useGetMcpServersQuery() {
     return useBackendQuery(mcpServerKeys.list, (appDataSource) => {
         return appDataSource.mcpServer.getAll();
+    });
+}
+
+// Poll only while the user is completing consent in the browser.
+export function useMcpConnectionQuery(serverId: string, options?: { skip?: boolean; poll?: boolean }) {
+    return useBackendQuery(
+        mcpServerKeys.connection(serverId),
+        (api) => {
+            return api.mcpServer.getConnectionStatus(serverId);
+        },
+        {
+            skip: options?.skip,
+            refreshInterval: (status) => {
+                return options?.poll !== false && status?.state === 'signing-in' ? 1000 : 0;
+            },
+            revalidateOnFocus: true,
+        },
+    );
+}
+
+// Keep launch errors and connection state in the normal mutation and query flow.
+export function useStartMcpOAuthMutation() {
+    return useBackendMutation({
+        errorMessage: 'Could not start MCP sign-in',
+        run: startMcpOAuth,
+        revalidate: (serverId, _result, { revalidateKeys }) => {
+            return revalidateKeys([mcpServerKeys.connection(serverId)]);
+        },
+    });
+}
+
+// Recheck settings and the chat tool catalog after a connection action.
+export function useMcpConnectionAction() {
+    return useBackendMutation({
+        errorMessage: 'Could not update the MCP connection',
+        run: async (api, { serverId, action }: { serverId: string; action: 'cancel' | 'sign-out' }) => {
+            if (action === 'cancel') return api.mcpServer.cancelOAuth(serverId);
+            return api.mcpServer.signOutOAuth(serverId);
+        },
+        revalidate: (args, _result, { revalidateKeys }) => {
+            return revalidateMcpServerData(revalidateKeys, args.serverId);
+        },
+    });
+}
+
+// Report each backend connection outcome through its own status even if another refresh fails.
+export function useRefreshMcpConnectionsMutation() {
+    return useBackendMutation({
+        errorMessage: 'Could not refresh MCP connections',
+        run: async (api, serverIds: string[]) => {
+            await Promise.allSettled(
+                serverIds.map(async (id) => {
+                    return api.mcpServer.refreshClient(id);
+                }),
+            );
+        },
+        revalidate: (serverIds, _result, { revalidateKeys }) => {
+            return revalidateKeys([
+                mcpServerKeys.catalog,
+                ...serverIds.flatMap((id) => {
+                    return [mcpServerKeys.connection(id), mcpServerKeys.tools(id)];
+                }),
+            ]);
+        },
     });
 }
 
@@ -69,7 +137,11 @@ export function useLazyGetMcpServerToolsQuery() {
             return appDataSource.mcpServer.getServerTools(serverId);
         },
         revalidate: async (serverId, _result, { revalidateKeys }) => {
-            await revalidateKeys([mcpServerKeys.tools(serverId)]);
+            await revalidateKeys([
+                mcpServerKeys.tools(serverId),
+                mcpServerKeys.connection(serverId),
+                mcpServerKeys.catalog,
+            ]);
         },
     });
 }

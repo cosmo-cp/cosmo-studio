@@ -11,11 +11,15 @@ import {
 import { Input } from '@/components/ui/input';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useUpdateChatMutation } from '@/features/chat/chat-api';
+import { cn } from '@/lib/utils';
 import type { Chat } from 'core/dto';
 import { Check, ChevronDown, ChevronUp, MoreVertical, Pin, PinOff, Search, SquarePen, Trash, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 export function ChatHeader({
+    titleAction,
+    panelActions,
+    enableFindShortcut = true,
     chat,
     onDeleteChat,
     onPinChat,
@@ -26,6 +30,9 @@ export function ChatHeader({
     onPrevMatch,
     onClearSearch,
 }: {
+    titleAction?: ReactNode;
+    panelActions?: ReactNode;
+    enableFindShortcut?: boolean;
     chat: Chat;
     onDeleteChat: (chat: Chat) => void;
     onPinChat: (chat: Chat) => void;
@@ -59,6 +66,7 @@ export function ChatHeader({
 
     // Ctrl+F / Cmd+F to open search
     useEffect(() => {
+        if (!enableFindShortcut) return;
         const handleKeyDown = (e: KeyboardEvent) => {
             if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
                 e.preventDefault();
@@ -69,7 +77,7 @@ export function ChatHeader({
         return () => {
             return window.removeEventListener('keydown', handleKeyDown);
         };
-    }, []);
+    }, [enableFindShortcut]);
 
     useEffect(() => {
         if (!isSearchOpen) {
@@ -134,13 +142,19 @@ export function ChatHeader({
     };
 
     return (
-        <div className="flex items-center justify-between h-full flex-row w-full gap-4">
+        <div
+            className={cn(
+                'flex h-full w-full items-center justify-between',
+                panelActions ? 'flex-wrap gap-x-2 gap-y-1' : 'gap-4',
+            )}
+        >
             {/* Left side: Chat title & edit */}
-            <div className="flex items-center gap-2 min-w-0 max-w-[60%]">
+            <div className={cn('flex min-w-0 items-center gap-2', panelActions ? 'flex-1' : 'max-w-[60%]')}>
                 {isEditingTitle ? (
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex min-w-0 items-center gap-1.5">
                         <Input
                             ref={titleInputRef}
+                            aria-label="Conversation title"
                             value={titleInput}
                             onChange={(e) => {
                                 return setTitleInput(e.target.value);
@@ -149,7 +163,7 @@ export function ChatHeader({
                                 if (e.key === 'Enter') handleSaveTitle();
                                 if (e.key === 'Escape') handleCancelTitle();
                             }}
-                            className="h-8 text-sm font-semibold max-w-xs"
+                            className="h-8 min-w-0 text-sm font-semibold max-w-xs"
                         />
                         <Button
                             size="icon"
@@ -172,7 +186,9 @@ export function ChatHeader({
                     </div>
                 ) : (
                     <div className="flex items-center gap-1.5 min-w-0">
-                        <h1 className="text-base font-semibold truncate text-foreground">{chat.title}</h1>
+                        {titleAction ?? (
+                            <h1 className="text-base font-semibold truncate text-foreground">{chat.title}</h1>
+                        )}
                         <TooltipProvider>
                             <Tooltip>
                                 <TooltipTrigger asChild>
@@ -195,61 +211,7 @@ export function ChatHeader({
                 )}
             </div>
 
-            {/* Right side - Search bar or actions */}
-            {isSearchOpen ? (
-                <div className="flex items-center gap-2 flex-1 max-w-md ml-auto animate-in fade-in slide-in-from-right-5 duration-200">
-                    <div className="relative flex-1 flex items-center gap-2">
-                        <Input
-                            ref={inputRef}
-                            placeholder="Search in conversation..."
-                            value={searchQuery}
-                            onChange={handleSearchChange}
-                            className="h-8 pr-20"
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                    if (e.shiftKey) {
-                                        onPrevMatch();
-                                    } else {
-                                        onNextMatch();
-                                    }
-                                } else if (e.key === 'Escape') {
-                                    handleCloseSearch();
-                                }
-                            }}
-                        />
-                        <div className="absolute right-2 flex items-center gap-1 text-xs text-muted-foreground">
-                            {totalMatches > 0 && (
-                                <span>
-                                    {currentMatch} of {totalMatches}
-                                </span>
-                            )}
-                        </div>
-                    </div>
-                    <div className="flex items-center gap-1">
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8"
-                            onClick={onPrevMatch}
-                            disabled={totalMatches === 0}
-                        >
-                            <ChevronUp className="h-4 w-4" />
-                        </Button>
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8"
-                            onClick={onNextMatch}
-                            disabled={totalMatches === 0}
-                        >
-                            <ChevronDown className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={handleCloseSearch}>
-                            <X className="h-4 w-4" />
-                        </Button>
-                    </div>
-                </div>
-            ) : (
+            {!isSearchOpen && (
                 <div className="flex items-center gap-1 ml-auto">
                     <TooltipProvider>
                         {/* More menu */}
@@ -297,6 +259,74 @@ export function ChatHeader({
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </TooltipProvider>
+                </div>
+            )}
+            {panelActions}
+            {isSearchOpen && (
+                <div
+                    className={cn(
+                        'flex min-w-0 items-center gap-2 animate-in fade-in duration-200',
+                        panelActions ? 'basis-full' : 'ml-auto max-w-md flex-1 slide-in-from-right-5',
+                    )}
+                >
+                    <div className="relative flex min-w-0 flex-1 items-center gap-2">
+                        <Input
+                            ref={inputRef}
+                            placeholder="Search in conversation..."
+                            value={searchQuery}
+                            onChange={handleSearchChange}
+                            className="h-8 pr-20"
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                    if (e.shiftKey) {
+                                        onPrevMatch();
+                                    } else {
+                                        onNextMatch();
+                                    }
+                                } else if (e.key === 'Escape') {
+                                    handleCloseSearch();
+                                }
+                            }}
+                        />
+                        <div className="absolute right-2 flex items-center gap-1 text-xs text-muted-foreground">
+                            {totalMatches > 0 && (
+                                <span>
+                                    {currentMatch} of {totalMatches}
+                                </span>
+                            )}
+                        </div>
+                    </div>
+                    <div className="flex items-center gap-1">
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={onPrevMatch}
+                            aria-label="Previous match"
+                            disabled={totalMatches === 0}
+                        >
+                            <ChevronUp className="h-4 w-4" />
+                        </Button>
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={onNextMatch}
+                            aria-label="Next match"
+                            disabled={totalMatches === 0}
+                        >
+                            <ChevronDown className="h-4 w-4" />
+                        </Button>
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={handleCloseSearch}
+                            aria-label="Close search"
+                        >
+                            <X className="h-4 w-4" />
+                        </Button>
+                    </div>
                 </div>
             )}
             <ConfirmDialog

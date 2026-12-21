@@ -11,6 +11,12 @@ import type { TaskApi } from '../contracts/task';
 import { callRpc } from './common';
 
 export const taskHttpApi: TaskApi = {
+    createPlan: (steps: TaskCreateInput[]) => {
+        return callRpc<Task[]>('task', 'createPlan', [steps]);
+    },
+    confirmReview: (requestId: string) => {
+        return callRpc<Task>('task', 'confirmReview', [requestId]);
+    },
     list: (filter?: TaskListFilter) => {
         return callRpc<Task[]>('task', 'list', [filter]);
     },

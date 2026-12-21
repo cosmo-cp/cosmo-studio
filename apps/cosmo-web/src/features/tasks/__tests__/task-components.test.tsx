@@ -112,6 +112,41 @@ describe('TaskStatusBadge', () => {
 });
 
 describe('TaskList', () => {
+    it('groups filtered tasks and preserves the calendar month across views', () => {
+        const onSelectTask = vi.fn();
+        const date = new Date();
+        date.setMonth(date.getMonth() - 1, 1);
+        render(
+            <TaskList
+                tasks={[
+                    { ...mockTaskA, createdAt: date },
+                    { ...mockTaskB, createdAt: date },
+                ]}
+                selectedTaskId={null}
+                searchQuery=""
+                statusFilter="all"
+                onSearchChange={vi.fn()}
+                onStatusFilterChange={vi.fn()}
+                onSelectTask={onSelectTask}
+                onOpenCreateDialog={vi.fn()}
+            />,
+        );
+        fireEvent.click(screen.getByText('Kanban'));
+        expect(screen.getByText('Not Started').closest('section')).toHaveTextContent('Task Alpha');
+        expect(screen.getByText('In Progress').closest('section')).toHaveTextContent('Task Beta');
+        fireEvent.click(screen.getByText('Task Beta'));
+        expect(onSelectTask).toHaveBeenCalledWith(mockTaskB.id);
+        fireEvent.click(screen.getByText('Calendar'));
+        expect(screen.queryByText('Task Alpha')).toBeNull();
+        fireEvent.click(screen.getByText('Previous'));
+        fireEvent.click(screen.getByText('List'));
+        fireEvent.click(screen.getByText('Calendar'));
+        fireEvent.click(screen.getByText('Task Alpha'));
+        expect(onSelectTask).toHaveBeenLastCalledWith(mockTaskA.id);
+        fireEvent.click(screen.getByText('Next'));
+        expect(screen.queryByText('Task Beta')).toBeNull();
+    });
+
     it('renders tasks, triggers search, and handles task selection', () => {
         const onSelectTask = vi.fn();
         const onSearchChange = vi.fn();
@@ -218,7 +253,7 @@ describe('TaskDetail', () => {
         expect(onExecute).toHaveBeenCalled();
 
         // Close task
-        const closeBtn = screen.getByRole('button', { name: /close/i });
+        const closeBtn = screen.getByRole('button', { name: 'Close task' });
         fireEvent.click(closeBtn);
         expect(onClose).toHaveBeenCalled();
     });
@@ -665,7 +700,7 @@ describe('LinkTaskDialog', () => {
 });
 
 describe('TasksView integration', () => {
-    it('renders tasks page and lists tasks from data source', async () => {
+    it('distinguishes dismissal from closing a task', async () => {
         const dataSource = createMockAppDataSource({
             task: {
                 list: vi.fn().mockResolvedValue([mockTaskA]),
@@ -685,12 +720,17 @@ describe('TasksView integration', () => {
             expect(screen.getByText('Task Alpha')).toBeInTheDocument();
         });
 
-        expect(screen.queryByText('Instructions & Acceptance Criteria')).not.toBeInTheDocument();
+        expect(screen.queryByText('Instructions')).not.toBeInTheDocument();
 
         fireEvent.click(screen.getByTestId(`task-item-${mockTaskA.id}`));
 
         await waitFor(() => {
-            expect(screen.getByText('Instructions & Acceptance Criteria')).toBeInTheDocument();
+            expect(screen.getByText('Instructions')).toBeInTheDocument();
+        });
+        expect(screen.getByRole('button', { name: 'Close task' })).toBeVisible();
+        fireEvent.click(screen.getByRole('button', { name: 'Close view' }));
+        await waitFor(() => {
+            expect(screen.queryByText('Instructions')).toBeNull();
         });
     });
 });

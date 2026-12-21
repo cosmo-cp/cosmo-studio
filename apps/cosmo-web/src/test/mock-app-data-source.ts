@@ -13,6 +13,7 @@ type AppDataSourceOverrides = {
     task?: Partial<AppDataSource['task']>;
     workspace?: Partial<AppDataSource['workspace']>;
     user?: Partial<AppDataSource['user']>;
+    powerMode?: Partial<AppDataSource['powerMode']>;
     guardrails?: Partial<AppDataSource['guardrails']>;
     streaming?: Partial<AppDataSource['streaming']>;
     skill?: Partial<AppDataSource['skill']>;
@@ -78,6 +79,9 @@ export function createMockAppDataSource(overrides: AppDataSourceOverrides = {}):
             ...overrides.chat,
         },
         message: {
+            getFileDiff: async (): Promise<string | null> => {
+                return null;
+            },
             getByChat: async () => {
                 return [];
             },
@@ -210,6 +214,18 @@ export function createMockAppDataSource(overrides: AppDataSourceOverrides = {}):
             getServerTools: async () => {
                 return [];
             },
+            getConnectionStatus: async () => {
+                return { state: 'disconnected', signedIn: false };
+            },
+            startOAuth: async () => {
+                throw new Error('mcpServer.startOAuth not mocked');
+            },
+            cancelOAuth: async () => {
+                return undefined;
+            },
+            signOutOAuth: async () => {
+                return undefined;
+            },
             updateToolApproval: async () => {
                 throw new Error('mcpServer.updateToolApproval not mocked');
             },
@@ -324,6 +340,12 @@ export function createMockAppDataSource(overrides: AppDataSourceOverrides = {}):
             create: async () => {
                 throw new Error('task.create not mocked');
             },
+            createPlan: async () => {
+                throw new Error('Plan not mocked');
+            },
+            confirmReview: async () => {
+                throw new Error('No review');
+            },
             update: async () => {
                 throw new Error('task.update not mocked');
             },
@@ -403,6 +425,17 @@ export function createMockAppDataSource(overrides: AppDataSourceOverrides = {}):
                 };
             },
             ...overrides.user,
+        },
+        notification: {
+            inbox: async () => {
+                return { items: [], unread: 0 };
+            },
+        },
+        powerMode: {
+            layout: async () => {
+                return { status: 'error' };
+            },
+            ...overrides.powerMode,
         },
         guardrails: {
             getConfig: async () => {

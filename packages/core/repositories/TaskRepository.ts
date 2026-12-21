@@ -1,8 +1,8 @@
-import { and, desc, eq, ne, type SQL } from 'drizzle-orm';
+import { and, inArray, desc, eq, ne, type SQL } from 'drizzle-orm';
 import { inject, injectable } from 'inversify';
 import { DatabaseManager } from '../database/DatabaseManager';
-import { task } from '../database/schema/schema';
-import { Task, TaskCreateInput, TaskListFilter, TaskUpdateInput, TaskWithLinks } from '../dto';
+import { task, taskComment } from '../database/schema/schema';
+import { ChatTaskChange, Task, TaskCreateInput, TaskListFilter, TaskUpdateInput, TaskWithLinks } from '../dto';
 import { CORETYPES } from '../types/types';
 
 @injectable()
@@ -11,6 +11,76 @@ export class TaskRepository {
 
     constructor(@inject(CORETYPES.DatabaseManager) databaseManager: DatabaseManager) {
         this.db = databaseManager.getInstance();
+    }
+
+    // Insert all self-referencing rows together. A partial retry must roll back.
+    public async createPlan(steps: (TaskCreateInput & { requestId: string })[]): Promise<Task[]> {
+        const ids = steps.map((item) => {
+            return item.requestId;
+        });
+        if (new Set(ids).size !== ids.length) throw new Error('Duplicate step ID');
+        const rows = steps.map(({ requestId, ...fields }, index) => {
+            return { ...fields, id: requestId, status: 'not_started' as const, nextTaskId: ids[index + 1] ?? null };
+        });
+        return this.db.transaction(async (tx) => {
+            const added = await tx.insert(task).values(rows).onConflictDoNothing().returning();
+            if (added.length && added.length !== rows.length) throw new Error('Incomplete plan. Review saved tasks.');
+            const saved = added.length ? added : await tx.select().from(task).where(inArray(task.id, ids));
+            return rows.map((row) => {
+                const match = saved.find((item) => {
+                    return item.id === row.id;
+                });
+                if (
+                    !match ||
+                    Object.entries(row).some(([key, value]) => {
+                        return match[key as keyof Task] !== value;
+                    })
+                )
+                    throw new Error('Plan changed. Review saved tasks.');
+                return match;
+            });
+        });
+    }
+
+    // Compare the reviewed values and commit any note under the same row lock.
+    public async applyReviewedChange(snapshot: Task, change: ChatTaskChange, requestId: string): Promise<Task> {
+        if (!snapshot.workspaceId || snapshot.status === 'in_progress' || snapshot.status === 'closed')
+            throw new Error('Task is unavailable for changes.');
+        const workspaceId = snapshot.workspaceId;
+        return this.db.transaction(async (tx) => {
+            const now = new Date(Math.max(Date.now(), snapshot.updatedAt.getTime() + 1));
+            const fields =
+                'close' in change
+                    ? { status: 'closed' as const, closedAt: now }
+                    : 'comment' in change
+                      ? {}
+                      : { title: change.title, description: change.description };
+            const [saved] = await tx
+                .update(task)
+                .set({ ...fields, updatedAt: now })
+                .where(
+                    and(
+                        eq(task.id, snapshot.id),
+                        eq(task.workspaceId, workspaceId),
+                        eq(task.workspacePath, snapshot.workspacePath),
+                        eq(task.status, snapshot.status),
+                        eq(task.updatedAt, snapshot.updatedAt),
+                        eq(task.title, snapshot.title),
+                        eq(task.description, snapshot.description),
+                    ),
+                )
+                .returning();
+            if (!saved) throw new Error('Task changed. Request a fresh review.');
+            if ('comment' in change)
+                await tx.insert(taskComment).values({
+                    id: requestId,
+                    taskId: saved.id,
+                    authorType: 'human',
+                    authorLabel: 'User',
+                    content: change.comment,
+                });
+            return saved;
+        });
     }
 
     // Retrieve tasks filtered by execution state and archive status for list rendering.
@@ -69,15 +139,29 @@ export class TaskRepository {
     // Persist newly submitted user tasks ready for agent assignment or manual dispatch.
     public async create(data: TaskCreateInput): Promise<Task> {
         const now = new Date();
-        const [createdTask] = await this.db
-            .insert(task)
-            .values({
-                ...data,
-                createdAt: now,
-                updatedAt: now,
-            })
-            .returning();
-        return createdTask;
+        const { requestId, ...fields } = data;
+        const insert = this.db.insert(task).values({
+            ...fields,
+            ...(requestId && { id: requestId }),
+            createdAt: now,
+            updatedAt: now,
+        });
+        const [createdTask] = await (requestId ? insert.onConflictDoNothing({ target: task.id }) : insert).returning();
+        if (createdTask || !requestId) return createdTask;
+        const saved = await this.getById(requestId);
+        if (
+            !saved ||
+            saved.title !== fields.title ||
+            saved.description !== fields.description ||
+            saved.workspacePath !== fields.workspacePath ||
+            saved.workspaceId !== (fields.workspaceId ?? null) ||
+            saved.runtime !== (fields.runtime ?? 'model') ||
+            saved.agentId !== (fields.agentId ?? null) ||
+            saved.provider !== (fields.provider ?? null) ||
+            saved.modelId !== (fields.modelId ?? null)
+        )
+            throw new Error('Task request already used for different content.');
+        return saved;
     }
 
     // Modify task attributes, workspace target, or downstream pointers while refreshing timestamp.

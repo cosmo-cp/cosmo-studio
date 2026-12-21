@@ -1,10 +1,16 @@
 import { StoreProvider } from '@/app/store-provider';
 import { Messages } from '@/components/messages';
+import { UiFeedbackHost } from '@/components/ui-feedback-host';
+import { FilePreviewContext } from '@/features/chat/use-file-preview';
 import { createMockAppDataSource } from '@/test/mock-app-data-source';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { UIMessage } from 'ai';
+import { toast } from 'sonner';
 import { describe, expect, it, vi } from 'vitest';
 
+const initialPosition = vi.hoisted(() => {
+    return vi.fn();
+});
 const scrollToEnd = vi.hoisted(() => {
     return vi.fn();
 });
@@ -12,6 +18,10 @@ vi.mock('@/components/ui/message-scroller', async (importOriginal) => {
     const original = await importOriginal<typeof import('@/components/ui/message-scroller')>();
     return {
         ...original,
+        MessageScrollerProvider: (props: React.ComponentProps<typeof original.MessageScrollerProvider>) => {
+            initialPosition(props.defaultScrollPosition);
+            return <original.MessageScrollerProvider {...props} />;
+        },
         useMessageScroller: () => {
             return { scrollToEnd: scrollToEnd };
         },
@@ -30,6 +40,151 @@ class ResizeObserverMock {
 }
 
 describe('Messages', () => {
+    it('shows each agent turn’s changed files and opens files that still exist', async () => {
+        vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+        const preview = vi.fn();
+        const url = 'file:///tmp/project/README.md';
+        const messages: UIMessage[] = [
+            {
+                id: 'assistant-1',
+                role: 'assistant',
+                parts: [{ type: 'text', text: 'Updated the docs.' }],
+                metadata: {
+                    changedFiles: [
+                        { path: 'README.md', url: url, additions: 2, deletions: 1 },
+                        { path: 'old.txt', deletions: 4 },
+                    ],
+                },
+            },
+        ];
+        render(
+            <StoreProvider appDataSource={createMockAppDataSource()}>
+                <FilePreviewContext.Provider value={preview}>
+                    <Messages chatId="chat-1" messages={messages} status="ready" />
+                </FilePreviewContext.Provider>
+            </StoreProvider>,
+        );
+        const summary = await screen.findByRole('region', { name: 'Files changed this turn' });
+        expect(summary).toHaveTextContent('2 files changed');
+        expect(summary).toHaveTextContent('+2');
+        expect(summary).toHaveTextContent('old.txt');
+        const file = screen.getByRole('button', { name: 'README.md' });
+        fireEvent.click(file);
+        expect(preview).toHaveBeenCalledWith(url, file, messages[0].id);
+        expect(screen.queryByRole('button', { name: 'old.txt' })).not.toBeInTheDocument();
+    });
+
+    it('displays local file references as text while preserving web links and URL filtering', async () => {
+        vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+        const messages: UIMessage[] = [
+            {
+                id: 'assistant-1',
+                role: 'assistant',
+                parts: [
+                    {
+                        type: 'text',
+                        text: [
+                            '[**Report**](file:///tmp/my%20report.md)',
+                            '<file:///tmp/notes.txt>',
+                            '[](FILE:///C:/project/readme.md)',
+                            '[Website](https://example.com)',
+                            '[Script](javascript:example)',
+                            '![Local image](file:///tmp/image.png)',
+                        ].join('\n\n'),
+                    },
+                ],
+            },
+        ];
+        const { container } = render(
+            <StoreProvider appDataSource={createMockAppDataSource()}>
+                <Messages chatId="chat-1" messages={messages} status="ready" />
+            </StoreProvider>,
+        );
+
+        expect(await screen.findByText('Report')).toBeInTheDocument();
+        expect(screen.getByText('notes.txt')).toBeInTheDocument();
+        expect(screen.getByText('readme.md')).toBeInTheDocument();
+        expect(container).not.toHaveTextContent(/file:\/\//i);
+        expect(screen.getByRole('button', { name: 'Website' })).toBeInTheDocument();
+        expect(screen.getByText('Script [blocked]')).toBeInTheDocument();
+        expect(screen.getByText(/Image blocked: Local image/)).toBeInTheDocument();
+        expect(container.querySelector('[href^="file:" i], [src^="file:" i]')).toBeNull();
+    });
+
+    it('opens a desktop file link on activation and reports a failed open', async () => {
+        vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+        const showError = vi.spyOn(toast, 'error').mockReturnValue('test-error');
+        const openLocalFile = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+        const url = 'file:///tmp/my%20report.md';
+        const messages: UIMessage[] = [
+            {
+                id: 'assistant-1',
+                role: 'assistant',
+                parts: [{ type: 'text', text: `[Report](${url})\n\n<${url}>\n\n<span>Other text</span>` }],
+            },
+        ];
+        render(
+            <StoreProvider appDataSource={{ ...createMockAppDataSource(), openLocalFile: openLocalFile }}>
+                <Messages chatId="chat-1" messages={messages} status="ready" />
+                <UiFeedbackHost />
+            </StoreProvider>,
+        );
+
+        const fileButton = await screen.findByRole('button', { name: 'Report' });
+        const autolinkButton = screen.getByRole('button', { name: 'my report.md' });
+        expect(screen.getByText('Other text').tagName).toBe('SPAN');
+        expect(openLocalFile).not.toHaveBeenCalled();
+
+        fireEvent.click(fileButton);
+        expect(openLocalFile).toHaveBeenNthCalledWith(1, url);
+        await waitFor(() => {
+            expect(fileButton).toBeEnabled();
+        });
+        expect(showError).not.toHaveBeenCalled();
+
+        fireEvent.click(autolinkButton);
+        expect(openLocalFile).toHaveBeenNthCalledWith(2, url);
+        await waitFor(() => {
+            expect(showError).toHaveBeenCalledWith('Could not open the local file.');
+        });
+        showError.mockRestore();
+    });
+
+    it('links filenames in prose and passes the hidden URL and line range to the preview', async () => {
+        vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+        const preview = vi.fn();
+        const url = 'file:///tmp/mcpc/README.md#L294-L296';
+        const messages: UIMessage[] = [
+            {
+                id: 'assistant-1',
+                role: 'assistant',
+                parts: [
+                    {
+                        type: 'text',
+                        text: `Updated README.md (${url}) to add a Contributors section.\n\nSee \`my report.md\` (file:///tmp/my%20report.md) and (file:///tmp/notes.md).`,
+                    },
+                ],
+            },
+        ];
+        const { container } = render(
+            <StoreProvider appDataSource={createMockAppDataSource()}>
+                <FilePreviewContext.Provider value={preview}>
+                    <Messages chatId="chat-1" messages={messages} status="ready" />
+                </FilePreviewContext.Provider>
+            </StoreProvider>,
+        );
+
+        const filename = await screen.findByRole('button', { name: 'README.md' });
+        expect(filename).toHaveClass('text-blue-700', 'dark:text-blue-300');
+        expect(filename).not.toHaveAttribute('title');
+        expect(filename.parentElement).toHaveTextContent('Updated README.md to add a Contributors section.');
+        expect(container).not.toHaveTextContent('file://');
+        expect(screen.getByRole('button', { name: 'my report.md' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'notes.md' })).toBeInTheDocument();
+        fireEvent.click(filename);
+        expect(preview).toHaveBeenCalledExactlyOnceWith(url, filename, messages[0].id);
+    });
+
     it('shows agent names for messages and a fallback for missing agents', async () => {
         vi.stubGlobal('ResizeObserver', ResizeObserverMock);
         const appDataSource = createMockAppDataSource({
@@ -81,6 +236,42 @@ describe('Messages', () => {
         expect(conversation).toHaveClass('h-full', 'min-h-0');
         expect(conversation.querySelector('.overflow-y-auto')).not.toBeNull();
         expect(await screen.findByText('Start a conversation')).toBeInTheDocument();
+    });
+
+    it('only applies saved scroll positions when opening a conversation', async () => {
+        vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+        const source = createMockAppDataSource();
+        const view = (text: string, visit = 1) => {
+            const message: UIMessage = { id: 'reply', role: 'assistant', parts: [{ type: 'text', text: text }] };
+            return (
+                <StoreProvider appDataSource={source}>
+                    <Messages key={visit} chatId="chat-1" messages={[message]} status="streaming" />
+                </StoreProvider>
+            );
+        };
+        const { rerender } = render(view('First'));
+        const viewport = () => {
+            const element = screen.getByRole('log').parentElement;
+            if (!element) throw new Error('Missing viewport');
+            element.scrollTo = vi.fn();
+            Object.defineProperties(element, { clientHeight: { value: 200 }, scrollHeight: { value: 800 } });
+            return element;
+        };
+        fireEvent.scroll(viewport(), { target: { scrollTop: 320 } });
+        rerender(view('First chunk'));
+        expect(initialPosition).toHaveBeenLastCalledWith(undefined);
+
+        rerender(view('First chunk', 2));
+        expect(initialPosition).toHaveBeenLastCalledWith('start');
+        const reopened = viewport();
+        await waitFor(() => {
+            expect(reopened.scrollTop).toBe(320);
+        });
+        fireEvent.scroll(reopened, { target: { scrollTop: 600 } });
+        rerender(view('First chunk continued', 2));
+        expect(initialPosition).toHaveBeenLastCalledWith('start');
+        rerender(view('First chunk continued', 3));
+        expect(initialPosition).toHaveBeenLastCalledWith(undefined);
     });
 
     it('keeps new user messages in the bottom-following flow while responses stream', async () => {

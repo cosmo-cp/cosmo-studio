@@ -7,6 +7,9 @@ export const messageHttpApi: MessageApi = {
     getByChat: (chatId: string) => {
         return callRpc<UIMessage[]>('message', 'getByChat', [chatId]);
     },
+    getFileDiff: (chatId: string, messageId: string, path: string) => {
+        return callRpc<string | null>('message', 'getFileDiff', [chatId, messageId, path]);
+    },
     save: (newMessage: NewMessage) => {
         return callRpc<Message>('message', 'save', [newMessage]);
     },

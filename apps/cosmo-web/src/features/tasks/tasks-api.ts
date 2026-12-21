@@ -184,3 +184,69 @@ export function useCreateTaskCommentMutation() {
         },
     });
 }
+
+// Refresh lists, details and comments together after a reviewed write.
+export function useConfirmReviewMutation() {
+    return useBackendMutation({
+        errorMessage: 'Could not confirm task change',
+        run: (source, requestId: string) => {
+            return source.task.confirmReview(requestId);
+        },
+        revalidate: async (_arg, _result, { revalidateMatching }) => {
+            await revalidateTaskData(revalidateMatching);
+        },
+    });
+}
+
+// Refresh the dashboard only after the entire plan commits.
+export function useSavePlan() {
+    return useBackendMutation({
+        errorMessage: 'Could not save the sequence',
+        run: (source, steps: TaskCreateInput[]) => {
+            return source.task.createPlan(steps);
+        },
+        revalidate: async (_arg, _result, { revalidateMatching }) => {
+            await revalidateTaskData(revalidateMatching);
+        },
+    });
+}
+
+// Check the reviewed chain again before authorizing its first worker.
+export function useStartPlan() {
+    return useBackendMutation({
+        errorMessage: 'Could not start. Check the saved sequence in Tasks.',
+        run: async (source, steps: Task[]) => {
+            const current = await Promise.all(
+                steps.map((step) => {
+                    return source.task.get(step.id);
+                }),
+            );
+            const fields = [
+                'title',
+                'description',
+                'runtime',
+                'agentId',
+                'modelId',
+                'provider',
+                'workspacePath',
+                'workspaceId',
+                'nextTaskId',
+            ] as const;
+            for (const [index, item] of current.entries()) {
+                if (
+                    !item ||
+                    item.status !== 'not_started' ||
+                    item.previousTask?.id !== steps[index - 1]?.id ||
+                    fields.some((key) => {
+                        return item[key] !== steps[index][key];
+                    })
+                )
+                    throw new Error('Sequence changed');
+            }
+            return source.task.execute(steps[0].id);
+        },
+        revalidate: async (_arg, _result, { revalidateMatching }) => {
+            await revalidateTaskData(revalidateMatching);
+        },
+    });
+}

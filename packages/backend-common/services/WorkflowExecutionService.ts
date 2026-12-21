@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import type { NotificationRepository } from 'core/repositories/NotificationRepository';
 import { generateText, stepCountIs, type ToolSet } from 'ai';
 import type { WorkflowGraph, WorkflowRun } from 'core/dto';
 import { getCoreLogger } from 'core/platform/CoreLogger';
@@ -90,6 +92,7 @@ export class WorkflowExecutionService {
         private readonly modelProviderService: ModelProviderService,
         @inject(CORETYPES.McpClientManager)
         private readonly mcpClientManager: McpClientManager,
+        @inject(CORETYPES.NotificationRepository) private readonly notices?: NotificationRepository,
     ) {}
 
     // Converts persisted canvas data into deterministic executable state before a run mutates status.
@@ -294,6 +297,7 @@ export class WorkflowExecutionService {
     // Gives controllers a single cancellation path for persistence and any active in-memory execution.
     public async cancelRun(runId: string, message?: string): Promise<WorkflowRun | undefined> {
         this.activeRunAbortControllers.get(runId)?.abort();
+        await this.notices?.resolve({ runId: runId });
         this.emitProgress(runId, {
             type: 'run_status',
             status: 'cancelled',
@@ -489,6 +493,14 @@ export class WorkflowExecutionService {
         message: string,
     ): Promise<WorkflowRun | undefined> {
         const run = await this.workflowRunService.updateRunStatus(runId, status, message);
+        if (run) {
+            const source = { runId: runId };
+            await this.notices?.resolve(source);
+            if (status === 'waiting_approval')
+                await this.notices?.publish(source, runId, 'workflowApproval', randomUUID());
+            if (status === 'completed' || status === 'failed')
+                await this.notices?.publish(source, runId, status === 'completed' ? 'workflowDone' : 'workflowError');
+        }
         this.emitProgress(runId, {
             type: 'run_status',
             status: status,

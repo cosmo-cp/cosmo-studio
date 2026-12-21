@@ -4,6 +4,7 @@ import {
     useDeleteMcpServerMutation,
     useGetMcpServersQuery,
     useLazyGetMcpServerToolsQuery,
+    useRefreshMcpConnectionsMutation,
     useSaveMcpServerMutation,
     useToggleMcpServerEnabledMutation,
     useUpdateMcpToolApprovalMutation,
@@ -47,6 +48,7 @@ export function useMcpServerPageState() {
     const [deleteMcpServer] = useDeleteMcpServerMutation();
     const [toggleMcpServerEnabled] = useToggleMcpServerEnabledMutation();
     const [loadMcpServerTools] = useLazyGetMcpServerToolsQuery();
+    const [refreshMcpConnections] = useRefreshMcpConnectionsMutation();
     const [updateMcpToolApproval] = useUpdateMcpToolApprovalMutation();
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -60,6 +62,7 @@ export function useMcpServerPageState() {
     const [expandedServerId, setExpandedServerId] = useState<string | null>(null);
     const [serverTools, setServerTools] = useState<Record<string, McpToolDefinition[]>>({});
     const [loadingToolsFor, setLoadingToolsFor] = useState<string | null>(null);
+    const [refreshTarget, setRefreshTarget] = useState<{ serverIds: string[]; all: boolean } | null>(null);
 
     const openCreateDialog = () => {
         setEditingServer(null);
@@ -180,33 +183,11 @@ export function useMcpServerPageState() {
     };
 
     const toggleServerEnabled = async (server: McpServer) => {
-        await toggleMcpServerEnabled({
+        const result = await toggleMcpServerEnabled({
             serverId: server.id,
             enabled: !server.enabled,
         });
-    };
-
-    const toggleServerTools = async (serverId: string) => {
-        if (expandedServerId === serverId) {
-            setExpandedServerId(null);
-            return;
-        }
-
-        setExpandedServerId(serverId);
-        if (!serverTools[serverId]) {
-            setLoadingToolsFor(serverId);
-            const toolsResult = await loadMcpServerTools(serverId);
-            if ('data' in toolsResult) {
-                setServerTools((currentTools) => {
-                    return { ...currentTools, [serverId]: toolsResult.data ?? [] };
-                });
-            } else {
-                setServerTools((currentTools) => {
-                    return { ...currentTools, [serverId]: [] };
-                });
-            }
-            setLoadingToolsFor(null);
-        }
+        if ('data' in result && !result.data.enabled && expandedServerId === server.id) setExpandedServerId(null);
     };
 
     const refreshServerTools = async (serverId: string) => {
@@ -218,6 +199,33 @@ export function useMcpServerPageState() {
             });
         }
         setLoadingToolsFor(null);
+    };
+
+    // Use the same refresh path from the row and header, reloading the open tool list when needed.
+    const refreshConnections = async (serverId?: string) => {
+        if (refreshTarget) return;
+        const serverIds = servers.flatMap((server) => {
+            return server.enabled && (serverId === undefined || server.id === serverId) ? [server.id] : [];
+        });
+        if (serverIds.length === 0) return;
+
+        setRefreshTarget({ serverIds: serverIds, all: serverId === undefined });
+        try {
+            await refreshMcpConnections(serverIds);
+            if (expandedServerId && serverIds.includes(expandedServerId)) await refreshServerTools(expandedServerId);
+        } finally {
+            setRefreshTarget(null);
+        }
+    };
+
+    const toggleServerTools = async (serverId: string) => {
+        if (expandedServerId === serverId) {
+            setExpandedServerId(null);
+            return;
+        }
+
+        setExpandedServerId(serverId);
+        await refreshServerTools(serverId);
     };
 
     const setTransportType = (value: string) => {
@@ -255,6 +263,7 @@ export function useMcpServerPageState() {
         expandedServerId: expandedServerId,
         serverTools: serverTools,
         loadingToolsFor: loadingToolsFor,
+        refreshTarget: refreshTarget,
         setFormState: setFormState,
         setTransportType: setTransportType,
         setJsonError: setJsonError,
@@ -269,6 +278,7 @@ export function useMcpServerPageState() {
         toggleServerEnabled: toggleServerEnabled,
         toggleServerTools: toggleServerTools,
         refreshServerTools: refreshServerTools,
+        refreshConnections: refreshConnections,
         updateToolApproval: updateToolApproval,
     };
 }

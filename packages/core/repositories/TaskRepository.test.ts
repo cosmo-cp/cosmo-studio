@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DatabaseManager } from '../database/DatabaseManager';
-import { task, taskComment } from '../database/schema/schema';
+import { task, taskComment, workspace } from '../database/schema/schema';
 import { createTestDb, type TestDb } from '../test-utils/testDb';
 import { TaskRepository } from './TaskRepository';
 
@@ -28,6 +28,48 @@ describe('TaskRepository', () => {
         await testDb.db.delete(task);
     });
 
+    it('deduplicates concurrent confirmations and rejects changed intent', async () => {
+        const input = {
+            requestId: crypto.randomUUID(),
+            title: 'Review',
+            description: 'Review changes',
+            workspacePath: '/example',
+        };
+        const [first, second] = await Promise.all([repository.create(input), repository.create(input)]);
+        expect(first).toEqual(second);
+        expect(first.status).toBe('not_started');
+        expect(await repository.list()).toHaveLength(1);
+        await expect(repository.create({ ...input, title: 'Other' })).rejects.toThrow('already used');
+    });
+    it('guards reviewed edits, comments and closure with the original snapshot', async () => {
+        const [ws] = await testDb.db
+            .insert(workspace)
+            .values({ name: 'Chat', canonicalPath: '/studio', rawPath: '/studio' })
+            .returning();
+        const original = await repository.create({
+            workspaceId: ws.id,
+            workspacePath: ws.canonicalPath,
+            title: 'First',
+            description: 'Review',
+        });
+        const edited = await repository.applyReviewedChange(original, { title: 'Second' }, crypto.randomUUID());
+        await expect(repository.applyReviewedChange(original, { title: 'Stale' }, crypto.randomUUID())).rejects.toThrow(
+            'changed',
+        );
+        const key = crypto.randomUUID();
+        const noted = await repository.applyReviewedChange(edited, { comment: 'Test' }, key);
+        await expect(repository.applyReviewedChange(edited, { comment: 'Test' }, key)).rejects.toThrow('changed');
+        expect(await testDb.db.select().from(taskComment)).toMatchObject([
+            { id: key, authorType: 'human', content: 'Test' },
+        ]);
+        const closed = await repository.applyReviewedChange(noted, { close: true }, crypto.randomUUID());
+        expect(closed.status).toBe('closed');
+        expect(closed.closedAt).toBeInstanceOf(Date);
+        expect(closed.title).toBe('Second');
+        await expect(repository.applyReviewedChange(closed, { close: true }, crypto.randomUUID())).rejects.toThrow(
+            'unavailable',
+        );
+    });
     it('creates a task with defaults and timestamps', async () => {
         const created = await repository.create({
             title: 'Build Feature',
@@ -261,5 +303,22 @@ describe('TaskRepository', () => {
 
         const afterDeleteA = await repository.getById(taskA.id);
         expect(afterDeleteA?.nextTaskId).toBeNull();
+    });
+
+    it('commits ordered chains once and rolls back incomplete retries', async () => {
+        const a = { title: 'Audit', description: 'Check', workspacePath: '/studio', requestId: crypto.randomUUID() };
+        const b = { ...a, title: 'Verify', requestId: crypto.randomUUID() };
+        const saved = await repository.createPlan([a, b]);
+        expect(
+            saved.map((row) => {
+                return row.nextTaskId;
+            }),
+        ).toEqual([b.requestId, null]);
+        expect(await repository.createPlan([a, b])).toEqual(saved);
+        await expect(repository.createPlan([a, a])).rejects.toThrow('Duplicate');
+        await expect(repository.createPlan([{ ...a, title: 'Changed' }, b])).rejects.toThrow('changed');
+        const other = { ...a, requestId: crypto.randomUUID() };
+        await expect(repository.createPlan([other, b])).rejects.toThrow('Incomplete');
+        expect(await repository.getById(other.requestId)).toBeUndefined();
     });
 });

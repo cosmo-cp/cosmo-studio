@@ -1,3 +1,7 @@
+import { AgentFileChanges } from '@/components/agent-file-changes';
+import { ChatMarkdown } from '@/components/chat-markdown';
+import { useOptionalChatSessions } from '@/features/chat/chat-session-provider';
+import { FilePreviewMessageContext } from '@/features/chat/use-file-preview';
 import { PreviewAttachment } from '@/components/preview-attachment';
 import ProviderIcon from '@/components/provider-icon';
 import { Bubble, BubbleContent } from '@/components/ui/bubble';
@@ -36,12 +40,9 @@ import {
 } from '@/lib/tool-execution-summary';
 import { cn } from '@/lib/utils';
 import type { UseChatHelpers } from '@ai-sdk/react';
-import { cjk } from '@streamdown/cjk';
-import { code } from '@streamdown/code';
-import { math } from '@streamdown/math';
-import { mermaid } from '@streamdown/mermaid';
 import { DynamicToolUIPart, UIMessage } from 'ai';
 import type { ProviderWithModels } from 'core/dto';
+import type { AgentFileChange } from 'core/types/AgentFileChange';
 import equal from 'fast-deep-equal';
 import {
     BrainIcon,
@@ -55,9 +56,6 @@ import {
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Streamdown } from 'streamdown';
-
-const streamdownPlugins = { cjk: cjk, code: code, math: math, mermaid: mermaid };
 
 // Return to the newest message when the user starts a new turn, even after scrolling up.
 function ScrollToSentMessage({ chatId, messages }: { chatId: string; messages: UIMessage[] }) {
@@ -125,7 +123,7 @@ function ReasoningTrace({ text, isStreaming }: { text: string; isStreaming: bool
                     </TraceLine>
                 </TraceCollapsibleTrigger>
                 <TraceCollapsibleContent className="mt-4 text-sm text-muted-foreground">
-                    <Streamdown plugins={streamdownPlugins}>{text}</Streamdown>
+                    <ChatMarkdown>{text}</ChatMarkdown>
                 </TraceCollapsibleContent>
             </TraceCollapsible>
         </Trace>
@@ -167,6 +165,7 @@ const MODEL_NAME_COLORS = [
 type MessageMetadata = {
     modelId?: string;
     personaName?: string;
+    changedFiles?: AgentFileChange[];
 };
 
 // Normalize a model identifier into provider/model parts for display.
@@ -467,6 +466,7 @@ const MessageItem = memo(
         addToolApprovalResponse,
     }: MessageItemProps) {
         const isAssistant = message.role === 'assistant';
+        const changedFiles = (message.metadata as MessageMetadata | undefined)?.changedFiles;
 
         // Single-pass computation of derived data
         const { reasoningParts, sourcesParts, hasTextContent, hasVisibleContent, hasAnyContent } = useMemo(() => {
@@ -551,12 +551,9 @@ const MessageItem = memo(
                                                     dangerouslySetInnerHTML={{ __html: highlighted }}
                                                 />
                                             ) : (
-                                                <Streamdown
-                                                    plugins={streamdownPlugins}
-                                                    className="size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0"
-                                                >
+                                                <ChatMarkdown className="size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
                                                     {part.text}
-                                                </Streamdown>
+                                                </ChatMarkdown>
                                             )}
                                         </BubbleContent>
                                     </Bubble>
@@ -567,12 +564,9 @@ const MessageItem = memo(
                                         dangerouslySetInnerHTML={{ __html: highlighted }}
                                     />
                                 ) : (
-                                    <Streamdown
-                                        plugins={streamdownPlugins}
-                                        className="size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0"
-                                    >
+                                    <ChatMarkdown className="size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
                                         {part.text}
-                                    </Streamdown>
+                                    </ChatMarkdown>
                                 )}
                             </MessageContent>
                             {message.role === 'assistant' && (
@@ -687,6 +681,9 @@ const MessageItem = memo(
                                 </Trace>
                             )}
                             {renderedParts}
+                            {Boolean(changedFiles?.length) && changedFiles && (
+                                <AgentFileChanges messageId={message.id} files={changedFiles} />
+                            )}
                             {isLoading && <Loader className="mt-2 self-start" />}
                         </div>
                     </div>
@@ -825,6 +822,26 @@ function PureMessages({
         return map;
     }, [messages, providersByName, agents]);
 
+    const viewport = useRef<HTMLDivElement>(null);
+    const sessions = useOptionalChatSessions();
+
+    // Changing the initial position during a stream makes the scroller jump back to the start.
+    const initialScroll = useMemo(() => {
+        return { offset: sessions?.getScrollOffset(chatId) };
+    }, [chatId, sessions]);
+
+    useEffect(() => {
+        const element = viewport.current;
+        const { offset } = initialScroll;
+        if (!element || offset === undefined) return;
+        const frame = requestAnimationFrame(() => {
+            element.scrollTop = offset;
+        });
+        return () => {
+            return cancelAnimationFrame(frame);
+        };
+    }, [initialScroll]);
+
     useEffect(() => {
         let highlightTimer: number | undefined;
         let fallbackResetTimer: number | undefined;
@@ -832,7 +849,7 @@ function PureMessages({
         // Reset previous match style
         if (prevMatchIndexRef.current !== null) {
             const prevIndex = prevMatchIndexRef.current - 1;
-            const prevEl = document.getElementById(`match-${prevIndex}`);
+            const prevEl = viewport.current?.querySelector<HTMLElement>(`#match-${prevIndex}`);
             if (prevEl) {
                 prevEl.style.backgroundColor = '#fef08a';
                 prevEl.style.color = 'black';
@@ -843,7 +860,7 @@ function PureMessages({
             const matchIndex = currentMatchIndex - 1;
             // We need a small delay to allow render to update the DOM with new IDs if search query changed
             highlightTimer = window.setTimeout(() => {
-                const matchElement = document.getElementById(`match-${matchIndex}`);
+                const matchElement = viewport.current?.querySelector<HTMLElement>(`#match-${matchIndex}`);
                 if (matchElement) {
                     matchElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
                     matchElement.style.backgroundColor = '#f97316';
@@ -854,7 +871,7 @@ function PureMessages({
                     const match = matches[matchIndex];
                     if (match) {
                         const elementId = `message-${match.messageId}-part-${match.partIndex}`;
-                        const element = document.getElementById(elementId);
+                        const element = viewport.current?.querySelector<HTMLElement>(`#${CSS.escape(elementId)}`);
                         if (element) {
                             element.scrollIntoView({ behavior: 'smooth', block: 'center' });
                             element.classList.add('bg-muted');
@@ -880,10 +897,24 @@ function PureMessages({
     }, [currentMatchIndex, matches]);
 
     return (
-        <MessageScrollerProvider autoScroll>
+        <MessageScrollerProvider
+            autoScroll
+            defaultScrollPosition={initialScroll.offset === undefined ? undefined : 'start'}
+        >
             <ScrollToSentMessage chatId={chatId} messages={messages} />
             <MessageScroller className="relative h-full min-h-0 flex-1 overflow-y-hidden">
-                <MessageScrollerViewport className="overflow-y-auto">
+                <MessageScrollerViewport
+                    ref={viewport}
+                    className="overflow-y-auto"
+                    onScroll={(event) => {
+                        const { scrollHeight, clientHeight, scrollTop } = event.currentTarget;
+                        if (clientHeight)
+                            sessions?.setScrollOffset(
+                                chatId,
+                                scrollHeight - clientHeight - scrollTop > 16 ? scrollTop : undefined,
+                            );
+                    }}
+                >
                     <MessageScrollerContent className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-6 sm:px-6">
                         {messages.length === 0 ? (
                             <div className="flex size-full flex-col items-center justify-center gap-3 p-8 text-center">
@@ -905,17 +936,19 @@ function PureMessages({
 
                                 return (
                                     <MessageScrollerItem key={message.id} messageId={message.id}>
-                                        <MessageItem
-                                            message={message}
-                                            isLastMessage={index === messages.length - 1}
-                                            status={status}
-                                            searchQuery={searchQuery}
-                                            matchStartIndexMap={matchStartIndexMap}
-                                            modelInfo={modelInfo}
-                                            modelColorClass={modelColorClass}
-                                            resolvedTheme={resolvedTheme}
-                                            addToolApprovalResponse={addToolApprovalResponse}
-                                        />
+                                        <FilePreviewMessageContext.Provider value={message.id}>
+                                            <MessageItem
+                                                message={message}
+                                                isLastMessage={index === messages.length - 1}
+                                                status={status}
+                                                searchQuery={searchQuery}
+                                                matchStartIndexMap={matchStartIndexMap}
+                                                modelInfo={modelInfo}
+                                                modelColorClass={modelColorClass}
+                                                resolvedTheme={resolvedTheme}
+                                                addToolApprovalResponse={addToolApprovalResponse}
+                                            />
+                                        </FilePreviewMessageContext.Provider>
                                     </MessageScrollerItem>
                                 );
                             })

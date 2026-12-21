@@ -59,9 +59,14 @@ function createService() {
     const mcpClientManager = {
         getAllTools: vi.fn().mockResolvedValue({}),
     } as unknown as McpClientManager;
-    const service = new WorkflowExecutionService(workflowRunService, modelProviderService, mcpClientManager);
+    const publish = vi.fn();
+    const service = new WorkflowExecutionService(workflowRunService, modelProviderService, mcpClientManager, {
+        publish: publish,
+        resolve: vi.fn(),
+    } as never);
 
     return {
+        publish: publish,
         service: service,
         registry: registry,
         workflowRunService: workflowRunService,
@@ -204,7 +209,7 @@ describe('WorkflowExecutionService', () => {
     });
 
     it('routes if-else branches and stops at user approval', async () => {
-        const { service, workflowRunService } = createService();
+        const { service, workflowRunService, publish } = createService();
         const graph = createGraph(
             [
                 createNode('start', 'start'),
@@ -223,6 +228,12 @@ describe('WorkflowExecutionService', () => {
 
         const result = await service.executeRun({ runId: 'run-1', graph: graph });
 
+        expect(publish).toHaveBeenCalledExactlyOnceWith(
+            { runId: 'run-1' },
+            'run-1',
+            'workflowApproval',
+            expect.any(String),
+        );
         expect(result.status).toBe('waiting_approval');
         expect(result.visitedNodeIds).toEqual(['branch', 'approval']);
         expect(result.waitingApproval).toEqual({

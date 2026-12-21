@@ -5,6 +5,7 @@ import { LinkTaskDialog } from '@/features/tasks/components/link-task-dialog';
 import { TaskDetail } from '@/features/tasks/components/task-detail';
 import { TaskList } from '@/features/tasks/components/task-list';
 import { useTaskPageState } from '@/features/tasks/use-task-page-state';
+
 import React from 'react';
 
 export function TasksView() {
@@ -47,8 +48,16 @@ export function TasksView() {
     } = useTaskPageState();
     const hasSelectedTask = Boolean(selectedTask);
 
+    // Dismiss the pane without changing task status or interrupting execution.
+    function dismissDetails() {
+        setSelectedTaskId(null);
+    }
+
     return (
-        <div className="flex flex-1 min-h-0 w-full h-full overflow-hidden bg-background">
+        <div
+            data-current-task={selectedTask?.id}
+            className="flex flex-1 min-h-0 w-full h-full overflow-hidden bg-background"
+        >
             {/* Left Column: Tasks List */}
             <TaskList
                 tasks={tasks}
@@ -66,25 +75,28 @@ export function TasksView() {
 
             {/* Right Column: Selected Task Detail */}
             {hasSelectedTask ? (
-                <TaskDetail
-                    task={selectedTask}
-                    comments={comments}
-                    onExecute={handleExecuteTask}
-                    onCancel={handleCancelTask}
-                    onClose={handleCloseTask}
-                    onOverrideStatus={handleOverrideStatus}
-                    onSelectTask={setSelectedTaskId}
-                    onOpenLinkDialog={() => {
-                        return setIsLinkDialogOpen(true);
-                    }}
-                    onUnlinkTask={handleUnlinkTask}
-                    onAddComment={handleAddComment}
-                    isExecuting={isExecuting}
-                    isCancelling={isCancelling}
-                    isClosing={isClosing}
-                    isUnlinking={isUnlinking}
-                    isPostingComment={isPostingComment}
-                />
+                <div className="flex min-w-0 flex-1 flex-col">
+                    <TaskDetail
+                        task={selectedTask}
+                        onDismiss={dismissDetails}
+                        comments={comments}
+                        onExecute={handleExecuteTask}
+                        onCancel={handleCancelTask}
+                        onClose={handleCloseTask}
+                        onOverrideStatus={handleOverrideStatus}
+                        onSelectTask={setSelectedTaskId}
+                        onOpenLinkDialog={() => {
+                            return setIsLinkDialogOpen(true);
+                        }}
+                        onUnlinkTask={handleUnlinkTask}
+                        onAddComment={handleAddComment}
+                        isExecuting={isExecuting}
+                        isCancelling={isCancelling}
+                        isClosing={isClosing}
+                        isUnlinking={isUnlinking}
+                        isPostingComment={isPostingComment}
+                    />
+                </div>
             ) : null}
 
             {/* Create Task Dialog */}

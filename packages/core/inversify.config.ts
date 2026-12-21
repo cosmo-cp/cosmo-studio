@@ -15,6 +15,8 @@ import { McpServerRepository } from './repositories/McpServerRepository';
 import { MessageRepository } from './repositories/MessageRepository';
 import { ModelProviderRepository } from './repositories/ModelProviderRepository';
 import { PersonaRepository } from './repositories/PersonaRepository';
+import { NotificationRepository } from './repositories/NotificationRepository';
+import { PowerModeLayoutRepository } from './repositories/PowerModeLayoutRepository';
 import { TaskCommentRepository } from './repositories/TaskCommentRepository';
 import { TaskRepository } from './repositories/TaskRepository';
 import { UserProfileRepository } from './repositories/UserProfileRepository';
@@ -28,6 +30,7 @@ import { ChatService } from './services/ChatService';
 import { CommandService } from './services/CommandService';
 import { GuardrailsService } from './services/GuardrailsService';
 import { McpClientManager } from './services/McpClientManager';
+import { McpOAuthService } from './services/McpOAuthService';
 import { McpServerService } from './services/McpServerService';
 import { MessageService } from './services/MessageService';
 import { ModelProviderService } from './services/ModelProviderService';
@@ -56,6 +59,14 @@ coreContainer.bind<TelemetryEmitter>(CORETYPES.TelemetryEmitter).to(NoOpTelemetr
 coreContainer.bind<AuthContext>(CORETYPES.AuthContext).to(SingleUserAuthContext).inSingletonScope();
 
 // Repositories
+coreContainer
+    .bind<NotificationRepository>(CORETYPES.NotificationRepository)
+    .to(NotificationRepository)
+    .inSingletonScope();
+coreContainer
+    .bind<PowerModeLayoutRepository>(CORETYPES.PowerModeLayoutRepository)
+    .to(PowerModeLayoutRepository)
+    .inSingletonScope();
 coreContainer.bind<ChatRepository>(CORETYPES.ChatRepository).to(ChatRepository).inSingletonScope();
 coreContainer.bind<MessageRepository>(CORETYPES.MessageRepository).to(MessageRepository).inSingletonScope();
 coreContainer
@@ -89,6 +100,7 @@ coreContainer.bind<PersonaService>(CORETYPES.PersonaService).to(PersonaService).
 coreContainer.bind<CommandService>(CORETYPES.CommandService).to(CommandService).inSingletonScope();
 coreContainer.bind<McpServerService>(CORETYPES.McpServerService).to(McpServerService).inSingletonScope();
 coreContainer.bind<McpClientManager>(CORETYPES.McpClientManager).to(McpClientManager).inSingletonScope();
+coreContainer.bind<McpOAuthService>(CORETYPES.McpOAuthService).to(McpOAuthService).inSingletonScope();
 coreContainer.bind<AcpAgentService>(CORETYPES.AcpAgentService).to(AcpAgentService).inSingletonScope();
 coreContainer.bind<AcpRegistryService>(CORETYPES.AcpRegistryService).to(AcpRegistryService).inSingletonScope();
 coreContainer

@@ -4,7 +4,11 @@ import { createDatabaseFlags, evaluateExperimentalFlags } from './experimental';
 describe('database flags adapter', () => {
     it('evaluates all flags outside Next request scope and defaults missing values to disabled', async () => {
         const read = vi.fn().mockResolvedValue({ tasks: false });
-        await expect(evaluateExperimentalFlags(read)).resolves.toEqual({ tasks: false, workflow: false });
+        await expect(evaluateExperimentalFlags(read)).resolves.toEqual({
+            tasks: false,
+            workflow: false,
+            notifications: false,
+        });
         expect(read).toHaveBeenCalledTimes(1);
     });
     it('supports individual evaluation with a fresh request', async () => {

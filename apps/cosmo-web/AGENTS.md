@@ -9,6 +9,7 @@ Follow the [root agent guide](../../AGENTS.md) for repository-wide rules. This w
 - Build or start the renderer for the appropriate host. `NEXT_PUBLIC_COSMO_BACKEND=electron|http` selects the adapter. HTTP development points to `http://127.0.0.1:4000/api`. HTTP production uses `/api`. Both packaging builds use Webpack for the static export.
 - Access request/response APIs through [`src/lib/store/app-data-source.ts`](src/lib/store/app-data-source.ts). It resolves the desktop preload bridge or the browser-safe HTTP client from `contracts/api`. Keep `window.api` and backend-specific branching out of feature hooks and presentation components.
 - Route enterprise UI registrations through [`src/lib/extensions.ts`](src/lib/extensions.ts). The `@ee/*` alias resolves to private extensions where present or to the OSS stubs.
+- MCP settings request OAuth sign-in and read connection status through feature hooks. The backend owns callbacks and credentials. In HTTP mode the data source reserves the consent tab synchronously on the sign-in click. Electron opens the system browser from the main process.
 
 ## Where to make changes
 
@@ -22,7 +23,14 @@ Follow the [root agent guide](../../AGENTS.md) for repository-wide rules. This w
 | Chat streaming | `src/chat-transport.ts` selects per-request Electron IPC or AI SDK HTTP streaming at `POST /api/chat`. Give each Electron generation its own channel and remove listeners when it finishes. `ChatSessionProvider` keeps sessions alive across navigation. Preserve active messages when loading stored history. |
 | Provider logo assets | `scripts/download-provider-logos.ts` downloads SVG assets into `public/providers/`. Run it with `pnpm --filter cosmo-web run download-provider-logos` from the repository root. |
 
+## Power Mode
+
+Keep Power Mode outside the application shell and reuse `ChatView`, `HistoryPanel`, and the chat session registry. Use SWR backend hooks with the generated Power Mode RPC client in both runtimes. Dockview owns live layout geometry. Save sizing preferences to the local database and keep pending edits in renderer memory. Session drafts and execution state remain keyed by chat ID.
+
 ## UI conventions
+
+- The chat page docks the desktop file preview beside the conversation. Generate a UUID for each new user message and use it for persistence and local file previews. Render image blobs through temporary object URLs in image elements and revoke them on unmount. The preview hook indexes unified patches as chunks arrive, and the preview pane renders the visible rows in Diff or Raw view. The browser continues to display local file references as text.
+- Full-screen previews keep the shadcn workspace tree on the left and live workspace Git changes on the right. Pass the preview's message ID to both sidebars and preserve it when opening another file or live diff. Open the selected file's ancestor folders and fetch folder entries on expansion.
 
 - Use `src/components/intelligence-selector.tsx` for model and ACP agent choices shared by chat and persona forms. Agent model and thought choices are loaded on demand from the chat’s ACP session and use agent-advertised values. Persona selections store models as `provider:model` and agents as `agent:<id>`.
 - Compose the existing shadcn/Radix primitives, Tailwind CSS v4, and semantic tokens in `src/app/globals.css`. Use `lucide-react` icons and `next-themes`. Chat UI composes these primitives and the workflow canvas uses React Flow. Leave the vendored primitives in `src/components/ui/` unchanged and cover their usage in feature tests.
@@ -35,3 +43,15 @@ Follow the [root agent guide](../../AGENTS.md) for repository-wide rules. This w
 - Run `pnpm run dev` for the desktop flow or `pnpm run dev:http` for the browser flow. Check changed routes, keyboard access, and layout at narrow widths. Add Playwright Electron coverage for success and failure paths of critical flows.
 - Run `pnpm --filter cosmo-web run dev` from the root to start the Electron-mode renderer on its own.
 - Check affected exports with `pnpm --filter cosmo-web run build:electron` and `pnpm --filter cosmo-web run build:http`. Run export builds sequentially because they write to the same `out/` directory.
+
+Keep chat task proposals subject to the Tasks flag and persona permissions. Only a reviewed submission may save a task. Preserve the draft request UUID across retries and keep execution separate.
+
+Keep chat task management scoped to the registered chat workspace. Tools can propose changes. Only an explicit confirmation may consume the server-held review ID. Preserve atomic version checks and keep execution separate.
+
+Keep each assignment editable before saving. Recheck the saved chain before starting it.
+
+Keep notification events tied to backend decisions and settled attempts. Use the generated inbox API for both transports. Keep external copy generic and navigation separate from execution.
+
+Keep task views on the shared filtered collection and preserve selection across layouts. Calendar uses local creation dates.
+
+Keep notification settings window-scoped and argument-free. Only Electron selects the native panel. Preserve manual browser and desktop instructions.

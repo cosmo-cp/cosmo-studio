@@ -14,8 +14,17 @@ export class MessageService {
         return toUiMessages(messages);
     }
 
-    public async createMessage(newMessage: NewMessage): Promise<Message> {
-        return this.messageRepository.create(newMessage);
+    // Load a saved diff only when the user opens its preview.
+    public async getFileDiff(chatId: string, messageId: string, path: string): Promise<string | null> {
+        return this.messageRepository.getFileDiff(chatId, messageId, path);
+    }
+
+    // Accept workspace context only from internal turn orchestration.
+    public async createMessage(
+        newMessage: NewMessage,
+        workspaceSnapshot?: Message['workspaceSnapshot'],
+    ): Promise<Message> {
+        return this.messageRepository.create(newMessage, workspaceSnapshot);
     }
 
     public async updateMessage(id: string, updates: Partial<NewMessage>): Promise<Message> {

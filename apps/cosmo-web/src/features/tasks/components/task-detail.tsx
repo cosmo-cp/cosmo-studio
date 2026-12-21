@@ -1,19 +1,32 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { ScrollArea } from '@/components/ui/scroll-area';
+
+import { taskStatuses } from './task-layouts';
 import { TaskComments } from '@/features/tasks/components/task-comments';
 import { TaskLinkCard } from '@/features/tasks/components/task-link-card';
 import { TaskStatusBadge } from '@/features/tasks/components/task-status-badge';
 import type { Task, TaskComment, TaskWithLinks } from 'core/dto';
-import { Archive, Bot, ChevronDown, Clock, Cpu, FolderGit2, Play, SquareCheck, StopCircle } from 'lucide-react';
+import {
+    Archive,
+    Bot,
+    Check,
+    ChevronDown,
+    Clock,
+    Cpu,
+    FolderGit2,
+    Play,
+    SquareCheck,
+    StopCircle,
+    X,
+} from 'lucide-react';
 import React from 'react';
 
 interface TaskDetailProps {
@@ -21,6 +34,7 @@ interface TaskDetailProps {
     comments: TaskComment[];
     onExecute: () => Promise<void>;
     onCancel: () => Promise<void>;
+    onDismiss?: () => void;
     onClose: () => Promise<void>;
     onOverrideStatus: (status: Task['status']) => Promise<void>;
     onSelectTask: (taskId: string) => void;
@@ -34,20 +48,12 @@ interface TaskDetailProps {
     isPostingComment?: boolean;
 }
 
-const statusOptions: Array<{ label: string; value: Task['status'] }> = [
-    { label: 'Not Started', value: 'not_started' },
-    { label: 'In Progress', value: 'in_progress' },
-    { label: 'Done', value: 'done' },
-    { label: 'Failed', value: 'failed' },
-    { label: 'Cancelled', value: 'cancelled' },
-    { label: 'Closed', value: 'closed' },
-];
-
 export function TaskDetail({
     task,
     comments,
     onExecute,
     onCancel,
+    onDismiss,
     onClose,
     onOverrideStatus,
     onSelectTask,
@@ -81,16 +87,21 @@ export function TaskDetail({
     return (
         <div className="flex-1 flex flex-col h-full bg-background overflow-hidden">
             {/* Top Action Bar */}
-            <div className="p-4 border-b border-border flex items-center justify-between gap-3 bg-card/20 shrink-0">
+            <div className="p-4 border-b border-border flex flex-wrap items-center justify-between gap-3 bg-card/20 shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0">
-                    <h2 className="text-lg font-semibold truncate text-foreground">{task.title}</h2>
+                    <h2
+                        title={task.title}
+                        className="text-lg font-semibold line-clamp-2 [overflow-wrap:anywhere] text-foreground"
+                    >
+                        {task.title}
+                    </h2>
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <button
                                 type="button"
                                 disabled={isRunning}
-                                className="cursor-pointer focus:outline-none flex items-center gap-1 group"
-                                title="Change status override"
+                                className="cursor-pointer focus-visible:ring-2 focus-visible:ring-ring flex shrink-0 items-center gap-1 group"
+                                title="Change status"
                             >
                                 <TaskStatusBadge status={task.status} />
                                 {!isRunning && (
@@ -98,18 +109,20 @@ export function TaskDetail({
                                 )}
                             </button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start">
-                            {statusOptions.map((opt) => {
+                        <DropdownMenuContent align="start" className="w-44">
+                            {taskStatuses.map((status) => {
                                 return (
                                     <DropdownMenuItem
-                                        key={opt.value}
+                                        key={status}
                                         onClick={() => {
-                                            return onOverrideStatus(opt.value);
+                                            return onOverrideStatus(status);
                                         }}
                                         className="text-xs"
                                     >
-                                        <TaskStatusBadge status={opt.value} className="mr-2" />
-                                        <span>{opt.label}</span>
+                                        <TaskStatusBadge status={status} />
+                                        {status === task.status && (
+                                            <Check className="ml-auto size-4" aria-label="Current status" />
+                                        )}
                                     </DropdownMenuItem>
                                 );
                             })}
@@ -118,7 +131,7 @@ export function TaskDetail({
                 </div>
 
                 {/* Primary Action Buttons */}
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2">
                     {isRunning ? (
                         <Button
                             size="sm"
@@ -151,21 +164,29 @@ export function TaskDetail({
                             onClick={onClose}
                             disabled={isRunning || isClosing}
                             className="text-xs h-8 gap-1.5 text-muted-foreground hover:text-foreground"
-                            title="Soft-close task"
                         >
                             <Archive className="size-3.5" />
-                            <span>Close</span>
+                            <span>Close task</span>
+                        </Button>
+                    )}
+                    {onDismiss && (
+                        <Button variant="ghost" size="sm" onClick={onDismiss}>
+                            <X aria-hidden="true" />
+                            Close view
                         </Button>
                     )}
                 </div>
             </div>
 
             {/* Scrollable Main Content */}
-            <ScrollArea className="flex-1 p-6">
-                <div className="max-w-3xl space-y-6">
-                    {/* Metadata Strip */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-3.5 rounded-lg border border-border bg-card/40 text-xs">
-                        <div className="flex items-center gap-2 text-muted-foreground">
+            <div data-testid="task-detail-scroll" className="min-h-0 flex-1 overflow-auto p-6">
+                <div className="mx-auto max-w-4xl space-y-5">
+                    <section className="space-y-2">
+                        <h3 className="text-sm font-semibold">Instructions</h3>
+                        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{task.description}</p>
+                    </section>
+                    <div className="flex flex-wrap gap-x-5 gap-y-2 border-y py-3 text-xs">
+                        <div className="flex min-w-0 items-center gap-2 text-muted-foreground">
                             <FolderGit2 className="size-4 shrink-0 text-primary" />
                             <span className="font-medium text-foreground">Workspace:</span>
                             <span className="font-mono truncate" title={task.workspacePath}>
@@ -173,7 +194,7 @@ export function TaskDetail({
                             </span>
                         </div>
 
-                        <div className="flex items-center gap-2 text-muted-foreground">
+                        <div className="flex min-w-0 items-center gap-2 text-muted-foreground">
                             {task.runtime === 'agent' ? (
                                 <>
                                     <Bot className="size-4 shrink-0 text-primary" />
@@ -193,23 +214,13 @@ export function TaskDetail({
                         </div>
 
                         {createdAtStr && (
-                            <div className="flex items-center gap-2 text-muted-foreground col-span-full">
+                            <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
                                 <Clock className="size-4 shrink-0" />
                                 <span>Created {createdAtStr}</span>
                                 {updatedAtStr && <span>• Updated {updatedAtStr}</span>}
                             </div>
                         )}
                     </div>
-
-                    {/* Task Description & Acceptance Criteria */}
-                    <Card className="p-4 border-border bg-card/60 rounded-lg space-y-2">
-                        <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                            Instructions & Acceptance Criteria
-                        </h4>
-                        <div className="text-xs text-foreground leading-relaxed whitespace-pre-wrap font-sans">
-                            {task.description}
-                        </div>
-                    </Card>
 
                     {/* Pipeline Execution Linking Slot */}
                     <TaskLinkCard
@@ -228,7 +239,7 @@ export function TaskDetail({
                         disabled={isRunning}
                     />
                 </div>
-            </ScrollArea>
+            </div>
         </div>
     );
 }

@@ -157,3 +157,5 @@ apps/cosmo-web/next-env.d.ts
 /skills/*
 /playwright-report/*
 /test-results/*
+/marketing/*
+.pnpm-store/*

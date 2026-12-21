@@ -2,10 +2,10 @@ import { StoreProvider } from '@/app/store-provider';
 import { getDropPickerAnchorPosition, getNodePositionFromDrop } from '@/components/workflow-canvas';
 import { WorkflowPageContent } from '@/components/workflow-page-content';
 import { createMockAppDataSource } from '@/test/mock-app-data-source';
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from 'next-themes';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 beforeAll(() => {
     class ResizeObserverMock {
@@ -134,22 +134,39 @@ describe('WorkflowPageContent', () => {
         expect(screen.getByRole('button', { name: /^run$/i })).toHaveAttribute('aria-pressed', 'false');
         expect(screen.getByTestId('workflow-run-drawer')).toHaveAttribute('data-state', 'closed');
         expect(await screen.findByTestId('workflow-toolbar')).toBeInTheDocument();
+    });
 
-        await user.click(screen.getByRole('button', { name: /^run$/i }));
+    it('submits a prompt in the workflow runner and shows the execution response', async () => {
+        const user = userEvent.setup();
 
-        const workflowInput = screen.getByTestId('workflow-run-input');
+        await createWorkflow(user);
+        const modeToggle = within(screen.getByTestId('workflow-mode-toggle'));
+        await user.click(modeToggle.getByRole('button', { name: /^run$/i }));
+
+        const drawer = within(screen.getByTestId('workflow-run-drawer'));
+        const workflowInput = drawer.getByTestId('workflow-run-input');
         await user.click(workflowInput);
         await user.paste('Review the workflow execution path');
-        await user.click(screen.getByRole('button', { name: /execute/i }));
 
-        expect(screen.getByText('Review the workflow execution path')).toBeInTheDocument();
+        // Drive the runner's delayed response without waiting for a wall-clock timer.
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+            fireEvent.click(drawer.getByRole('button', { name: /execute/i }));
+            expect(drawer.getByText('Review the workflow execution path')).toBeInTheDocument();
+            expect(workflowInput).toHaveValue('');
+
+            await act(async () => {
+                await vi.runOnlyPendingTimersAsync();
+            });
+        } finally {
+            vi.useRealTimers();
+        }
+
         expect(
-            await screen.findByText('Started running "Untitled Workflow" with: Review the workflow execution path'),
+            await drawer.findByText('Started running "Untitled Workflow" with: Review the workflow execution path'),
         ).toBeInTheDocument();
-        expect(workflowInput).toHaveValue('');
 
-        await user.click(screen.getByRole('button', { name: /^edit$/i }));
-
+        await user.click(modeToggle.getByRole('button', { name: /^edit$/i }));
         expect(await screen.findByTestId('workflow-toolbar')).toBeInTheDocument();
         expect(screen.getByTestId('workflow-run-drawer')).toHaveAttribute('data-state', 'closed');
     });

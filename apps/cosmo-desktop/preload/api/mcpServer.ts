@@ -39,6 +39,18 @@ export const mcpServerApi: McpServerApi = {
     getServerTools: (id: string) => {
         return ipcRenderer.invoke('mcpServer:getServerTools', id);
     },
+    getConnectionStatus: (id: string) => {
+        return ipcRenderer.invoke('mcpServer:getConnectionStatus', id);
+    },
+    startOAuth: (id: string) => {
+        return ipcRenderer.invoke('mcpServer:startOAuth', id);
+    },
+    cancelOAuth: (id: string) => {
+        return ipcRenderer.invoke('mcpServer:cancelOAuth', id);
+    },
+    signOutOAuth: (id: string) => {
+        return ipcRenderer.invoke('mcpServer:signOutOAuth', id);
+    },
     updateToolApproval: (serverId: string, toolName: string, needsApproval: boolean) => {
         return ipcRenderer.invoke('mcpServer:updateToolApproval', serverId, toolName, needsApproval);
     },

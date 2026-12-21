@@ -7,6 +7,8 @@ const CORETYPES = {
     AuthContext: Symbol.for('AuthContext'),
     // repositories
     ChatRepository: Symbol.for('ChatRepository'),
+    NotificationRepository: Symbol.for('NotificationRepository'),
+    PowerModeLayoutRepository: Symbol.for('PowerModeLayoutRepository'),
     MessageRepository: Symbol.for('MessageRepository'),
     ModelProviderRepository: Symbol.for('ModelProviderRepository'),
     PersonaRepository: Symbol.for('PersonaRepository'),
@@ -29,6 +31,7 @@ const CORETYPES = {
     CommandService: Symbol.for('CommandService'),
     McpServerService: Symbol.for('McpServerService'),
     McpClientManager: Symbol.for('McpClientManager'),
+    McpOAuthService: Symbol.for('McpOAuthService'),
     AcpAgentService: Symbol.for('AcpAgentService'),
     AcpRegistryService: Symbol.for('AcpRegistryService'),
     WebSearchConfigService: Symbol.for('WebSearchConfigService'),

@@ -84,13 +84,16 @@ describe('NavUser', () => {
         expect(screen.getByText('Help')).toBeInTheDocument();
 
         // Removed / hidden items must not be present
-        expect(screen.queryByText('Personalization')).not.toBeInTheDocument();
         expect(screen.queryByText('Find workspaces')).not.toBeInTheDocument();
         expect(screen.queryByText('Log out')).not.toBeInTheDocument();
         expect(screen.queryByText('Plus')).not.toBeInTheDocument();
 
         // Links have proper destinations
+        const personalizationLink = screen.getByRole('menuitem', { name: 'Personalization' });
+        expect(personalizationLink).toHaveAttribute('href', '/personalization/general');
+
         const experimentalLink = screen.getByRole('menuitem', { name: /experimental/i });
+        expect(personalizationLink.nextElementSibling).toBe(experimentalLink);
         expect(experimentalLink).toHaveAttribute('href', '/experimental');
 
         const profileLink = screen.getByRole('menuitem', { name: /profile/i });

@@ -67,6 +67,10 @@ describe('UserController', () => {
         const controller = new UserController(service);
         await controller.saveExperimentalFlag('tasks', false);
         expect(service.saveExperimentalFlag).toHaveBeenCalledWith('tasks', false);
-        await expect(controller.evaluateExperimentalFlags()).resolves.toEqual({ tasks: false, workflow: false });
+        await expect(controller.evaluateExperimentalFlags()).resolves.toEqual({
+            tasks: false,
+            workflow: false,
+            notifications: false,
+        });
     });
 });

@@ -23,3 +23,7 @@ flowchart LR
 The generated interfaces keep method names, arguments, and results aligned across the two runtimes. The desktop client calls Electron over IPC, while the browser client calls the HTTP service over RPC. Live chat responses use the renderer’s chat transport to receive incremental updates through the active runtime.
 
 The shared backend controllers are the source for the API surface, so backend changes can update both clients together. [Shared backend workspace](../backend-common/README.md)
+
+With Tasks enabled and full tool access, select a workspace in chat to list and inspect its registered tasks. Review title edits, instruction changes, comments or closure inline. Running and closed tasks are read-only. Reviews expire after ten minutes.
+
+Generate createPlan from TaskController. Keep execution on its separate RPC.

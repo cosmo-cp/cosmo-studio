@@ -20,6 +20,8 @@
         "typecheck": "tsc --noEmit -p tsconfig.json",
         "lint": "biome lint .",
         "test:unit": "vitest run",
+        "test": "vitest run",
+        "test:e2e:power-mode": "node e2e/power-mode.mjs",
         "test:coverage": "vitest run --coverage",
         "test:watch": "vitest",
         "format": "biome format --write .",
@@ -40,7 +42,8 @@
         "electron-squirrel-startup": "1.0.1",
         "inversify": "8.2.3",
         "reflect-metadata": "0.2.2",
-        "update-electron-app": "^3.3.0"
+        "update-electron-app": "^3.3.0",
+        "zod": "^4.6.7"
     },
     "devDependencies": {
         "@electron-forge/cli": "^8.0.1",
@@ -61,6 +64,7 @@
         "dotenv": "^18.0.9",
         "electron": "^45.1.0",
         "electron-winstaller": "5.4.4",
+        "playwright-core": "^1.66.0",
         "superjson": "^2.2.6",
         "typescript": "^5.9.0",
         "vite": "^8.3.5"

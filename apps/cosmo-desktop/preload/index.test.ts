@@ -1,3 +1,9 @@
+import {
+    FILE_PREVIEW_CHANNEL,
+    OPEN_LOCAL_FILE_CHANNEL,
+    WORKSPACE_GIT_CHANNEL,
+    WORKSPACE_TREE_CHANNEL,
+} from 'contracts/desktop-api';
 import { describe, expect, it, vi } from 'vitest';
 
 const exposeInMainWorld = vi.fn();
@@ -37,7 +43,15 @@ describe('preload index', () => {
         const { rpcApi } = await import('./rpc-api');
         await import('./index');
 
-        expect(exposeInMainWorld).toHaveBeenCalledWith('api', rpcApi);
+        expect(exposeInMainWorld).toHaveBeenCalledWith('api', {
+            ...rpcApi,
+            openNotificationSettings: expect.any(Function),
+            openLocalFile: expect.any(Function),
+            filePreview: expect.any(Function),
+            listWorkspaceFiles: expect.any(Function),
+            listWorkspaceGitChanges: expect.any(Function),
+            getWorkspaceGitDiff: expect.any(Function),
+        });
         expect(Object.keys(rpcApi)).toEqual([
             'chat',
             'modelProvider',
@@ -53,9 +67,38 @@ describe('preload index', () => {
             'workspace',
             'user',
             'guardrails',
+            'notification',
+            'powerMode',
             'streaming',
         ]);
         expect(rpcApi).not.toHaveProperty('ipcRenderer');
+
+        const [, api] = exposeInMainWorld.mock.calls[0];
+        invoke.mockResolvedValueOnce({ items: [], unread: 0 });
+        await expect(api.notification.inbox({ action: 'list' })).resolves.toEqual({ items: [], unread: 0 });
+        expect(invoke).toHaveBeenCalledWith('notification:inbox', { action: 'list' });
+        invoke.mockResolvedValueOnce({ status: 'loaded', stored: null });
+        await expect(api.powerMode.layout({ action: 'get' })).resolves.toMatchObject({ status: 'loaded' });
+        expect(invoke).toHaveBeenCalledWith('powerMode:layout', { action: 'get' });
+        invoke.mockResolvedValue(true);
+
+        await expect(api.openNotificationSettings()).resolves.toBe(true);
+        expect(invoke).toHaveBeenCalledWith('desktop:openNotificationSettings');
+        await expect(api.openLocalFile('file:///tmp/report.md')).resolves.toBe(true);
+        expect(invoke).toHaveBeenCalledWith(OPEN_LOCAL_FILE_CHANNEL, 'file:///tmp/report.md');
+        const request = { action: 'read', id: 'e7fc0ca7-1436-4fbe-88da-3710a936b867' };
+        invoke.mockResolvedValue({ status: 'closed' });
+        await expect(api.filePreview(request)).resolves.toEqual({ status: 'closed' });
+        expect(invoke).toHaveBeenCalledWith(FILE_PREVIEW_CHANNEL, request);
+        invoke.mockResolvedValue({ status: 'unavailable' });
+        await expect(api.listWorkspaceFiles('chat-id', ['src'])).resolves.toEqual({ status: 'unavailable' });
+        expect(invoke).toHaveBeenCalledWith(WORKSPACE_TREE_CHANNEL, 'chat-id', ['src']);
+        invoke.mockResolvedValue({ status: 'listed', files: [] });
+        await expect(api.listWorkspaceGitChanges('chat-id')).resolves.toEqual({ status: 'listed', files: [] });
+        expect(invoke).toHaveBeenCalledWith(WORKSPACE_GIT_CHANNEL, 'list', 'chat-id');
+        invoke.mockResolvedValue('patch');
+        await expect(api.getWorkspaceGitDiff('chat-id', 'README.md')).resolves.toBe('patch');
+        expect(invoke).toHaveBeenCalledWith(WORKSPACE_GIT_CHANNEL, 'diff', 'chat-id', 'README.md');
     });
 
     it('wires streaming listeners and removes them', async () => {

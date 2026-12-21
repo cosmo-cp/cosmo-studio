@@ -39,6 +39,19 @@ export class TaskService {
         return this.taskRepository.getWithLinks(id);
     }
 
+    // Resolve every workspace before opening the write transaction.
+    public async createPlan(steps: TaskCreateInput[]) {
+        const prepared = await Promise.all(
+            steps.map(async (item) => {
+                const ws = item.workspaceId && (await this.workspaceService.get(item.workspaceId));
+                if (!ws || ws.canonicalPath !== item.workspacePath || !item.requestId)
+                    throw new Error('Review the workspace for each step.');
+                return { ...item, requestId: item.requestId, workspacePath: ws.canonicalPath };
+            }),
+        );
+        return this.taskRepository.createPlan(prepared);
+    }
+
     // Validate inputs and persist newly created tasks.
     public async create(input: TaskCreateInput): Promise<Task> {
         const title = normalizeRequired(input.title, 'Title');

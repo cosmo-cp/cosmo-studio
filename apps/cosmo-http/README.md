@@ -2,6 +2,8 @@
 
 This workspace runs Cosmo Studio as a local NestJS service. It lets people use the same interface as the desktop app in a browser while the service handles local data and runs backend features.
 
+Power Mode is available from chat and saves its layout in the local HTTP database.
+
 ## Architecture
 
 ```mermaid
@@ -35,3 +37,7 @@ pnpm --filter cosmo-http run start
 ```
 
 The HTTP build includes the shared [Core migrations](../../packages/core/migrations/) for database upgrades on startup. Use `COSMO_HTTP_DATA_DIR` to choose where the service stores its local data.
+
+## Experimental notifications
+
+Enable Notifications under Experimental. Use Personalization → Notifications to opt into system alerts on each device. The local inbox stores event references for chat, agent, task and workflow activity. A running renderer checks for updates. System delivery depends on browser or OS permissions.

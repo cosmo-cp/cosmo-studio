@@ -17,18 +17,29 @@ import {
     useUpdateTaskMutation,
 } from '@/features/tasks/tasks-api';
 import type { Task, TaskCreateInput, TaskUpdateInput } from 'core/dto';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 export type TaskStatusFilter = 'all' | 'active' | 'done' | 'failed' | 'closed';
 
 export function useTaskPageState() {
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState<TaskStatusFilter>('all');
-    const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+    const [selectedTaskId, setSelectedTaskId] = useState<string | null>(() => {
+        return typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('task');
+    });
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false);
 
+    useEffect(() => {
+        const select = (event: Event) => {
+            if (event instanceof CustomEvent && typeof event.detail === 'string') setSelectedTaskId(event.detail);
+        };
+        window.addEventListener('cosmo-select-task', select);
+        return () => {
+            return window.removeEventListener('cosmo-select-task', select);
+        };
+    }, []);
     // Queries
     const { data: allTasks = [], isLoading: isTasksLoading } = useGetTasksQuery({
         includeClosed: true,

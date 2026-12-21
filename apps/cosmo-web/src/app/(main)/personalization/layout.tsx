@@ -3,9 +3,9 @@ import type { ReactNode } from 'react';
 
 export default function PersonalizationLayout({ children }: { children: ReactNode }) {
     return (
-        <div className="flex h-full w-full overflow-hidden">
+        <div className="flex h-full w-full flex-col overflow-hidden sm:flex-row">
             <PersonalizationSidebar />
-            <div className="h-full min-w-0 flex-1 overflow-y-auto">{children}</div>
+            <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">{children}</div>
         </div>
     );
 }

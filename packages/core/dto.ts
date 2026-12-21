@@ -31,7 +31,7 @@ export type Chat = InferSelectModel<typeof chat>;
 
 // DTOs for new database entry
 export type NewChat = Omit<InferInsertModel<typeof chat>, TenantAuditFields>;
-export type NewMessage = Omit<InferInsertModel<typeof message>, TenantAuditFields>;
+export type NewMessage = Omit<InferInsertModel<typeof message>, TenantAuditFields | 'workspaceSnapshot'>;
 
 // The full model, retrieved from the database with a decrypted apiKey.
 export type ModelProvider = InferSelectModel<typeof modelProvider>;
@@ -188,6 +188,13 @@ export interface SseTransportConfig {
 export interface HttpTransportConfig {
     url: string;
     headers?: Record<string, string>;
+    oauth?: { clientId: string };
+}
+
+export interface McpConnectionStatus {
+    state: 'disconnected' | 'connected' | 'sign-in-required' | 'signing-in' | 'error';
+    signedIn: boolean;
+    message?: string;
 }
 
 export interface StdioTransportConfig {
@@ -311,7 +318,7 @@ export type TaskInsert = InferInsertModel<typeof task>;
 export type TaskCreateInput = Omit<
     TaskInsert,
     'id' | 'createdAt' | 'updatedAt' | 'closedAt' | 'nextTaskId' | TenantAuditFields
->;
+> & { requestId?: string };
 export type TaskUpdateInput = Partial<Omit<TaskInsert, 'id' | 'createdAt' | 'updatedAt' | TenantAuditFields>>;
 
 export interface TaskWithLinks extends Task {
@@ -371,6 +378,7 @@ export interface UserProfileSaveInput {
 }
 
 export interface ExperimentalFlags {
+    notifications?: boolean;
     tasks: boolean;
     workflow: boolean;
 }
@@ -424,3 +432,12 @@ export interface GuardrailsEvaluateResult {
     sanitizedText?: string;
     originalText: string;
 }
+
+// Only reviewable content crosses the chat boundary.
+export type ChatTaskChange = { title?: string; description?: string } | { comment: string } | { close: true };
+export type ChatTaskResult = {
+    requestId: string;
+    tasks: Array<Pick<Task, 'id' | 'title' | 'status'> & { description?: string }>;
+    change?: ChatTaskChange;
+    notice?: string;
+};

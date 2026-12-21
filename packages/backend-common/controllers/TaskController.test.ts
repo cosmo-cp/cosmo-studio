@@ -19,6 +19,10 @@ describe('TaskController', () => {
     let taskExecutionService: TaskExecutionService;
     let controller: TaskController;
 
+    it('rejects malformed and unavailable reviews', async () => {
+        await expect(controller.confirmReview('invalid')).rejects.toThrow();
+        await expect(controller.confirmReview(crypto.randomUUID())).rejects.toThrow('unavailable');
+    });
     const mockTask: Task = {
         organizationId: null,
         userId: null,
@@ -40,6 +44,7 @@ describe('TaskController', () => {
 
     beforeEach(() => {
         taskService = {
+            createPlan: vi.fn(),
             list: vi.fn().mockResolvedValue([mockTask]),
             getWithLinks: vi.fn().mockResolvedValue({
                 ...mockTask,
@@ -103,6 +108,19 @@ describe('TaskController', () => {
     });
 
     describe('create', () => {
+        it('rejects invalid request IDs and task ownership or execution fields', async () => {
+            for (const extra of [{ requestId: 'bad' }, { userId: crypto.randomUUID() }, { status: 'in_progress' }]) {
+                await expect(
+                    controller.create({
+                        title: 'Test',
+                        description: 'Check',
+                        workspacePath: '/test',
+                        ...extra,
+                    } as never),
+                ).rejects.toThrow();
+            }
+            expect(taskService.create).not.toHaveBeenCalled();
+        });
         it('validates input and creates task', async () => {
             const input: TaskCreateInput = {
                 title: 'New task',
@@ -270,5 +288,24 @@ describe('TaskController', () => {
                 }),
             ).rejects.toThrow();
         });
+    });
+
+    it('rejects injected state and incomplete assignments at the plan boundary', async () => {
+        const a = {
+            title: 'Audit',
+            description: 'Check',
+            workspacePath: '/studio',
+            workspaceId: crypto.randomUUID(),
+            requestId: crypto.randomUUID(),
+            runtime: 'agent' as const,
+            agentId: crypto.randomUUID(),
+        };
+        const b = { ...a, requestId: crypto.randomUUID() };
+        await expect(controller.createPlan([a])).rejects.toThrow();
+        await expect(controller.createPlan([a, { ...b, status: 'done' }])).rejects.toThrow();
+        await expect(controller.createPlan([a, { ...b, agentId: null }])).rejects.toThrow();
+        expect(taskService.createPlan).not.toHaveBeenCalled();
+        await controller.createPlan([a, b]);
+        expect(taskService.createPlan).toHaveBeenCalledOnce();
     });
 });

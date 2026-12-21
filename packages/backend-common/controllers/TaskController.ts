@@ -13,6 +13,7 @@ import { CORETYPES } from 'core/types/types';
 import { inject, injectable } from 'inversify';
 import { z } from 'zod';
 import { IpcController, IpcHandler } from '../ipc/Decorators';
+import { confirmTaskReview } from '../services/TaskManagement';
 import { TaskExecutionService } from '../services/TaskExecutionService';
 import { TYPES } from '../types';
 import { Controller } from './Controller';
@@ -25,9 +26,10 @@ const taskListFilterSchema = z.object({
 });
 
 const taskCreateSchema = z
-    .object({
-        title: z.string().min(1),
-        description: z.string().min(1),
+    .strictObject({
+        requestId: z.uuid().optional(),
+        title: z.string().trim().min(1),
+        description: z.string().trim().min(1),
         workspacePath: z.string().optional(),
         workspaceId: z.string().uuid().optional().nullable(),
         runtime: z.enum(['model', 'agent']).optional(),
@@ -44,6 +46,17 @@ const taskCreateSchema = z
             path: ['workspacePath'],
         },
     );
+
+const planSchema = z
+    .array(
+        taskCreateSchema.refine((item) => {
+            if (!item.requestId || !item.workspaceId || !item.workspacePath) return false;
+            if (item.runtime === 'agent') return Boolean(item.agentId && !item.provider && !item.modelId);
+            return Boolean(item.runtime === 'model' && item.provider?.trim() && item.modelId?.trim() && !item.agentId);
+        }),
+    )
+    .min(2)
+    .max(10);
 
 const taskUpdateSchema = z.object({
     title: z.string().min(1).optional(),
@@ -74,6 +87,18 @@ export class TaskController implements Controller {
         @inject(TYPES.TaskExecutionService)
         private readonly taskExecutionService: TaskExecutionService,
     ) {}
+
+    // Save a reviewed sequence without granting the tool execution access.
+    @IpcHandler('createPlan', z.tuple([planSchema]))
+    public async createPlan(steps: TaskCreateInput[]): Promise<Task[]> {
+        return this.taskService.createPlan(planSchema.parse(steps) as TaskCreateInput[]);
+    }
+
+    // Resolve only a server-held proposal, never a client-provided patch.
+    @IpcHandler('confirmReview', z.tuple([z.uuid()]))
+    public async confirmReview(requestId: string): Promise<Task> {
+        return confirmTaskReview(requestId);
+    }
 
     // Provide filterable tasks list for the left panel in the tasks dashboard.
     @IpcHandler('list', z.tuple([taskListFilterSchema.optional()]))

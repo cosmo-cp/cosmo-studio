@@ -12,7 +12,7 @@ export const userHttpApi: UserApi = {
     evaluateExperimentalFlags: () => {
         return callRpc<ExperimentalFlags>('user', 'evaluateExperimentalFlags', []);
     },
-    saveExperimentalFlag: (key: 'tasks' | 'workflow', enabled: boolean) => {
+    saveExperimentalFlag: (key: 'tasks' | 'workflow' | 'notifications', enabled: boolean) => {
         return callRpc<void>('user', 'saveExperimentalFlag', [key, enabled]);
     },
 };

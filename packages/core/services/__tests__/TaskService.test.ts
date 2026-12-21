@@ -41,6 +41,8 @@ describe('TaskService', () => {
             close: vi.fn(),
             updateStatus: vi.fn(),
             listByStatus: vi.fn(),
+            createPlan: vi.fn(),
+            applyReviewedChange: vi.fn(),
         };
         mockWorkspaceService = {
             get: vi.fn(),
@@ -454,5 +456,22 @@ describe('TaskService', () => {
             expect(await service.updateStatus('1', 'done')).toEqual({ ...sampleTask, status: 'done' });
             expect(await service.listByStatus('not_started')).toEqual([sampleTask]);
         });
+    });
+
+    it('requires current registered workspace paths before saving any steps', async () => {
+        const item = {
+            title: 'Audit',
+            description: 'Check',
+            workspacePath: '/studio',
+            workspaceId: crypto.randomUUID(),
+            requestId: crypto.randomUUID(),
+        };
+        const steps = [item, { ...item, requestId: crypto.randomUUID() }];
+        mockWorkspaceService.get.mockResolvedValue({ canonicalPath: '/moved' });
+        await expect(service.createPlan(steps)).rejects.toThrow('workspace');
+        expect(mockRepo.createPlan).not.toHaveBeenCalled();
+        mockWorkspaceService.get.mockResolvedValue({ canonicalPath: '/studio' });
+        await service.createPlan(steps);
+        expect(mockRepo.createPlan).toHaveBeenCalledWith(steps);
     });
 });

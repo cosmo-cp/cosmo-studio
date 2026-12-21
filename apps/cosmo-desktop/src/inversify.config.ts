@@ -3,9 +3,11 @@ import { ChatController } from 'backend-common/controllers/ChatController';
 import { CommandController } from 'backend-common/controllers/CommandController';
 import { Controller } from 'backend-common/controllers/Controller';
 import { GuardrailsController } from 'backend-common/controllers/GuardrailsController';
-import { McpServerController } from 'backend-common/controllers/McpServerController';
+import { McpServerController, type OpenMcpOAuthPage } from 'backend-common/controllers/McpServerController';
 import { MessageController } from 'backend-common/controllers/MessageController';
 import { ModelProviderController } from 'backend-common/controllers/ModelProviderController';
+import { NotificationController } from 'backend-common/controllers/NotificationController';
+import { PowerModeController } from 'backend-common/controllers/PowerModeController';
 import { PersonaController } from 'backend-common/controllers/PersonaController';
 import { SkillController } from 'backend-common/controllers/SkillController';
 import { StreamingChatController } from 'backend-common/controllers/StreamingChatController';
@@ -26,11 +28,13 @@ import type { FolderPickerService } from 'core/platform/FolderPickerService';
 import type { SecretStore } from 'core/platform/SecretStore';
 import { CORETYPES } from 'core/types/types';
 import { Container } from 'inversify';
+import { openMcpOAuthPage } from './external-window-handler';
 import { IpcHandlerRegistry } from './ipc';
 import { ElectronSecretStore } from './platform/ElectronSecretStore';
 import { ElectronFolderPickerService } from './services/ElectronFolderPickerService';
 
 const container = new Container({ parent: coreContainer });
+container.bind<OpenMcpOAuthPage>(TYPES.OpenMcpOAuthPage).toConstantValue(openMcpOAuthPage);
 
 coreContainer.rebind<SecretStore>(CORETYPES.SecretStore).to(ElectronSecretStore).inSingletonScope();
 coreContainer
@@ -56,6 +60,8 @@ container
     .inSingletonScope();
 
 // Bind controllers
+container.bind<Controller>(TYPES.Controller).to(NotificationController).inSingletonScope();
+container.bind<Controller>(TYPES.Controller).to(PowerModeController).inSingletonScope();
 container.bind<Controller>(TYPES.Controller).to(ChatController).inSingletonScope();
 container.bind<Controller>(TYPES.Controller).to(ModelProviderController).inSingletonScope();
 container.bind<Controller>(TYPES.Controller).to(StreamingChatController).inSingletonScope();

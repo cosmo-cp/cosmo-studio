@@ -18,12 +18,12 @@ export function PersonalizationSidebar() {
     return (
         <aside
             aria-label="Personalization navigation"
-            className="h-full w-56 shrink-0 overflow-y-auto border-r border-border bg-background/50"
+            className="w-full shrink-0 overflow-auto border-b sm:h-full sm:w-56 sm:border-r sm:border-b-0 border-border bg-background/50"
         >
-            <div className="px-5 pt-6 pb-3">
+            <div className="hidden sm:block px-5 pt-6 pb-3">
                 <h2 className="text-xl font-bold tracking-tight">Personalization</h2>
             </div>
-            <nav className="space-y-1 px-3 py-2">
+            <nav className="flex w-max px-3 py-2 sm:block sm:w-auto sm:space-y-1">
                 {sections.map(({ title, slug, icon: Icon }) => {
                     const href = `/personalization/${slug}`;
                     const active = pathname === href || (slug === 'general' && pathname === '/personalization');

@@ -13,6 +13,8 @@ import { taskApi as taskRpcApi } from './api/task';
 import { workspaceApi as workspaceRpcApi } from './api/workspace';
 import { userApi as userRpcApi } from './api/user';
 import { guardrailsApi as guardrailsRpcApi } from './api/guardrails';
+import { notificationApi as notificationRpcApi } from './api/notification';
+import { powerModeApi as powerModeRpcApi } from './api/powerMode';
 import { streamingApi } from './api/streaming';
 
 export const rpcApi: CosmoApi = {
@@ -30,5 +32,7 @@ export const rpcApi: CosmoApi = {
     workspace: workspaceRpcApi,
     user: userRpcApi,
     guardrails: guardrailsRpcApi,
+    notification: notificationRpcApi,
+    powerMode: powerModeRpcApi,
     streaming: streamingApi,
 };

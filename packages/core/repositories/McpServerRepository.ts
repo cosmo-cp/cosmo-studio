@@ -1,7 +1,7 @@
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { inject, injectable } from 'inversify';
 import { DatabaseManager } from '../database/DatabaseManager';
-import { mcpServer } from '../database/schema/schema';
+import { mcpOAuthGrant, mcpServer } from '../database/schema/schema';
 import { McpServer, McpServerInsert, McpServerUpdateInput } from '../dto';
 import { CORETYPES } from '../types/types';
 
@@ -58,5 +58,34 @@ export class McpServerRepository {
 
     public async delete(id: string): Promise<void> {
         await this.db.delete(mcpServer).where(eq(mcpServer.id, id));
+    }
+
+    // Match the grant to the endpoint and OAuth client configuration that created it.
+    public async getOAuthGrant(id: string) {
+        const [grant] = await this.db.select().from(mcpOAuthGrant).where(eq(mcpOAuthGrant.serverId, id));
+        return grant;
+    }
+
+    // Keep token rotation atomic and isolated from user-editable configuration.
+    public async saveOAuthGrant(id: string, binding: string, encryptedGrant: string): Promise<void> {
+        await this.db
+            .insert(mcpOAuthGrant)
+            .values({ serverId: id, binding: binding, encryptedGrant: encryptedGrant })
+            .onConflictDoUpdate({
+                target: mcpOAuthGrant.serverId,
+                set: { binding: binding, encryptedGrant: encryptedGrant },
+            });
+    }
+
+    // A stale client must not clear a grant renewed by a different connection.
+    public async deleteOAuthGrant(id: string, encryptedGrant?: string): Promise<void> {
+        await this.db
+            .delete(mcpOAuthGrant)
+            .where(
+                and(
+                    eq(mcpOAuthGrant.serverId, id),
+                    encryptedGrant === undefined ? undefined : eq(mcpOAuthGrant.encryptedGrant, encryptedGrant),
+                ),
+            );
     }
 }

@@ -3,6 +3,22 @@ import { describe, expect, it, vi } from 'vitest';
 import { startAcpMcpProxy } from './AcpMcpProxy';
 
 describe('ACP MCP filtering proxy', () => {
+    it('routes built-in proposals without an upstream server', async () => {
+        const draft = vi.fn().mockReturnValue('Review draft');
+        const proxy = await startAcpMcpProxy({} as never, [], undefined, draft);
+        const client = await createMCPClient({ transport: { type: 'http', url: proxy.urlForServer('cosmo-task') } });
+        try {
+            expect((await client.listTools()).tools[0].name).toBe('create_task');
+            const input = { title: 'Review', description: 'Check tests' };
+            await client.callTool({ name: 'create_task', arguments: input });
+            expect(draft).toHaveBeenCalledWith(input);
+            await client.callTool({ name: 'list_tasks', arguments: { status: 'done' } });
+            expect(draft).toHaveBeenCalledWith({ status: 'done' }, 'list_tasks');
+        } finally {
+            await client.close();
+            proxy.close();
+        }
+    });
     it('lists and executes only selected tools and isolates servers', async () => {
         const upstream = {
             listTools: vi.fn().mockResolvedValue({

@@ -6,34 +6,14 @@ import {
     useGetChatsQuery,
     useSelectChatMutation,
     useTogglePinnedChatMutation,
-    useUpdateSelectedAgentMutation,
-    useUpdateSelectedModelMutation,
-    useUpdateSelectedPersonaMutation,
-    useUpdateSelectedWorkspaceMutation,
 } from '@/features/chat/chat-api';
 import { useChatSessions } from '@/features/chat/chat-session-provider';
 import { useAppStore } from '@/lib/store/hooks';
-import { WEB_SEARCH_NONE_OPTION_ID } from '@/lib/web-search-options';
-import { Chat as ActiveChat, useChat } from '@ai-sdk/react';
-import type { UIMessage } from 'ai';
 import type { Chat } from 'core/dto';
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { toast } from 'sonner';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
-interface ModelChangePayload {
-    providerName: string;
-    modelId: string;
-}
-
-interface AgentChangePayload {
-    agentId: string | null;
-    runtime: 'model' | 'agent';
-}
-
-interface PersonaChangePayload {
-    personaId: string | null;
-}
+import { useConversationState } from './use-conversation-state';
 
 // Keep the chat page API small so the page component stays presentational.
 export function useChatPageState() {
@@ -42,7 +22,6 @@ export function useChatPageState() {
         searchHistoryQuery,
         searchQuery,
         currentMatchIndex,
-        selectedWebSearchOptionByChatId,
         totalMatches,
         clearConversationSearch,
         ensureChatDefaults,
@@ -50,7 +29,6 @@ export function useChatPageState() {
         setConversationSearchQuery,
         setCurrentMatchIndex,
         setSelectedChatId,
-        setSelectedWebSearchOption,
         setTotalMatches,
     } = useAppStore(
         useShallow((state) => {
@@ -59,7 +37,6 @@ export function useChatPageState() {
                 searchHistoryQuery: state.searchHistoryQuery,
                 searchQuery: state.searchQuery,
                 currentMatchIndex: state.currentMatchIndex,
-                selectedWebSearchOptionByChatId: state.selectedWebSearchOptionByChatId,
                 totalMatches: state.totalMatches,
                 clearConversationSearch: state.clearConversationSearch,
                 ensureChatDefaults: state.ensureChatDefaults,
@@ -67,7 +44,6 @@ export function useChatPageState() {
                 setConversationSearchQuery: state.setConversationSearchQuery,
                 setCurrentMatchIndex: state.setCurrentMatchIndex,
                 setSelectedChatId: state.setSelectedChatId,
-                setSelectedWebSearchOption: state.setSelectedWebSearchOption,
                 setTotalMatches: state.setTotalMatches,
             };
         }),
@@ -75,10 +51,6 @@ export function useChatPageState() {
 
     const sessions = useChatSessions();
     useSyncExternalStore(sessions.subscribe, sessions.snapshot, sessions.snapshot);
-    const [session, setSession] = useState<ActiveChat<UIMessage> | null>(null);
-    const fallback = useMemo(() => {
-        return new ActiveChat<UIMessage>({ id: 'unselected' });
-    }, []);
     const { data: rawChatHistory = [], mutate: mutateChatHistory } = useGetChatsQuery(searchHistoryQuery);
     const chatHistory = useMemo(() => {
         const seen = new Set<string>();
@@ -112,11 +84,6 @@ export function useChatPageState() {
     const [selectChat] = useSelectChatMutation();
     const [deleteChat] = useDeleteChatMutation();
     const [togglePinnedChat] = useTogglePinnedChatMutation();
-    const [updateSelectedModel] = useUpdateSelectedModelMutation();
-    const [updateSelectedAgent] = useUpdateSelectedAgentMutation();
-    const [updateSelectedPersona] = useUpdateSelectedPersonaMutation();
-    const [updateSelectedWorkspace] = useUpdateSelectedWorkspaceMutation();
-
     const syncChatQuery = useCallback(
         (chatId: string, updates: Partial<Chat>) => {
             void mutateChatHistory(
@@ -130,6 +97,8 @@ export function useChatPageState() {
         },
         [mutateChatHistory],
     );
+
+    const conversation = useConversationState(selectedChat, syncChatQuery);
 
     const markSelectedChat = useCallback(
         (chatId: string) => {
@@ -147,28 +116,6 @@ export function useChatPageState() {
         },
         [mutateChatHistory],
     );
-
-    const selectedId = selectedChat?.id;
-    useEffect(() => {
-        let current = true;
-        if (selectedId) {
-            void sessions
-                .acquire(selectedId)
-                .then((chat) => {
-                    if (current) setSession(chat);
-                })
-                .catch((error) => {
-                    if (current) toast.error('Failed to load chat', { description: String(error) });
-                });
-        }
-        return () => {
-            current = false;
-        };
-    }, [selectedId, sessions]);
-    const activeSession = session?.id === selectedId ? session : null;
-    const { messages, sendMessage, status, addToolApprovalResponse, stop } = useChat<UIMessage>({
-        chat: activeSession ?? fallback,
-    });
 
     // biome-ignore lint/correctness/useExhaustiveDependencies: Track changes to chat identifiers for default initialization.
     useEffect(() => {
@@ -320,126 +267,16 @@ export function useChatPageState() {
         clearConversationSearch();
     }, [clearConversationSearch]);
 
-    const changeSelectedModel = useCallback(
-        ({ providerName, modelId }: ModelChangePayload) => {
-            if (!selectedChat) {
-                return;
-            }
-
-            syncChatQuery(selectedChat.id, {
-                selectedProvider: providerName,
-                selectedModelId: modelId,
-                selectedRuntime: 'model',
-            });
-
-            void updateSelectedModel({
-                chatId: selectedChat.id,
-                modelIdentifier: {
-                    selectedProvider: providerName,
-                    selectedModelId: modelId,
-                },
-            });
-        },
-        [selectedChat, syncChatQuery, updateSelectedModel],
-    );
-
-    const changeSelectedAgent = useCallback(
-        ({ agentId, runtime }: AgentChangePayload) => {
-            if (!selectedChat) {
-                return;
-            }
-
-            syncChatQuery(selectedChat.id, {
-                selectedAgentId: agentId,
-                selectedRuntime: runtime,
-            });
-
-            void updateSelectedAgent({
-                chatId: selectedChat.id,
-                agentIdentifier: {
-                    selectedAgentId: agentId,
-                    selectedRuntime: runtime,
-                },
-            });
-        },
-        [selectedChat, syncChatQuery, updateSelectedAgent],
-    );
-
-    const changeSelectedPersona = useCallback(
-        ({ personaId }: PersonaChangePayload) => {
-            if (!selectedChat) {
-                return;
-            }
-
-            syncChatQuery(selectedChat.id, {
-                selectedPersonaId: personaId,
-            });
-
-            void updateSelectedPersona({
-                chatId: selectedChat.id,
-                personaIdentifier: {
-                    selectedPersonaId: personaId,
-                },
-            });
-        },
-        [selectedChat, syncChatQuery, updateSelectedPersona],
-    );
-
-    const changeWebSearchOption = useCallback(
-        (optionId: string) => {
-            if (!selectedChat) {
-                return;
-            }
-
-            setSelectedWebSearchOption({ chatId: selectedChat.id, optionId: optionId });
-        },
-        [selectedChat, setSelectedWebSearchOption],
-    );
-
-    const changeSelectedWorkspace = useCallback(
-        (workspaceId: string | null) => {
-            if (!selectedChat) {
-                return;
-            }
-
-            syncChatQuery(selectedChat.id, {
-                workspaceId: workspaceId,
-            });
-
-            void updateSelectedWorkspace({
-                chatId: selectedChat.id,
-                workspaceId: workspaceId,
-            });
-        },
-        [selectedChat, syncChatQuery, updateSelectedWorkspace],
-    );
-
-    const selectedWorkspaceId = selectedChat?.workspaceId ?? null;
-    const isChatActive = selectedChat ? sessions.isRunning(selectedChat.id) : false;
-    const isWorkspaceLocked = isChatActive || status === 'submitted' || status === 'streaming';
-
-    const selectedWebSearchOptionId = selectedChat
-        ? (selectedWebSearchOptionByChatId[selectedChat.id] ?? WEB_SEARCH_NONE_OPTION_ID)
-        : WEB_SEARCH_NONE_OPTION_ID;
-
     return {
         selectedChat: selectedChat,
-        chatReady: !!activeSession && !sessions.isDeleting(selectedChat?.id ?? ''),
+        ...conversation,
         isChatRunning: (id: string) => {
             return sessions.isRunning(id);
         },
         chatHistory: chatHistory,
-        messages: messages,
-        status: status,
         searchQuery: searchQuery,
         currentMatchIndex: currentMatchIndex,
         totalMatches: totalMatches,
-        selectedWebSearchOptionId: selectedWebSearchOptionId,
-        selectedWorkspaceId: selectedWorkspaceId,
-        isWorkspaceLocked: isWorkspaceLocked,
-        addToolApprovalResponse: addToolApprovalResponse,
-        sendMessage: sendMessage,
-        stop: stop,
         createNewChat: createNewChat,
         searchChatHistory: searchChatHistory,
         selectChatById: selectChatById,
@@ -450,10 +287,5 @@ export function useChatPageState() {
         goToNextMatch: goToNextMatch,
         goToPreviousMatch: goToPreviousMatch,
         clearConversationQuery: clearConversationQuery,
-        changeSelectedModel: changeSelectedModel,
-        changeSelectedAgent: changeSelectedAgent,
-        changeSelectedPersona: changeSelectedPersona,
-        changeWebSearchOption: changeWebSearchOption,
-        changeSelectedWorkspace: changeSelectedWorkspace,
     };
 }

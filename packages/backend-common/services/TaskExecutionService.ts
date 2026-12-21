@@ -1,3 +1,4 @@
+import type { NotificationRepository } from 'core/repositories/NotificationRepository';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -47,6 +48,7 @@ export class TaskExecutionService {
         private readonly workspaceService: WorkspaceService,
         @inject(CORETYPES.SkillService)
         private readonly skillService: SkillService,
+        @inject(CORETYPES.NotificationRepository) private readonly notices?: NotificationRepository,
     ) {}
 
     // Verify workspace existence, prevent forbidden root access, and acquire mutual exclusion.
@@ -220,6 +222,7 @@ export class TaskExecutionService {
 
         for (const t of interruptedTasks) {
             await this.taskService.updateStatus(t.id, 'failed');
+            await this.notices?.publish({ taskId: t.id }, t.updatedAt.toISOString(), 'interruptedError');
             await this.taskCommentService.createComment({
                 taskId: t.id,
                 authorType: 'system',
@@ -368,6 +371,7 @@ export class TaskExecutionService {
                         getCoreLogger().info(`Advancing pipeline: triggering downstream task ${nextTask.id}`);
                         try {
                             await this.execute(nextTask.id);
+                            return;
                         } catch (downstreamError) {
                             getCoreLogger().error(
                                 `Failed to trigger downstream task ${nextTask.id} from task ${currentTask.id}:`,
@@ -387,8 +391,15 @@ export class TaskExecutionService {
                             });
                         }
                     }
+                    await this.notices?.publish({ taskId: currentTask.id }, executionId, 'handoff');
+                    return;
                 }
             }
+            await this.notices?.publish(
+                { taskId: currentTask.id },
+                executionId,
+                verdictStatus === 'done' ? 'taskDone' : 'taskError',
+            );
         } catch (error) {
             if (signal.aborted) {
                 getCoreLogger().info(`Task ${currentTask.id} execution aborted.`);
@@ -407,6 +418,7 @@ export class TaskExecutionService {
                     metadata: { error: errorMessage },
                 });
                 await this.taskService.updateStatus(currentTask.id, 'failed');
+                await this.notices?.publish({ taskId: currentTask.id }, executionId, 'taskError');
             } catch (persistErr) {
                 getCoreLogger().error(`Failed to record failure status for task ${currentTask.id}:`, persistErr);
             }

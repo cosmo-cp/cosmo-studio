@@ -26,6 +26,10 @@ import { userHttpApi } from './http-api/user';
 import type { UserApi } from './contracts/user';
 import { guardrailsHttpApi } from './http-api/guardrails';
 import type { GuardrailsApi } from './contracts/guardrails';
+import { notificationHttpApi } from './http-api/notification';
+import type { NotificationApi } from './contracts/notification';
+import { powerModeHttpApi } from './http-api/powerMode';
+import type { PowerModeApi } from './contracts/powerMode';
 import { streamingHttpApi } from './http-api/streaming';
 import type { StreamingApi } from './contracts/streaming';
 
@@ -43,6 +47,8 @@ export type { TaskApi } from './contracts/task';
 export type { WorkspaceApi } from './contracts/workspace';
 export type { UserApi } from './contracts/user';
 export type { GuardrailsApi } from './contracts/guardrails';
+export type { NotificationApi } from './contracts/notification';
+export type { PowerModeApi } from './contracts/powerMode';
 export type { StreamingApi } from './contracts/streaming';
 
 export interface CosmoApi {
@@ -60,6 +66,8 @@ export interface CosmoApi {
     workspace: WorkspaceApi;
     user: UserApi;
     guardrails: GuardrailsApi;
+    notification: NotificationApi;
+    powerMode: PowerModeApi;
     streaming: StreamingApi;
 }
 
@@ -78,5 +86,7 @@ export const httpApi: CosmoApi = {
     workspace: workspaceHttpApi,
     user: userHttpApi,
     guardrails: guardrailsHttpApi,
+    notification: notificationHttpApi,
+    powerMode: powerModeHttpApi,
     streaming: streamingHttpApi,
 };
