@@ -45,6 +45,7 @@ describe('preload index', () => {
 
         expect(exposeInMainWorld).toHaveBeenCalledWith('api', {
             ...rpcApi,
+            openNotificationSettings: expect.any(Function),
             openLocalFile: expect.any(Function),
             filePreview: expect.any(Function),
             listWorkspaceFiles: expect.any(Function),
@@ -81,6 +82,8 @@ describe('preload index', () => {
         expect(invoke).toHaveBeenCalledWith('powerMode:layout', { action: 'get' });
         invoke.mockResolvedValue(true);
 
+        await expect(api.openNotificationSettings()).resolves.toBe(true);
+        expect(invoke).toHaveBeenCalledWith('desktop:openNotificationSettings');
         await expect(api.openLocalFile('file:///tmp/report.md')).resolves.toBe(true);
         expect(invoke).toHaveBeenCalledWith(OPEN_LOCAL_FILE_CHANNEL, 'file:///tmp/report.md');
         const request = { action: 'read', id: 'e7fc0ca7-1436-4fbe-88da-3710a936b867' };

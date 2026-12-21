@@ -1,3 +1,4 @@
+export const NOTIFICATION_SETTINGS_CHANNEL = 'desktop:openNotificationSettings';
 export const OPEN_LOCAL_FILE_CHANNEL = 'desktop:openLocalFile';
 export const FILE_PREVIEW_CHANNEL = 'desktop:filePreview';
 export const WORKSPACE_TREE_CHANNEL = 'desktop:workspaceTree';
@@ -34,6 +35,8 @@ export type WorkspaceGitResult =
     | { status: 'noWorkspace' | 'notGit' | 'error' };
 
 export interface DesktopApi {
+    // Request the native panel without exposing arbitrary URLs.
+    openNotificationSettings(): Promise<boolean>;
     // Return false when the path is invalid or the OS cannot open it. Canceling the dialog is a successful request.
     openLocalFile(url: string): Promise<boolean>;
     filePreview(request: FilePreviewRequest): Promise<FilePreviewResult>;

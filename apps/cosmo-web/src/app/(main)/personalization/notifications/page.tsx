@@ -1,5 +1,6 @@
 'use client';
 import { useExperimentalFlag } from '@/features/experimental/flags';
+import { resolveAppDataSource } from '@/lib/store/app-data-source';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -9,6 +10,22 @@ import { useEffect, useRef, useState } from 'react';
 // Request OS access exclusively from an explicit gesture.
 export default function NotificationsPage() {
     const active = useExperimentalFlag('notifications');
+    const [opener, setOpener] = useState<{ open: () => Promise<boolean> }>();
+    const [failed, setFailed] = useState(false);
+    const [opening, setOpening] = useState(false);
+
+    // Keep manual recovery available when the native panel cannot launch.
+    async function openPanel() {
+        if (!opener) return;
+        setOpening(true);
+        try {
+            setFailed(!(await opener.open()));
+        } catch {
+            setFailed(true);
+        } finally {
+            setOpening(false);
+        }
+    }
     const [permission, setPermission] = useState<string>();
     const [error, setError] = useState(false);
     const [, refresh] = useState(0);
@@ -24,8 +41,7 @@ export default function NotificationsPage() {
             setStatus('');
             return;
         }
-        const guidance =
-            'In system notification settings, allow alerts for Cosmo Studio or your browser. Check Focus or Do Not Disturb.';
+        const guidance = 'Check Focus or Do Not Disturb.';
         const failure = 'Could not send the test notification. ' + guidance;
         try {
             const test = new Notification('Cosmo', { body: 'This is a test notification.' });
@@ -58,8 +74,16 @@ export default function NotificationsPage() {
     }
 
     useEffect(() => {
-        setPermission('Notification' in window ? Notification.permission : 'unsupported');
+        const open = resolveAppDataSource()?.openNotificationSettings;
+        if (open) setOpener({ open: open });
+        // Recheck site permission after returning from settings.
+        function syncPermission() {
+            setPermission('Notification' in window ? Notification.permission : 'unsupported');
+        }
+        syncPermission();
+        window.addEventListener('focus', syncPermission);
         return () => {
+            window.removeEventListener('focus', syncPermission);
             cleanup.current?.();
         };
     }, []);
@@ -103,7 +127,23 @@ export default function NotificationsPage() {
                     Enable system notifications
                 </Button>
             )}
-            {permission === 'denied' && <p>Allow notifications in browser or system settings and reload Cosmo.</p>}
+            {permission && permission !== 'unsupported' && (
+                <div className="space-y-2 text-sm">
+                    <p>
+                        {opener
+                            ? 'Allow notifications for Cosmo Studio in system settings under Notifications, then send a test.'
+                            : 'Allow notifications for this site in your browser’s site settings and for your browser in system settings, then send a test.'}
+                    </p>
+                    {opener && (
+                        <Button variant="outline" disabled={opening} onClick={openPanel}>
+                            Open notification settings
+                        </Button>
+                    )}
+                    {failed && (
+                        <p role="alert">Could not open settings. Open your system’s Notifications panel manually.</p>
+                    )}
+                </div>
+            )}
             {permission === 'granted' && (
                 <Button variant="outline" disabled={sending} onClick={sendTest}>
                     Send test notification
