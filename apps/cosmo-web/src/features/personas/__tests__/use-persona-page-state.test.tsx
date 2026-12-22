@@ -19,6 +19,8 @@ const mockPersona1: Persona = {
     modelIdentifier: 'anthropic:claude-3-7-sonnet',
     temperature: 0.2,
     reasoningEffort: 'high',
+    agentModel: null,
+    agentThoughtLevel: null,
     skills: ['egm-bootstrap'],
     toolAccessMode: 'custom',
     allowedMcpServers: ['srv-1'],
@@ -241,5 +243,64 @@ describe('usePersonaPageState', () => {
         });
 
         expect(deletedId).toBe(mockPersona1.id);
+    });
+
+    it('persists agent model and thought level for agent personas and clears them for direct models', async () => {
+        const saved: Partial<NewPersona>[] = [];
+        const appDataSource = createMockAppDataSource({
+            persona: {
+                create: async (input) => {
+                    saved.push(input);
+                    return { ...mockPersona1, ...input, id: 'agent-persona-1' } as Persona;
+                },
+            },
+        });
+        const wrapper = ({ children }: { children: React.ReactNode }) => {
+            return <StoreProvider appDataSource={appDataSource}>{children}</StoreProvider>;
+        };
+        const { result } = renderHook(
+            () => {
+                return usePersonaPageState();
+            },
+            { wrapper: wrapper },
+        );
+
+        act(() => {
+            result.current.openCreateDialog();
+            result.current.setName('Agent Helper');
+            result.current.setSystemPrompt('Assist with code');
+            result.current.setModelIdentifier('agent:agent-1');
+            result.current.setReasoningEffort('high');
+            result.current.setAgentModel({ id: 'model', value: 'opus' });
+            result.current.setAgentThoughtLevel({ id: 'thought', value: 'deep' });
+        });
+        await act(async () => {
+            await result.current.savePersonaDraft();
+        });
+        expect(saved[0]).toMatchObject({
+            modelIdentifier: 'agent:agent-1',
+            reasoningEffort: null,
+            agentModel: { id: 'model', value: 'opus' },
+            agentThoughtLevel: { id: 'thought', value: 'deep' },
+        });
+
+        act(() => {
+            result.current.openCreateDialog();
+            result.current.setName('Model Helper');
+            result.current.setSystemPrompt('Assist with text');
+            result.current.setModelIdentifier('openai:gpt-5');
+            result.current.setReasoningEffort('medium');
+            result.current.setAgentModel({ id: 'model', value: 'opus' });
+            result.current.setAgentThoughtLevel({ id: 'thought', value: 'deep' });
+        });
+        await act(async () => {
+            await result.current.savePersonaDraft();
+        });
+        expect(saved[1]).toMatchObject({
+            modelIdentifier: 'openai:gpt-5',
+            reasoningEffort: 'medium',
+            agentModel: null,
+            agentThoughtLevel: null,
+        });
     });
 });

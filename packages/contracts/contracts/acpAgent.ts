@@ -5,12 +5,14 @@ import type {
     AcpRegistryInstallInput,
     AcpRegistryView,
     AcpAgentTestResult,
+    AcpAgentOptionsQuery,
     AcpThoughtQuery,
     AcpSessionOptions,
 } from 'core/dto';
 
 export interface AcpAgentApi {
     getThoughtOptions(input: AcpThoughtQuery): Promise<AcpSessionOptions>;
+    getOptions(input: AcpAgentOptionsQuery): Promise<AcpSessionOptions>;
     getAll(): Promise<AcpAgentView[]>;
     create(input: AcpAgentCreateInput): Promise<AcpAgentView>;
     update(id: string, input: AcpAgentUpdateInput): Promise<AcpAgentView>;

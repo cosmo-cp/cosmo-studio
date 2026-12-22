@@ -196,6 +196,8 @@ export function MultimodalInput({
     const personaAgentId = selectedPersona?.modelIdentifier?.startsWith('agent:')
         ? selectedPersona.modelIdentifier.slice(6)
         : null;
+    const personaAgentModel = personaAgentId ? (selectedPersona?.agentModel ?? null) : null;
+    const personaAgentThought = personaAgentId ? (selectedPersona?.agentThoughtLevel ?? null) : null;
     const effectiveAgentId = selectedPersona?.modelIdentifier
         ? personaAgentId
         : chat.selectedRuntime === 'agent'
@@ -220,7 +222,8 @@ export function MultimodalInput({
               }
             : null;
     const sessionKey = JSON.stringify(sessionInput);
-    const chosenAgentModel = agentModelSelections[sessionKey];
+    const hasCustomAgentModel = Object.hasOwn(agentModelSelections, sessionKey);
+    const chosenAgentModel = hasCustomAgentModel ? agentModelSelections[sessionKey] : (personaAgentModel ?? undefined);
     const thoughtInput =
         sessionInput && chosenAgentModel ? { ...sessionInput, agentModel: chosenAgentModel } : sessionInput;
     const thoughtQuery = useAcpThoughtOptionsQuery(thoughtInput, !agentMenuOpen || choosingAgent);
@@ -235,8 +238,17 @@ export function MultimodalInput({
     const modelOption = discoveredModelOption ?? (sessionInput ? agentModelOptionsBySession[sessionKey] : undefined);
     const thoughtOption = thoughtQuery.data?.thoughts[0];
     const thoughtKey = JSON.stringify(thoughtInput);
-    const thoughtValue = agentThoughtSelections[thoughtKey]?.value ?? thoughtOption?.currentValue;
-    const chosenThought = agentThoughtSelections[thoughtKey];
+    const switchedFromPersonaModel =
+        hasCustomAgentModel &&
+        (!personaAgentModel ||
+            agentModelSelections[sessionKey]?.id !== personaAgentModel.id ||
+            agentModelSelections[sessionKey]?.value !== personaAgentModel.value);
+    const chosenThought = Object.hasOwn(agentThoughtSelections, thoughtKey)
+        ? agentThoughtSelections[thoughtKey]
+        : switchedFromPersonaModel
+          ? undefined
+          : (personaAgentThought ?? undefined);
+    const thoughtValue = chosenThought?.value ?? thoughtOption?.currentValue;
     const [modelSelectorOpen, setModelSelectorOpen] = useState(false);
     const [effortSelections, setEffortSelections] = useState<Record<string, ReasoningEffort | null>>({});
     const effectiveIdentifier =

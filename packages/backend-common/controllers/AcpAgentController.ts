@@ -1,6 +1,7 @@
 import { AcpAgentInstallStatusEnum, AcpAgentSourceEnum } from 'core/database/schema/acpAgentSchema';
 import type {
     AcpAgentCreateInput,
+    AcpAgentOptionsQuery,
     AcpAgentTestResult,
     AcpAgentUpdateInput,
     AcpAgentView,
@@ -83,6 +84,22 @@ export class AcpAgentController implements Controller {
     )
     public async getThoughtOptions(input: AcpThoughtQuery): Promise<AcpSessionOptions> {
         return this.chatStreamingService.getAgentThoughtOptions(input);
+    }
+
+    // Discovers available models and effort levels for an agent outside of a chat (e.g. persona configuration).
+    @IpcHandler(
+        'getOptions',
+        z.tuple([
+            z.strictObject({
+                agentId: z.string().min(1),
+                workspaceId: z.string().nullable(),
+                cwd: z.string().nullable(),
+                agentModel: z.strictObject({ id: z.string().min(1), value: z.string().min(1) }).optional(),
+            }),
+        ]),
+    )
+    public async getOptions(input: AcpAgentOptionsQuery): Promise<AcpSessionOptions> {
+        return this.chatStreamingService.getAgentOptions(input);
     }
 
     @IpcHandler('getAll', z.tuple([]))

@@ -294,6 +294,10 @@ export function createMockAppDataSource(overrides: AppDataSourceOverrides = {}):
             getThoughtOptions: async () => {
                 return { models: [], thoughts: [] };
             },
+            /** Simulate acpAgent.getOptions for renderer tests without backend access. */
+            getOptions: async () => {
+                return { models: [], thoughts: [] };
+            },
             /** Simulate acpAgent.getAll for renderer tests without backend access. */
             getAll: async () => {
                 return [];

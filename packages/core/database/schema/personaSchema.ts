@@ -17,6 +17,8 @@ export const persona = pgTable(
         modelIdentifier: text('model_identifier'), // e.g. 'anthropic:claude-3-7-sonnet', null = use chat default
         temperature: real('temperature'),
         reasoningEffort: text('reasoning_effort'), // 'low' | 'medium' | 'high'
+        agentModel: jsonb('agent_model').$type<{ id: string; value: string }>(),
+        agentThoughtLevel: jsonb('agent_thought_level').$type<{ id: string; value: string }>(),
 
         // Skill Set
         skills: jsonb('skills').$type<string[]>().notNull().default([]), // skill names/ids

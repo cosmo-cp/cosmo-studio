@@ -83,6 +83,7 @@ const PRELOAD_TYPE_IMPORTS = [
     { name: 'AcpRegistryInstallInput', source: PRELOAD_CORE_DTO_IMPORT },
     { name: 'AcpRegistryView', source: PRELOAD_CORE_DTO_IMPORT },
     { name: 'AcpAgentTestResult', source: PRELOAD_CORE_DTO_IMPORT },
+    { name: 'AcpAgentOptionsQuery', source: PRELOAD_CORE_DTO_IMPORT },
     { name: 'AcpThoughtQuery', source: PRELOAD_CORE_DTO_IMPORT },
     { name: 'AcpThoughtOption', source: PRELOAD_CORE_DTO_IMPORT },
     { name: 'AcpSessionOptions', source: PRELOAD_CORE_DTO_IMPORT },

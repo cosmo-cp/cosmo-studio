@@ -13,6 +13,7 @@ import {
     type UIMessageChunk,
 } from 'ai';
 import type {
+    AcpAgentOptionsQuery,
     AcpSessionOptions,
     AcpThoughtOption,
     AcpThoughtQuery,
@@ -247,6 +248,18 @@ export class ChatStreamingService {
             );
             return turn;
         };
+        const personaAgentMatches = !persona?.modelIdentifier || persona.modelIdentifier === `agent:${agentId}`;
+        const effectiveAgentModel =
+            args.agentModel ?? (personaAgentMatches ? (persona?.agentModel ?? undefined) : undefined);
+        const switchedAgentModel = Boolean(
+            args.agentModel &&
+                (!persona?.agentModel ||
+                    args.agentModel.id !== persona.agentModel.id ||
+                    args.agentModel.value !== persona.agentModel.value),
+        );
+        const effectiveAgentThoughtLevel =
+            args.agentThoughtLevel ??
+            (personaAgentMatches && !switchedAgentModel ? (persona?.agentThoughtLevel ?? undefined) : undefined);
         const streamConfig =
             runtime === 'agent'
                 ? await this.buildAcpAgentStreamConfig(
@@ -257,8 +270,8 @@ export class ChatStreamingService {
                       abortSignal,
                       persona,
                       args.mcpTools,
-                      args.agentThoughtLevel,
-                      args.agentModel,
+                      effectiveAgentThoughtLevel,
+                      effectiveAgentModel,
                       args.chatId,
                       proposal ? dispatch : undefined,
                   )
@@ -525,18 +538,40 @@ export class ChatStreamingService {
         }
     }
 
+    // Discover agent models and effort levels outside a chat session (e.g. persona configuration).
+    public async getAgentOptions(input: AcpAgentOptionsQuery): Promise<AcpSessionOptions> {
+        const workspace = input.workspaceId ? await this.workspaceService.get(input.workspaceId) : undefined;
+        const config = await this.buildAcpAgentStreamConfig(
+            input.agentId,
+            input.workspaceId ? null : input.cwd,
+            workspace,
+            undefined,
+            new AbortController().signal,
+            undefined,
+            [],
+            undefined,
+            input.agentModel,
+            `options:${randomUUID()}`,
+        );
+        try {
+            return { models: config.agentModelOptions ?? [], thoughts: config.thoughtOptions ?? [] };
+        } finally {
+            config.cleanup?.();
+        }
+    }
+
     // Start the ACP session with the same workspace selection captured for the turn.
     private async buildAcpAgentStreamConfig(
         agentId: string,
         cwd: string | null | undefined,
         workspace: Workspace | undefined,
-        chatId: string,
+        chatId: string | undefined,
         abortSignal: AbortSignal,
         persona?: Persona,
         selectedTools?: ChatSendMessageArgs['mcpTools'],
         thoughtLevel?: ChatSendMessageArgs['agentThoughtLevel'],
         agentModel?: ChatSendMessageArgs['agentModel'],
-        leaseOwnerId = chatId,
+        leaseOwnerId = chatId ?? `options:${randomUUID()}`,
         draft?: DraftHandler,
     ): Promise<ChatStreamConfig> {
         let canonicalPath = workspace?.canonicalPath ?? (cwd || null);

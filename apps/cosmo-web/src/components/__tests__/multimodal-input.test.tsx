@@ -97,6 +97,8 @@ function buildPersona(overrides: Partial<Persona> = {}): Persona {
         modelIdentifier: null,
         temperature: null,
         reasoningEffort: null,
+        agentModel: null,
+        agentThoughtLevel: null,
         skills: [],
         toolAccessMode: 'all',
         allowedMcpServers: [],
@@ -1937,5 +1939,92 @@ describe('MultimodalInput', () => {
         const personaLabel = await screen.findByTitle('Research Assistant');
         expect(rightToolbar).toContainElement(personaLabel);
         expect(personaButton.compareDocumentPosition(personaLabel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('sends persona-configured agent model and thought level defaults in chat', async () => {
+        const user = userEvent.setup();
+        const sendMessage = vi.fn().mockResolvedValue(undefined);
+        const agent: AcpAgentView = {
+            id: 'agent-1',
+            organizationId: null,
+            userId: null,
+            name: 'Coding Agent',
+            description: null,
+            source: AcpAgentSourceEnum.CUSTOM,
+            registryId: null,
+            version: null,
+            command: 'test-agent',
+            args: [],
+            envKeys: [],
+            defaultCwd: '/repo',
+            defaultWorkspaceId: null,
+            authMethodId: null,
+            enabled: true,
+            installStatus: AcpAgentInstallStatusEnum.INSTALLED,
+            mcpServerIds: [],
+            metadata: {},
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        };
+        const persona = buildPersona({
+            id: 'persona-agent',
+            name: 'Agent Persona',
+            modelIdentifier: 'agent:agent-1',
+            agentModel: { id: 'model', value: 'opus' },
+            agentThoughtLevel: { id: 'thought', value: 'deep' },
+        });
+        render(
+            <TooltipProvider>
+                <StoreProvider
+                    appDataSource={createMockAppDataSource({
+                        persona: {
+                            getAll: async () => {
+                                return [persona];
+                            },
+                        },
+                        acpAgent: {
+                            getAll: async () => {
+                                return [agent];
+                            },
+                        },
+                    })}
+                >
+                    <MultimodalInput
+                        chat={buildChat({ selectedPersonaId: persona.id })}
+                        hideWebSearchControls
+                        messages={[]}
+                        status="ready"
+                        sendMessage={sendMessage}
+                        selectedWorkspaceId={null}
+                        isWorkspaceLocked={false}
+                        onModelChange={vi.fn()}
+                        onAgentChange={vi.fn()}
+                        onPersonaChange={vi.fn()}
+                        onWebSearchChange={vi.fn()}
+                        selectedWebSearchOptionId={WEB_SEARCH_NONE_OPTION_ID}
+                    />
+                </StoreProvider>
+            </TooltipProvider>,
+        );
+
+        await screen.findByTitle('Agent Persona');
+        const textbox = screen.getByRole('textbox');
+        await user.type(textbox, 'Hello agent');
+        await user.click(screen.getByRole('button', { name: /submit/i }));
+
+        await waitFor(() => {
+            expect(sendMessage).toHaveBeenCalledWith(
+                expect.objectContaining({ text: 'Hello agent' }),
+                expect.objectContaining({
+                    metadata: expect.objectContaining({
+                        runtime: 'agent',
+                        agentId: 'agent-1',
+                        personaId: 'persona-agent',
+                        agentModel: { id: 'model', value: 'opus' },
+                        agentThoughtLevel: { id: 'thought', value: 'deep' },
+                    }),
+                }),
+            );
+        });
     });
 });

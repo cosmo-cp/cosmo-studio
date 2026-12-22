@@ -519,6 +519,89 @@ describe('ChatStreamingService workspace coordination', () => {
         expect(mockAcpAgentRuntimeService.setThoughtOption).toHaveBeenCalledBefore(ai.streamText);
     });
 
+    it('discovers agent options outside a chat session without starting MCP servers', async () => {
+        const provider = { languageModel: vi.fn().mockReturnValue('agent'), tools: {}, cleanup: vi.fn() };
+        const models = [{ id: 'model', currentValue: 'a', options: [{ value: 'a', name: 'A' }] }];
+        const thoughts = [{ id: 'thought', currentValue: 'low', options: [{ value: 'low', name: 'Low' }] }];
+        mockAcpAgentRuntimeService.createProvider = vi.fn().mockResolvedValue(provider);
+        mockAcpAgentRuntimeService.getAvailableModels = vi.fn().mockResolvedValue(models);
+        mockAcpAgentRuntimeService.getThoughtOptions = vi.fn().mockReturnValue(thoughts);
+        mockAcpAgentRuntimeService.setModelOption = vi.fn().mockResolvedValue(undefined);
+        await expect(
+            service.getAgentOptions({
+                agentId: 'a',
+                workspaceId: 'ws-1',
+                cwd: null,
+                agentModel: { id: 'model', value: 'a' },
+            }),
+        ).resolves.toEqual({ models: models, thoughts: thoughts });
+        expect(mockAcpAgentRuntimeService.createProvider).toHaveBeenCalledWith(
+            'a',
+            '/canonical/workspace/dir',
+            undefined,
+            null,
+            [],
+        );
+        expect(mockAcpAgentRuntimeService.setModelOption).toHaveBeenCalledWith(provider, { id: 'model', value: 'a' });
+        expect(provider.cleanup).toHaveBeenCalledOnce();
+        expect(workspaceLockService.isWorkspaceBusy('/canonical/workspace/dir')).toBe(false);
+    });
+
+    it('applies persona agent model and thought level and skips stale persona thought when model changes', async () => {
+        const provider = { languageModel: vi.fn().mockReturnValue('agent'), tools: {}, cleanup: vi.fn() };
+        const setModelOption = vi.fn().mockResolvedValue(undefined);
+        const setThoughtOption = vi.fn().mockResolvedValue(undefined);
+        mockAcpAgentRuntimeService.createProvider = vi.fn().mockResolvedValue(provider);
+        mockAcpAgentRuntimeService.setModelOption = setModelOption;
+        mockAcpAgentRuntimeService.setThoughtOption = setThoughtOption;
+        mockAcpAgentRuntimeService.getThoughtOptions = vi.fn().mockReturnValue([]);
+        mockPersonaService.getById = vi.fn().mockResolvedValue({
+            modelIdentifier: 'agent:persona-agent',
+            agentModel: { id: 'model', value: 'opus' },
+            agentThoughtLevel: { id: 'thought', value: 'high' },
+            toolAccessMode: 'none',
+        });
+        ai.streamText.mockReturnValue({ stream: 'mock-stream' });
+
+        await service.createMessageStream(
+            {
+                chatId: 'chat-1',
+                personaId: 'p',
+                messages: [
+                    { id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1', role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+                ],
+            } as ChatSendMessageArgs,
+            new AbortController().signal,
+        );
+        expect(setModelOption).toHaveBeenCalledWith(provider, {
+            id: 'model',
+            value: 'opus',
+        });
+        expect(setThoughtOption).toHaveBeenCalledWith(provider, {
+            id: 'thought',
+            value: 'high',
+        });
+
+        setModelOption.mockClear();
+        setThoughtOption.mockClear();
+        await service.createMessageStream(
+            {
+                chatId: 'chat-1',
+                personaId: 'p',
+                agentModel: { id: 'model', value: 'sonnet' },
+                messages: [
+                    { id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c2', role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+                ],
+            } as ChatSendMessageArgs,
+            new AbortController().signal,
+        );
+        expect(setModelOption).toHaveBeenCalledWith(provider, {
+            id: 'model',
+            value: 'sonnet',
+        });
+        expect(setThoughtOption).not.toHaveBeenCalled();
+    });
+
     it('passes persona agent and MCP restrictions to the ACP session', async () => {
         mockPersonaService.getById = vi.fn().mockResolvedValue({
             modelIdentifier: 'agent:persona-agent',
