@@ -5,7 +5,7 @@ import {
     useGetPersonasQuery,
     useSavePersonaMutation,
 } from '@/features/personas/personas-api';
-import type { Persona, PersonaCreateInput } from 'core/dto';
+import type { AcpOptionSelection, Persona, PersonaCreateInput } from 'core/dto';
 import { useMemo, useState } from 'react';
 
 function getErrorMessage(error: unknown) {
@@ -43,6 +43,8 @@ export function usePersonaPageState() {
     const [modelIdentifier, setModelIdentifier] = useState<string | null>(null);
     const [temperature, setTemperature] = useState<number | null>(0.7);
     const [reasoningEffort, setReasoningEffort] = useState<string | null>(null);
+    const [agentModel, setAgentModel] = useState<AcpOptionSelection | null>(null);
+    const [agentThoughtLevel, setAgentThoughtLevel] = useState<AcpOptionSelection | null>(null);
 
     // Skills
     const [skills, setSkills] = useState<string[]>([]);
@@ -69,6 +71,8 @@ export function usePersonaPageState() {
         setModelIdentifier(null);
         setTemperature(0.7);
         setReasoningEffort(null);
+        setAgentModel(null);
+        setAgentThoughtLevel(null);
         setSkills([]);
         setToolAccessMode('all');
         setAllowedMcpServers([]);
@@ -102,6 +106,8 @@ export function usePersonaPageState() {
         setModelIdentifier(persona.modelIdentifier ?? null);
         setTemperature(persona.temperature ?? 0.7);
         setReasoningEffort(persona.reasoningEffort ?? null);
+        setAgentModel(persona.agentModel ?? null);
+        setAgentThoughtLevel(persona.agentThoughtLevel ?? null);
         setSkills(persona.skills ? [...persona.skills] : []);
         setToolAccessMode((persona.toolAccessMode as 'all' | 'custom' | 'none') ?? 'all');
         setAllowedMcpServers(persona.allowedMcpServers ? [...persona.allowedMcpServers] : []);
@@ -174,6 +180,7 @@ export function usePersonaPageState() {
 
         const effectiveDetails = details.trim() || systemPrompt.trim() || description.trim() || trimmedName;
 
+        const isAgent = modelIdentifier?.startsWith('agent:') ?? false;
         const input: PersonaCreateInput = {
             name: trimmedName,
             description: description.trim() || null,
@@ -181,7 +188,9 @@ export function usePersonaPageState() {
             systemPrompt: systemPrompt.trim() || details.trim() || null,
             avatarUrl: avatarUrl || null,
             modelIdentifier: modelIdentifier || null,
-            reasoningEffort: reasoningEffort,
+            reasoningEffort: isAgent ? null : reasoningEffort,
+            agentModel: isAgent ? agentModel : null,
+            agentThoughtLevel: isAgent ? agentThoughtLevel : null,
             skills: skills,
             toolAccessMode: toolAccessMode,
             allowedMcpServers: allowedMcpServers,
@@ -250,6 +259,8 @@ export function usePersonaPageState() {
         modelIdentifier: modelIdentifier,
         temperature: temperature,
         reasoningEffort: reasoningEffort,
+        agentModel: agentModel,
+        agentThoughtLevel: agentThoughtLevel,
         skills: skills,
         toolAccessMode: toolAccessMode,
         allowedMcpServers: allowedMcpServers,
@@ -271,6 +282,8 @@ export function usePersonaPageState() {
         setModelIdentifier: setModelIdentifier,
         setTemperature: setTemperature,
         setReasoningEffort: setReasoningEffort,
+        setAgentModel: setAgentModel,
+        setAgentThoughtLevel: setAgentThoughtLevel,
         toggleSkill: toggleSkill,
         setToolAccessMode: setToolAccessMode,
         toggleMcpServer: toggleMcpServer,

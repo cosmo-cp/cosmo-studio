@@ -85,4 +85,62 @@ describe('PersonaService', () => {
         await service.delete('p');
         expect(repository.delete).toHaveBeenCalledWith('p');
     });
+
+    it('clears mismatched model and agent options on create and update', async () => {
+        const created = { id: 'p' } as Persona;
+        (repository.create as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(created);
+        (repository.update as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(created);
+
+        await service.create({
+            name: 'Agent Persona',
+            systemPrompt: 'Work carefully',
+            modelIdentifier: 'agent:agent-1',
+            reasoningEffort: 'high',
+            agentModel: { id: 'model', value: 'opus' },
+            agentThoughtLevel: { id: 'thought', value: 'deep' },
+        } as unknown as NewPersona);
+        expect(repository.create).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                modelIdentifier: 'agent:agent-1',
+                reasoningEffort: null,
+                agentModel: { id: 'model', value: 'opus' },
+                agentThoughtLevel: { id: 'thought', value: 'deep' },
+            }),
+        );
+
+        await service.create({
+            name: 'Model Persona',
+            systemPrompt: 'Work carefully',
+            modelIdentifier: 'openai:gpt-5',
+            reasoningEffort: 'medium',
+            agentModel: { id: 'model', value: 'opus' },
+            agentThoughtLevel: { id: 'thought', value: 'deep' },
+        } as unknown as NewPersona);
+        expect(repository.create).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                modelIdentifier: 'openai:gpt-5',
+                reasoningEffort: 'medium',
+                agentModel: null,
+                agentThoughtLevel: null,
+            }),
+        );
+
+        await service.update('p', {
+            modelIdentifier: 'agent:agent-2',
+            reasoningEffort: 'low',
+        } as Partial<NewPersona>);
+        expect(repository.update).toHaveBeenLastCalledWith('p', {
+            modelIdentifier: 'agent:agent-2',
+            reasoningEffort: null,
+        });
+
+        await service.update('p', {
+            modelIdentifier: 'anthropic:claude-sonnet-4-5',
+        } as Partial<NewPersona>);
+        expect(repository.update).toHaveBeenLastCalledWith('p', {
+            modelIdentifier: 'anthropic:claude-sonnet-4-5',
+            agentModel: null,
+            agentThoughtLevel: null,
+        });
+    });
 });

@@ -32,8 +32,24 @@ export class PersonaService {
         const rawPrompt = data.systemPrompt ?? data.details;
         const prompt = normalizeRequired(rawPrompt, 'Details or system prompt');
 
+        const isAgent = data.modelIdentifier?.startsWith('agent:') ?? false;
+        const normalizedIntelligence =
+            data.modelIdentifier !== undefined
+                ? isAgent
+                    ? {
+                          reasoningEffort: null,
+                          agentModel: data.agentModel ?? null,
+                          agentThoughtLevel: data.agentThoughtLevel ?? null,
+                      }
+                    : {
+                          agentModel: null,
+                          agentThoughtLevel: null,
+                      }
+                : {};
+
         return this.personaRepository.create({
             ...data,
+            ...normalizedIntelligence,
             name: name,
             details: prompt,
             systemPrompt: prompt,
@@ -59,6 +75,15 @@ export class PersonaService {
             const prompt = normalizeRequired(rawPrompt, 'Details or system prompt');
             normalizedUpdates.details = prompt;
             normalizedUpdates.systemPrompt = prompt;
+        }
+
+        if (updates.modelIdentifier !== undefined) {
+            if (updates.modelIdentifier?.startsWith('agent:')) {
+                normalizedUpdates.reasoningEffort = null;
+            } else {
+                normalizedUpdates.agentModel = null;
+                normalizedUpdates.agentThoughtLevel = null;
+            }
         }
 
         return this.personaRepository.update(id, normalizedUpdates);

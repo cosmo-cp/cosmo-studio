@@ -19,6 +19,8 @@ const mockPersona: Persona = {
     modelIdentifier: 'anthropic:claude-3-7-sonnet',
     temperature: 0.2,
     reasoningEffort: 'high',
+    agentModel: null,
+    agentThoughtLevel: null,
     skills: ['egm-bootstrap'],
     toolAccessMode: 'custom',
     allowedMcpServers: [],
@@ -161,5 +163,156 @@ describe('PersonaList component', () => {
         fireEvent.click(toolsTab);
         expect(await screen.findByText('Tool Access Mode')).toBeInTheDocument();
         expect(screen.queryByText('Exa Web Search')).not.toBeInTheDocument();
+    });
+
+    it('lets users select agent model and effort options and saves them', async () => {
+        let updatedPayload: unknown = null;
+        const getOptionsCalls: unknown[] = [];
+        const appDataSource = createMockAppDataSource({
+            persona: {
+                getAll: async () => {
+                    return [
+                        {
+                            ...mockPersona,
+                            modelIdentifier: 'agent:agent-1',
+                            reasoningEffort: null,
+                            agentModel: null,
+                            agentThoughtLevel: null,
+                        },
+                    ];
+                },
+                update: async (_id, input) => {
+                    updatedPayload = input;
+                    return { ...mockPersona, ...input } as Persona;
+                },
+            },
+            acpAgent: {
+                getAll: async () => {
+                    return [
+                        {
+                            id: 'agent-1',
+                            name: 'Coding Agent',
+                            enabled: true,
+                            defaultCwd: '/repo',
+                            defaultWorkspaceId: null,
+                        } as AcpAgentView,
+                    ];
+                },
+                getOptions: async (input) => {
+                    getOptionsCalls.push(input);
+                    return {
+                        models: [
+                            {
+                                id: 'model',
+                                currentValue: 'basic',
+                                options: [
+                                    { value: 'basic', name: 'Basic' },
+                                    { value: 'advanced', name: 'Advanced' },
+                                ],
+                            },
+                        ],
+                        thoughts: [
+                            {
+                                id: 'thought',
+                                currentValue: 'low',
+                                options:
+                                    input.agentModel?.value === 'advanced'
+                                        ? [
+                                              { value: 'low', name: 'Low' },
+                                              { value: 'deep', name: 'Deep' },
+                                          ]
+                                        : [
+                                              { value: 'low', name: 'Low' },
+                                              { value: 'high', name: 'High' },
+                                          ],
+                            },
+                        ],
+                    };
+                },
+            },
+        });
+
+        render(
+            <StoreProvider appDataSource={appDataSource}>
+                <PersonaList />
+            </StoreProvider>,
+        );
+
+        expect(await screen.findByText('Coding Agent')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Edit EGM Architect' }));
+        const tab = screen.getByRole('tab', { name: 'Intelligence' });
+        fireEvent.pointerDown(tab, { button: 0, ctrlKey: false });
+        fireEvent.keyDown(tab, { key: 'Enter' });
+        fireEvent.click(tab);
+
+        const modelSelect = await screen.findByRole('combobox', { name: 'Model' });
+        expect(await screen.findByRole('option', { name: 'Advanced' })).toBeInTheDocument();
+        fireEvent.change(modelSelect, { target: { value: 'advanced' } });
+
+        expect(await screen.findByRole('option', { name: 'Deep' })).toBeInTheDocument();
+        const effortSelect = screen.getByRole('combobox', { name: 'Effort' });
+        fireEvent.change(effortSelect, { target: { value: 'deep' } });
+
+        expect(getOptionsCalls).toEqual([
+            { agentId: 'agent-1', workspaceId: null, cwd: '/repo' },
+            { agentId: 'agent-1', workspaceId: null, cwd: '/repo', agentModel: { id: 'model', value: 'advanced' } },
+        ]);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Update persona' }));
+        await screen.findByText('Coding Agent');
+        expect(updatedPayload).toMatchObject({
+            modelIdentifier: 'agent:agent-1',
+            reasoningEffort: null,
+            agentModel: { id: 'model', value: 'advanced' },
+            agentThoughtLevel: { id: 'thought', value: 'deep' },
+        });
+    });
+
+    it('shows unavailable saved agent options and prompts for a workspace when agent has none', async () => {
+        const appDataSource = createMockAppDataSource({
+            persona: {
+                getAll: async () => {
+                    return [
+                        {
+                            ...mockPersona,
+                            modelIdentifier: 'agent:agent-1',
+                            reasoningEffort: null,
+                            agentModel: { id: 'model', value: 'legacy-model' },
+                            agentThoughtLevel: { id: 'thought', value: 'max' },
+                        },
+                    ];
+                },
+            },
+            acpAgent: {
+                getAll: async () => {
+                    return [
+                        {
+                            id: 'agent-1',
+                            name: 'Coding Agent',
+                            enabled: true,
+                            defaultCwd: null,
+                            defaultWorkspaceId: null,
+                        } as AcpAgentView,
+                    ];
+                },
+            },
+        });
+
+        render(
+            <StoreProvider appDataSource={appDataSource}>
+                <PersonaList />
+            </StoreProvider>,
+        );
+
+        expect(await screen.findByText('legacy-model · max')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Edit EGM Architect' }));
+        const tab = screen.getByRole('tab', { name: 'Intelligence' });
+        fireEvent.pointerDown(tab, { button: 0, ctrlKey: false });
+        fireEvent.keyDown(tab, { key: 'Enter' });
+        fireEvent.click(tab);
+
+        expect(await screen.findByText(/select a workspace to discover/i)).toBeInTheDocument();
+        expect(screen.getByRole('combobox', { name: 'Model' })).toHaveValue('legacy-model');
+        expect(screen.getByRole('combobox', { name: 'Effort' })).toHaveValue('max');
     });
 });

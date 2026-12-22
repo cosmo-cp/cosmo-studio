@@ -51,5 +51,22 @@ describe('persona input validation', () => {
         expect(schemas.create.safeParse([{ ...valid, modelIdentifier: '' }]).success).toBe(false);
         expect(schemas.create.safeParse([{ ...valid, unexpected: true }]).success).toBe(false);
         expect(schemas.update.safeParse(['id', { systemPrompt: '' }]).success).toBe(false);
+        expect(
+            schemas.create.safeParse([
+                {
+                    ...valid,
+                    agentModel: { id: 'model', value: 'opus' },
+                    agentThoughtLevel: { id: 'thought', value: 'high' },
+                },
+            ]).success,
+        ).toBe(true);
+        expect(schemas.create.safeParse([{ ...valid, agentModel: null, agentThoughtLevel: null }]).success).toBe(true);
+        expect(schemas.create.safeParse([{ ...valid, agentModel: { id: '', value: 'opus' } }]).success).toBe(false);
+        expect(schemas.create.safeParse([{ ...valid, agentThoughtLevel: { id: 'thought', value: '' } }]).success).toBe(
+            false,
+        );
+        expect(
+            schemas.create.safeParse([{ ...valid, agentModel: { id: 'model', value: 'opus', extra: true } }]).success,
+        ).toBe(false);
     });
 });

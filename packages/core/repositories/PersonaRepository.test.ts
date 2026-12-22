@@ -100,4 +100,21 @@ describe('PersonaRepository', () => {
         expect(fetched?.role).toBe('Enterprise Architect');
         expect(fetched?.skills).toEqual(['egm-bootstrap', 'run-workflow']);
     });
+
+    it('persists and retrieves agent model and thought level selections', async () => {
+        const created = await repository.create({
+            name: 'Agent Architect',
+            details: 'Use the agent.',
+            modelIdentifier: 'agent:11111111-1111-4111-8111-111111111111',
+            agentModel: { id: 'model', value: 'opus' },
+            agentThoughtLevel: { id: 'thought', value: 'high' },
+        } as unknown as NewPersona);
+
+        expect(created.agentModel).toEqual({ id: 'model', value: 'opus' });
+        expect(created.agentThoughtLevel).toEqual({ id: 'thought', value: 'high' });
+
+        const fetched = await repository.getById(created.id);
+        expect(fetched?.agentModel).toEqual({ id: 'model', value: 'opus' });
+        expect(fetched?.agentThoughtLevel).toEqual({ id: 'thought', value: 'high' });
+    });
 });

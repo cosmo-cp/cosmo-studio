@@ -5,6 +5,7 @@ import type {
     AcpRegistryInstallInput,
     AcpRegistryView,
     AcpAgentTestResult,
+    AcpAgentOptionsQuery,
     AcpThoughtQuery,
     AcpSessionOptions,
 } from 'core/dto';
@@ -14,6 +15,9 @@ import { callRpc } from './common';
 export const acpAgentHttpApi: AcpAgentApi = {
     getThoughtOptions: (input: AcpThoughtQuery) => {
         return callRpc<AcpSessionOptions>('acpAgent', 'getThoughtOptions', [input]);
+    },
+    getOptions: (input: AcpAgentOptionsQuery) => {
+        return callRpc<AcpSessionOptions>('acpAgent', 'getOptions', [input]);
     },
     getAll: () => {
         return callRpc<AcpAgentView[]>('acpAgent', 'getAll', []);

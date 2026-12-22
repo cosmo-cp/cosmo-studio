@@ -6,6 +6,11 @@ import { z } from 'zod';
 import { IpcController, IpcHandler } from '../ipc/Decorators';
 import { Controller } from './Controller';
 
+const acpOptionSelectionSchema = z.strictObject({
+    id: z.string().min(1),
+    value: z.string().min(1),
+});
+
 const personaFields = z.strictObject({
     name: z.string().trim().min(1),
     details: z.string().optional(),
@@ -15,6 +20,8 @@ const personaFields = z.strictObject({
         .trim()
         .regex(/^[^:]+:.+$/),
     reasoningEffort: z.enum(['low', 'medium', 'high']).nullable().optional(),
+    agentModel: acpOptionSelectionSchema.nullable().optional(),
+    agentThoughtLevel: acpOptionSelectionSchema.nullable().optional(),
     description: z.string().nullable().optional(),
     avatarUrl: z.string().nullable().optional(),
     skills: z.array(z.string()).optional(),

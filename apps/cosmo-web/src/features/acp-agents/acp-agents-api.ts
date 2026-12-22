@@ -2,6 +2,7 @@ import type { BackendCacheHelpers } from '@/lib/store/backend-hooks';
 import { useBackendMutation, useBackendQuery } from '@/lib/store/backend-hooks';
 import type {
     AcpAgentCreateInput,
+    AcpAgentOptionsQuery,
     AcpAgentUpdateInput,
     AcpAgentView,
     AcpRegistryInstallInput,
@@ -133,6 +134,17 @@ export function useAcpThoughtOptionsQuery(input: AcpThoughtQuery | null, skip: b
         input ? ['acp-thought-options', input] : null,
         (source) => {
             return source.acpAgent.getThoughtOptions(input!);
+        },
+        { skip: skip || !input, revalidateOnMount: true },
+    );
+}
+
+// Discover models and effort levels for an agent outside of a chat session.
+export function useAcpAgentOptionsQuery(input: AcpAgentOptionsQuery | null, skip: boolean) {
+    return useBackendQuery(
+        input ? ['acp-agent-options', input] : null,
+        (source) => {
+            return source.acpAgent.getOptions(input!);
         },
         { skip: skip || !input, revalidateOnMount: true },
     );

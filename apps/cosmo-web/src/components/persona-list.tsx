@@ -1,8 +1,9 @@
 'use client';
 
 import { IntelligenceSelector } from '@/components/intelligence-selector';
+import { WorkspaceSelector } from '@/components/workspace-selector';
 import { useGetProvidersQuery } from '@/features/providers/providers-api';
-import { useGetAcpAgentsQuery } from '@/features/acp-agents/acp-agents-api';
+import { useAcpAgentOptionsQuery, useGetAcpAgentsQuery } from '@/features/acp-agents/acp-agents-api';
 import { useGetMcpServersQuery } from '@/features/mcp-servers/mcp-servers-api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,7 @@ import { useGetSkillsQuery } from '@/features/skills/skills-api';
 import { cn } from '@/lib/utils';
 import { getReasoningEfforts } from 'core/reasoningEffort';
 import { Edit, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 
 export function PersonaList() {
     const {
@@ -36,6 +38,8 @@ export function PersonaList() {
         systemPrompt,
         modelIdentifier,
         reasoningEffort,
+        agentModel,
+        agentThoughtLevel,
         skills,
         toolAccessMode,
         allowedMcpServers,
@@ -53,6 +57,8 @@ export function PersonaList() {
         setSystemPrompt,
         setModelIdentifier,
         setReasoningEffort,
+        setAgentModel,
+        setAgentThoughtLevel,
         toggleSkill,
         setToolAccessMode,
         handleDialogOpenChange,
@@ -63,12 +69,69 @@ export function PersonaList() {
         getErrorMessage,
     } = usePersonaPageState();
 
+    const [activeTab, setActiveTab] = useState('identity');
+    const [discoveryWorkspaceId, setDiscoveryWorkspaceId] = useState<string | null>(null);
+
     const { data: providers = [] } = useGetProvidersQuery();
     const { data: agents = [] } = useGetAcpAgentsQuery();
     const { data: servers = [] } = useGetMcpServersQuery();
     const { data: availableSkills = [] } = useGetSkillsQuery();
 
-    const [providerName, ...modelParts] = (modelIdentifier ?? '').split(':');
+    const isAgentSelected = modelIdentifier?.startsWith('agent:') ?? false;
+    const selectedAgentId = isAgentSelected ? modelIdentifier!.slice(6) : null;
+    const selectedAgent = selectedAgentId
+        ? agents.find((agent) => {
+              return agent.id === selectedAgentId;
+          })
+        : undefined;
+    const hasAgentDefaultWorkspace = Boolean(selectedAgent?.defaultWorkspaceId || selectedAgent?.defaultCwd);
+    const optionsWorkspaceId = discoveryWorkspaceId || selectedAgent?.defaultWorkspaceId || null;
+    const optionsCwd = discoveryWorkspaceId ? null : selectedAgent?.defaultCwd || null;
+    const agentNeedsWorkspace = Boolean(selectedAgent?.enabled && !optionsWorkspaceId && !optionsCwd);
+    const canDiscoverAgent =
+        isOpen &&
+        activeTab === 'intelligence' &&
+        Boolean(selectedAgent?.enabled) &&
+        Boolean(optionsWorkspaceId || optionsCwd);
+    const baseAgentOptionsInput =
+        canDiscoverAgent && selectedAgentId
+            ? { agentId: selectedAgentId, workspaceId: optionsWorkspaceId, cwd: optionsCwd }
+            : null;
+    const baseAgentOptionsQuery = useAcpAgentOptionsQuery(baseAgentOptionsInput, !canDiscoverAgent);
+    const discoveredAgentModelOption = baseAgentOptionsQuery.data?.models[0];
+    const isSavedAgentModelAvailable = Boolean(
+        agentModel &&
+            discoveredAgentModelOption &&
+            agentModel.id === discoveredAgentModelOption.id &&
+            discoveredAgentModelOption.options.some((option) => {
+                return option.value === agentModel.value;
+            }),
+    );
+    const needsModelThoughtsQuery = Boolean(
+        canDiscoverAgent &&
+            isSavedAgentModelAvailable &&
+            agentModel &&
+            discoveredAgentModelOption &&
+            agentModel.value !== discoveredAgentModelOption.currentValue,
+    );
+    const modelThoughtsInput =
+        needsModelThoughtsQuery && baseAgentOptionsInput && agentModel
+            ? { ...baseAgentOptionsInput, agentModel: agentModel }
+            : null;
+    const modelThoughtsQuery = useAcpAgentOptionsQuery(modelThoughtsInput, !needsModelThoughtsQuery);
+    const discoveredAgentThoughtOption = needsModelThoughtsQuery
+        ? modelThoughtsQuery.data?.thoughts[0]
+        : baseAgentOptionsQuery.data?.thoughts[0];
+    const isLoadingAgentModels = baseAgentOptionsQuery.isLoading;
+    const agentModelsError = Boolean(baseAgentOptionsQuery.error);
+    const isLoadingAgentThoughts = needsModelThoughtsQuery
+        ? modelThoughtsQuery.isLoading
+        : baseAgentOptionsQuery.isLoading;
+    const agentThoughtsError = needsModelThoughtsQuery
+        ? Boolean(modelThoughtsQuery.error)
+        : Boolean(baseAgentOptionsQuery.error);
+
+    const [providerName, ...modelParts] = (isAgentSelected ? '' : (modelIdentifier ?? '')).split(':');
     const selectedProvider = providers.find((provider) => {
         return provider.name === providerName;
     });
@@ -78,6 +141,14 @@ export function PersonaList() {
     const efforts = selectedProvider
         ? getReasoningEfforts(selectedProvider.type, modelParts.join(':'), selectedModel?.reasoning ?? false)
         : [];
+
+    const onDialogOpenChange = (open: boolean) => {
+        if (!open) {
+            setActiveTab('identity');
+            setDiscoveryWorkspaceId(null);
+        }
+        handleDialogOpenChange(open);
+    };
 
     // Resolve stored agent identifiers to names in both the list and the editor.
     const intelligenceLabel = (identifier: string | null) => {
@@ -134,7 +205,17 @@ export function PersonaList() {
                                                 <span className="block truncate">{persona.name}</span>
                                             </TableCell>
                                             <TableCell className="font-mono text-xs text-muted-foreground">
-                                                {intelligenceLabel(persona.modelIdentifier)}
+                                                <span className="block">
+                                                    {intelligenceLabel(persona.modelIdentifier)}
+                                                </span>
+                                                {persona.modelIdentifier?.startsWith('agent:') &&
+                                                (persona.agentModel || persona.agentThoughtLevel) ? (
+                                                    <span className="mt-0.5 block truncate text-[11px] opacity-80">
+                                                        {[persona.agentModel?.value, persona.agentThoughtLevel?.value]
+                                                            .filter(Boolean)
+                                                            .join(' · ')}
+                                                    </span>
+                                                ) : null}
                                             </TableCell>
                                             <TableCell>
                                                 {persona.skills && persona.skills.length > 0 ? (
@@ -208,7 +289,7 @@ export function PersonaList() {
                 )}
             </section>
 
-            <Dialog open={isOpen} onOpenChange={handleDialogOpenChange}>
+            <Dialog open={isOpen} onOpenChange={onDialogOpenChange}>
                 <DialogContent className="sm:max-w-[560px] h-[min(85dvh,680px)] flex flex-col">
                     <DialogHeader>
                         <DialogTitle>{editingPersona ? 'Edit Persona' : 'Add Persona'}</DialogTitle>
@@ -219,7 +300,7 @@ export function PersonaList() {
                         </DialogDescription>
                     </DialogHeader>
 
-                    <Tabs defaultValue="identity" className="min-h-0 flex-1 overflow-y-auto">
+                    <Tabs value={activeTab} onValueChange={setActiveTab} className="min-h-0 flex-1 overflow-y-auto">
                         <TabsList className="grid grid-cols-4 w-full">
                             <TabsTrigger value="identity">Identity</TabsTrigger>
                             <TabsTrigger value="intelligence">Intelligence</TabsTrigger>
@@ -291,6 +372,11 @@ export function PersonaList() {
                                             onChange={(value) => {
                                                 setModelIdentifier(value);
                                                 setReasoningEffort(null);
+                                                if (value !== modelIdentifier) {
+                                                    setAgentModel(null);
+                                                    setAgentThoughtLevel(null);
+                                                    setDiscoveryWorkspaceId(null);
+                                                }
                                             }}
                                         />
                                     </div>
@@ -304,6 +390,154 @@ export function PersonaList() {
                                     </div>
                                 </div>
                             </div>
+                            {isAgentSelected && (
+                                <div className="space-y-4">
+                                    {selectedAgent && !selectedAgent.enabled ? (
+                                        <p className="text-xs text-muted-foreground">
+                                            Enable this agent to load available models and effort levels.
+                                        </p>
+                                    ) : selectedAgent && !hasAgentDefaultWorkspace ? (
+                                        <div className="space-y-2">
+                                            <label className="text-sm font-medium">Workspace for options</label>
+                                            <div>
+                                                <WorkspaceSelector
+                                                    aria-label="Workspace for agent options"
+                                                    value={discoveryWorkspaceId}
+                                                    onChange={setDiscoveryWorkspaceId}
+                                                    allowNone
+                                                    placeholder="Select workspace"
+                                                    className="h-9 w-full justify-between"
+                                                />
+                                            </div>
+                                            {agentNeedsWorkspace && (
+                                                <p className="text-xs text-muted-foreground">
+                                                    Select a workspace to discover this agent&apos;s models and effort
+                                                    levels.
+                                                </p>
+                                            )}
+                                        </div>
+                                    ) : null}
+                                    <div className="space-y-2">
+                                        <label htmlFor="persona-agent-model" className="text-sm font-medium">
+                                            Model
+                                        </label>
+                                        <select
+                                            id="persona-agent-model"
+                                            className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                                            disabled={
+                                                !agentModel &&
+                                                (isLoadingAgentModels ||
+                                                    agentModelsError ||
+                                                    !discoveredAgentModelOption ||
+                                                    discoveredAgentModelOption.options.length === 0)
+                                            }
+                                            value={agentModel?.value ?? ''}
+                                            onChange={(event) => {
+                                                const nextValue = event.target.value;
+                                                if (!nextValue) {
+                                                    setAgentModel(null);
+                                                    setAgentThoughtLevel(null);
+                                                    return;
+                                                }
+                                                if (discoveredAgentModelOption) {
+                                                    setAgentModel({
+                                                        id: discoveredAgentModelOption.id,
+                                                        value: nextValue,
+                                                    });
+                                                    setAgentThoughtLevel(null);
+                                                }
+                                            }}
+                                        >
+                                            <option value="">Agent default</option>
+                                            {agentModel && !isSavedAgentModelAvailable && (
+                                                <option value={agentModel.value}>
+                                                    {agentModel.value}
+                                                    {discoveredAgentModelOption ? ' (unavailable)' : ''}
+                                                </option>
+                                            )}
+                                            {discoveredAgentModelOption?.options.map((option) => {
+                                                return (
+                                                    <option key={option.value} value={option.value}>
+                                                        {option.name}
+                                                    </option>
+                                                );
+                                            })}
+                                        </select>
+                                        <p className="text-xs text-muted-foreground">
+                                            {isLoadingAgentModels
+                                                ? 'Loading available models…'
+                                                : agentModelsError
+                                                  ? 'Unable to load models from this agent.'
+                                                  : discoveredAgentModelOption &&
+                                                      discoveredAgentModelOption.options.length > 0
+                                                    ? 'Used as the default model when chatting with this persona.'
+                                                    : canDiscoverAgent
+                                                      ? 'This agent does not advertise selectable models.'
+                                                      : 'Uses the agent default unless overridden in chat.'}
+                                        </p>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <label htmlFor="persona-agent-effort" className="text-sm font-medium">
+                                            Effort
+                                        </label>
+                                        <select
+                                            id="persona-agent-effort"
+                                            className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                                            disabled={
+                                                !agentThoughtLevel &&
+                                                (isLoadingAgentThoughts ||
+                                                    agentThoughtsError ||
+                                                    !discoveredAgentThoughtOption ||
+                                                    discoveredAgentThoughtOption.options.length === 0)
+                                            }
+                                            value={agentThoughtLevel?.value ?? ''}
+                                            onChange={(event) => {
+                                                const nextValue = event.target.value;
+                                                if (!nextValue) {
+                                                    setAgentThoughtLevel(null);
+                                                    return;
+                                                }
+                                                if (discoveredAgentThoughtOption) {
+                                                    setAgentThoughtLevel({
+                                                        id: discoveredAgentThoughtOption.id,
+                                                        value: nextValue,
+                                                    });
+                                                }
+                                            }}
+                                        >
+                                            <option value="">Agent default</option>
+                                            {agentThoughtLevel &&
+                                                !discoveredAgentThoughtOption?.options.some((option) => {
+                                                    return option.value === agentThoughtLevel.value;
+                                                }) && (
+                                                    <option value={agentThoughtLevel.value}>
+                                                        {agentThoughtLevel.value}
+                                                        {discoveredAgentThoughtOption ? ' (unavailable)' : ''}
+                                                    </option>
+                                                )}
+                                            {discoveredAgentThoughtOption?.options.map((option) => {
+                                                return (
+                                                    <option key={option.value} value={option.value}>
+                                                        {option.name}
+                                                    </option>
+                                                );
+                                            })}
+                                        </select>
+                                        <p className="text-xs text-muted-foreground">
+                                            {isLoadingAgentThoughts
+                                                ? 'Loading effort options…'
+                                                : agentThoughtsError
+                                                  ? 'Unable to load effort levels from this agent.'
+                                                  : discoveredAgentThoughtOption &&
+                                                      discoveredAgentThoughtOption.options.length > 0
+                                                    ? 'Effort levels advertised by the agent for the selected model.'
+                                                    : canDiscoverAgent
+                                                      ? 'This agent does not advertise effort levels for the selected model.'
+                                                      : 'Uses the agent default unless overridden in chat.'}
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
                             {efforts.length > 0 && (
                                 <div className="space-y-2">
                                     <label htmlFor="persona-reasoning-effort" className="text-sm font-medium">

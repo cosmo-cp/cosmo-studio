@@ -137,6 +137,18 @@ export interface McpToolSelection {
     name: string;
 }
 
+export interface AcpOptionSelection {
+    id: string;
+    value: string;
+}
+
+export interface AcpAgentOptionsQuery {
+    agentId: string;
+    workspaceId: string | null;
+    cwd: string | null;
+    agentModel?: AcpOptionSelection;
+}
+
 export interface AcpThoughtQuery {
     chatId: string;
     agentId: string;
@@ -144,7 +156,7 @@ export interface AcpThoughtQuery {
     cwd: string | null;
     personaId: string | null;
     mcpTools?: McpToolSelection[];
-    agentModel?: { id: string; value: string };
+    agentModel?: AcpOptionSelection;
 }
 
 export interface AcpThoughtOption {
@@ -165,8 +177,8 @@ export interface ChatSendMessageArgs {
     mcpTools?: McpToolSelection[];
     modelIdentifier?: string;
     reasoningEffort?: 'low' | 'medium' | 'high' | null;
-    agentThoughtLevel?: { id: string; value: string };
-    agentModel?: { id: string; value: string };
+    agentThoughtLevel?: AcpOptionSelection;
+    agentModel?: AcpOptionSelection;
     personaId?: string;
     personaName?: string;
     runtime?: ChatRuntime;
