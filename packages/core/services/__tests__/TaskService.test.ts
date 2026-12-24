@@ -24,6 +24,8 @@ describe('TaskService', () => {
         provider: 'anthropic',
         modelId: 'claude-3-7-sonnet',
         agentId: null,
+        schedule: null,
+        nextRunAt: null,
         nextTaskId: null,
         closedAt: null,
         createdAt: new Date(),
@@ -41,6 +43,8 @@ describe('TaskService', () => {
             close: vi.fn(),
             updateStatus: vi.fn(),
             listByStatus: vi.fn(),
+            listDueScheduled: vi.fn(),
+            advanceSchedule: vi.fn(),
             createPlan: vi.fn(),
             applyReviewedChange: vi.fn(),
         };
@@ -473,5 +477,82 @@ describe('TaskService', () => {
         mockWorkspaceService.get.mockResolvedValue({ canonicalPath: '/studio' });
         await service.createPlan(steps);
         expect(mockRepo.createPlan).toHaveBeenCalledWith(steps);
+    });
+
+    describe('scheduling', () => {
+        it('computes nextRunAt on create for once_at and recurring and rejects invalid windows', async () => {
+            const future = new Date(Date.now() + 3_600_000);
+            mockRepo.create.mockResolvedValue(sampleTask);
+
+            await service.create({
+                title: 'Future Run',
+                description: 'Desc',
+                workspacePath: '/ws',
+                schedule: { mode: 'once_at', runAt: future.toISOString() },
+            });
+            expect(mockRepo.create).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    schedule: { mode: 'once_at', runAt: future.toISOString() },
+                    nextRunAt: future,
+                }),
+            );
+
+            await expect(
+                service.create({
+                    title: 'Past Run',
+                    description: 'Desc',
+                    workspacePath: '/ws',
+                    schedule: { mode: 'once_at', runAt: new Date(Date.now() - 60_000).toISOString() },
+                }),
+            ).rejects.toThrow('must be in the future');
+
+            await expect(
+                service.create({
+                    title: 'Empty Window',
+                    description: 'Desc',
+                    workspacePath: '/ws',
+                    schedule: {
+                        mode: 'recurring',
+                        time: '09:00',
+                        daysOfWeek: [1],
+                        startAt: new Date(2027, 0, 5, 0, 0, 0, 0).toISOString(), // Tuesday
+                        endAt: new Date(2027, 0, 7, 23, 59, 0, 0).toISOString(), // Thursday
+                    },
+                }),
+            ).rejects.toThrow('No upcoming runs');
+        });
+
+        it('preserves nextRunAt when editing unrelated fields with an unchanged schedule and blocks schedule changes while running', async () => {
+            const pastRun = new Date(Date.now() - 60_000).toISOString();
+            const existing: Task = {
+                ...sampleTask,
+                schedule: { mode: 'once_at', runAt: pastRun },
+                nextRunAt: null,
+            };
+            mockRepo.getById.mockResolvedValue(existing);
+            mockRepo.update.mockResolvedValue({ ...existing, title: 'Renamed' });
+
+            await service.update(existing.id, {
+                title: 'Renamed',
+                schedule: { mode: 'once_at', runAt: pastRun },
+            });
+            expect(mockRepo.update).toHaveBeenCalledWith(existing.id, { title: 'Renamed' });
+
+            mockRepo.getById.mockResolvedValue({ ...sampleTask, status: 'in_progress' });
+            await expect(service.update(sampleTask.id, { schedule: { mode: 'once_now' } })).rejects.toThrow(
+                'Cannot change schedule while task is actively running',
+            );
+        });
+
+        it('delegates listDueScheduled and advanceSchedule to repository', async () => {
+            const now = new Date();
+            const expected = new Date(now.getTime() + 60_000);
+            mockRepo.listDueScheduled.mockResolvedValue([sampleTask]);
+            mockRepo.advanceSchedule.mockResolvedValue(true);
+
+            expect(await service.listDueScheduled(now)).toEqual([sampleTask]);
+            expect(await service.advanceSchedule(sampleTask.id, now, expected)).toBe(true);
+            expect(mockRepo.advanceSchedule).toHaveBeenCalledWith(sampleTask.id, now, expected);
+        });
     });
 });

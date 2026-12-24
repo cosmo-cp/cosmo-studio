@@ -26,6 +26,40 @@ const taskListFilterSchema = z.object({
     includeClosed: z.boolean().optional(),
 });
 
+const isoTimestampSchema = z.string().refine(
+    /** Ensure schedule timestamps parse cleanly across runtimes. */ (value) => {
+        return !Number.isNaN(new Date(value).getTime());
+    },
+    { message: 'Timestamp must be a valid ISO date and time' },
+);
+
+const taskScheduleSchema = z.discriminatedUnion('mode', [
+    z.strictObject({
+        mode: z.literal('once_now'),
+    }),
+    z.strictObject({
+        mode: z.literal('once_at'),
+        runAt: isoTimestampSchema,
+    }),
+    z
+        .strictObject({
+            mode: z.literal('recurring'),
+            time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Time must use 24-hour HH:mm format'),
+            daysOfWeek: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+            startAt: isoTimestampSchema,
+            endAt: isoTimestampSchema,
+        })
+        .refine(
+            /** Require a positive recurrence window. */ (data) => {
+                return new Date(data.endAt).getTime() > new Date(data.startAt).getTime();
+            },
+            {
+                message: 'End date and time must be after start date and time',
+                path: ['endAt'],
+            },
+        ),
+]);
+
 const taskCreateSchema = z
     .strictObject({
         requestId: z.uuid().optional(),
@@ -37,6 +71,7 @@ const taskCreateSchema = z
         provider: z.string().optional().nullable(),
         modelId: z.string().optional().nullable(),
         agentId: z.string().uuid().optional().nullable(),
+        schedule: taskScheduleSchema.optional().nullable(),
     })
     .refine(
         /** Require a resolvable workspace on standalone tasks. */
@@ -52,7 +87,8 @@ const taskCreateSchema = z
 const planSchema = z
     .array(
         taskCreateSchema.refine(
-            /** Require complete runtime choices for each reviewed step. */ (item) => {
+            /** Require complete runtime choices and keep plan creation unscheduled. */ (item) => {
+                if (item.schedule) return false;
                 if (!item.requestId || !item.workspaceId || !item.workspacePath) return false;
                 if (item.runtime === 'agent') return Boolean(item.agentId && !item.provider && !item.modelId);
                 return Boolean(
@@ -64,8 +100,8 @@ const planSchema = z
     .min(2)
     .max(10);
 
-const taskUpdateSchema = z.object({
-    title: z.string().min(1).optional(),
+const taskUpdateSchema = z.strictObject({
+    title: z.string().trim().min(1).optional(),
     description: z.string().optional(),
     workspacePath: z.string().optional(),
     workspaceId: z.string().uuid().optional().nullable(),
@@ -73,6 +109,7 @@ const taskUpdateSchema = z.object({
     provider: z.string().optional().nullable(),
     modelId: z.string().optional().nullable(),
     agentId: z.string().uuid().optional().nullable(),
+    schedule: taskScheduleSchema.optional().nullable(),
 });
 
 const commentCreateSchema = z.object({

@@ -2,6 +2,7 @@ import { inject, injectable } from 'inversify';
 import { Task, TaskCreateInput, TaskListFilter, TaskUpdateInput, TaskWithLinks } from '../dto';
 import { getCoreLogger } from '../platform/CoreLogger';
 import { TaskRepository } from '../repositories/TaskRepository';
+import { areTaskSchedulesEqual, computeNextRunAt, normalizeTaskSchedule } from '../types/taskSchedule';
 import { CORETYPES } from '../types/types';
 import { WorkspaceService } from './WorkspaceService';
 
@@ -68,6 +69,18 @@ export class TaskService {
             throw new Error('Workspace path is required.');
         }
 
+        const scheduleInput = input.schedule !== undefined ? normalizeTaskSchedule(input.schedule) : undefined;
+        let nextRunAt: Date | null | undefined;
+        if (scheduleInput !== undefined) {
+            nextRunAt = computeNextRunAt(scheduleInput, { after: new Date(), inclusive: true });
+            if (scheduleInput?.mode === 'once_at' && !nextRunAt) {
+                throw new Error('Scheduled date and time must be in the future.');
+            }
+            if (scheduleInput?.mode === 'recurring' && !nextRunAt) {
+                throw new Error('No upcoming runs fall within the selected schedule window.');
+            }
+        }
+
         getCoreLogger().info(`Creating task "${title}" targeting workspace: ${workspacePath}`);
 
         return this.taskRepository.create({
@@ -77,6 +90,7 @@ export class TaskService {
             workspaceId: workspaceId,
             status: input.status ?? 'not_started',
             runtime: input.runtime ?? 'model',
+            ...(scheduleInput !== undefined ? { schedule: scheduleInput, nextRunAt: nextRunAt ?? null } : {}),
         });
     }
 
@@ -87,7 +101,7 @@ export class TaskService {
             throw new Error(`Task ${id} does not exist.`);
         }
 
-        const sanitized: TaskUpdateInput = { ...updates };
+        const sanitized: TaskUpdateInput & { nextRunAt?: Date | null } = { ...updates };
 
         if (updates.workspaceId !== undefined) {
             if (updates.workspaceId) {
@@ -115,6 +129,27 @@ export class TaskService {
 
         if (updates.title !== undefined) {
             sanitized.title = normalizeRequired(updates.title, 'Title');
+        }
+
+        if (updates.schedule !== undefined) {
+            const schedule = normalizeTaskSchedule(updates.schedule);
+            if (!areTaskSchedulesEqual(existing.schedule, schedule)) {
+                if (existing.status === 'in_progress') {
+                    throw new Error('Cannot change schedule while task is actively running. Cancel the task first.');
+                }
+                const nextRunAt = computeNextRunAt(schedule, { after: new Date(), inclusive: true });
+                if (schedule?.mode === 'once_at' && !nextRunAt) {
+                    throw new Error('Scheduled date and time must be in the future.');
+                }
+                if (schedule?.mode === 'recurring' && !nextRunAt) {
+                    throw new Error('No upcoming runs fall within the selected schedule window.');
+                }
+                sanitized.schedule = schedule;
+                sanitized.nextRunAt = nextRunAt;
+            } else {
+                // Preserve existing nextRunAt when saving unrelated edits without changing the schedule.
+                delete sanitized.schedule;
+            }
         }
 
         return this.taskRepository.update(id, sanitized);
@@ -218,5 +253,15 @@ export class TaskService {
     // List tasks matching status for recovery or bulk operations.
     public async listByStatus(status: Task['status']): Promise<Task[]> {
         return this.taskRepository.listByStatus(status);
+    }
+
+    // Retrieve open, idle tasks whose scheduled execution time is due.
+    public async listDueScheduled(now: Date = new Date()): Promise<Task[]> {
+        return this.taskRepository.listDueScheduled(now);
+    }
+
+    // Atomically advance a task's nextRunAt timestamp to prevent duplicate scheduled runs.
+    public async advanceSchedule(id: string, expectedNextRunAt: Date, nextRunAt: Date | null): Promise<boolean> {
+        return this.taskRepository.advanceSchedule(id, expectedNextRunAt, nextRunAt);
     }
 }

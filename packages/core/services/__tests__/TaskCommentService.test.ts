@@ -22,6 +22,8 @@ describe('TaskCommentService', () => {
         provider: 'anthropic',
         modelId: 'claude-3-7-sonnet',
         agentId: null,
+        schedule: null,
+        nextRunAt: null,
         nextTaskId: null,
         closedAt: null,
         createdAt: new Date(),
@@ -56,6 +58,8 @@ describe('TaskCommentService', () => {
             close: vi.fn(),
             updateStatus: vi.fn(),
             listByStatus: vi.fn(),
+            listDueScheduled: vi.fn(),
+            advanceSchedule: vi.fn(),
             createPlan: vi.fn(),
             applyReviewedChange: vi.fn(),
         };

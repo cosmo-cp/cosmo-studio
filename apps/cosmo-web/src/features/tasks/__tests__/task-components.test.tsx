@@ -29,6 +29,8 @@ const mockTaskA: Task = {
     agentId: null,
     status: 'not_started',
     nextTaskId: null,
+    schedule: null,
+    nextRunAt: null,
     closedAt: null,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
@@ -48,6 +50,8 @@ const mockTaskB: Task = {
     agentId: '33333333-3333-4333-8333-333333333333',
     status: 'in_progress',
     nextTaskId: null,
+    schedule: null,
+    nextRunAt: null,
     closedAt: null,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
@@ -300,6 +304,8 @@ describe('TaskLinkCard', () => {
                 provider: null,
                 modelId: null,
                 agentId: null,
+                schedule: null,
+                nextRunAt: null,
                 nextTaskId: mockTaskA.id,
                 closedAt: null,
                 createdAt: new Date('2026-01-01'),
@@ -732,5 +738,136 @@ describe('TasksView integration', () => {
         await waitFor(() => {
             expect(screen.queryByText('Instructions')).toBeNull();
         });
+    });
+
+    it('edits a task and saves updated fields and recurring schedule', async () => {
+        const update = vi.fn().mockImplementation(async (_id, updates) => {
+            return { ...mockTaskA, ...updates };
+        });
+        const dataSource = createMockAppDataSource({
+            task: {
+                list: vi.fn().mockResolvedValue([mockTaskA]),
+                get: vi.fn().mockResolvedValue({ ...mockTaskA, nextTask: null, previousTask: null }),
+                listComments: vi.fn().mockResolvedValue([mockComment]),
+                update: update,
+            },
+        });
+
+        render(
+            <StoreProvider appDataSource={dataSource}>
+                <TasksView />
+            </StoreProvider>,
+        );
+
+        await waitFor(() => {
+            expect(screen.getByText('Task Alpha')).toBeInTheDocument();
+        });
+
+        fireEvent.click(screen.getByTestId(`task-item-${mockTaskA.id}`));
+        await waitFor(() => {
+            expect(screen.getByTestId('edit-task-btn')).toBeVisible();
+        });
+
+        expect(screen.getByTestId('task-schedule-summary')).toHaveTextContent('Manual');
+
+        fireEvent.click(screen.getByTestId('edit-task-btn'));
+        expect(screen.getByRole('dialog')).toBeVisible();
+        expect(screen.getByTestId('task-title-input')).toHaveValue('Task Alpha');
+
+        fireEvent.change(screen.getByTestId('task-title-input'), { target: { value: 'Task Alpha Updated' } });
+        fireEvent.click(screen.getByTestId('schedule-mode-recurring'));
+        fireEvent.change(screen.getByTestId('schedule-time-input'), { target: { value: '10:15' } });
+        fireEvent.click(screen.getByTestId('schedule-day-mon')); // toggle off default Mon
+        fireEvent.click(screen.getByTestId('schedule-day-sun')); // toggle on Sun
+
+        const nextRun = screen.getByTestId('schedule-next-run');
+        expect(nextRun).toHaveTextContent('Next run:');
+
+        fireEvent.click(screen.getByTestId('submit-edit-task'));
+
+        await waitFor(() => {
+            expect(update).toHaveBeenCalledWith(
+                mockTaskA.id,
+                expect.objectContaining({
+                    title: 'Task Alpha Updated',
+                    schedule: expect.objectContaining({
+                        mode: 'recurring',
+                        time: '10:15',
+                        daysOfWeek: [0, 2, 3, 4, 5],
+                    }),
+                }),
+            );
+        });
+    });
+
+    it('supports once_now and once_at modes in CreateTaskDialog', async () => {
+        const onSubmit = vi.fn().mockResolvedValue(undefined);
+        const mockProvider: ProviderWithModels = {
+            id: 'p1',
+            organizationId: null,
+            userId: null,
+            name: 'openai',
+            type: ModelProviderTypeEnum.OPENAI,
+            apiUrl: null,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            models: [
+                {
+                    id: 'gpt-4o',
+                    organizationId: null,
+                    userId: null,
+                    name: 'GPT-4o',
+                    modelId: 'gpt-4o',
+                    description: null,
+                    reasoning: false,
+                    attachment: false,
+                    toolCall: true,
+                    status: null,
+                    inputModalities: [],
+                    outputModalities: [],
+                    releaseDate: null,
+                    lastUpdatedByProvider: null,
+                    contextWindow: 128000,
+                    maxOutputWindow: 4096,
+                    createdAt: new Date(),
+                    updatedAt: new Date(),
+                },
+            ],
+        };
+
+        render(
+            <StoreProvider appDataSource={createMockAppDataSource()}>
+                <CreateTaskDialog
+                    open={true}
+                    onOpenChange={vi.fn()}
+                    onSubmit={onSubmit}
+                    providers={[mockProvider]}
+                    agents={[]}
+                />
+            </StoreProvider>,
+        );
+
+        fireEvent.change(screen.getByTestId('task-title-input'), { target: { value: 'Immediate Task' } });
+        fireEvent.change(screen.getByTestId('task-description-input'), { target: { value: 'Run right away' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Enter a folder path' }));
+        fireEvent.change(screen.getByTestId('task-workspace-input'), { target: { value: '/repo' } });
+
+        fireEvent.click(screen.getByTestId('schedule-mode-once_now'));
+        expect(screen.getByTestId('submit-create-task')).toHaveTextContent('Create & run now');
+
+        fireEvent.click(screen.getByTestId('submit-create-task'));
+        await waitFor(() => {
+            expect(onSubmit).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    title: 'Immediate Task',
+                    schedule: { mode: 'once_now' },
+                }),
+            );
+        });
+
+        fireEvent.click(screen.getByTestId('schedule-mode-once_at'));
+        fireEvent.change(screen.getByTestId('schedule-run-at-input'), { target: { value: '2020-01-01T00:00' } });
+        expect(screen.getByTestId('schedule-error')).toHaveTextContent('must be in the future');
+        expect(screen.getByTestId('submit-create-task')).toBeDisabled();
     });
 });

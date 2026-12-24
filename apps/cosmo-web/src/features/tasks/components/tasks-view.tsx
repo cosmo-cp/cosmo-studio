@@ -1,6 +1,6 @@
 'use client';
 
-import { CreateTaskDialog } from '@/features/tasks/components/create-task-dialog';
+import { CreateTaskDialog, EditTaskDialog } from '@/features/tasks/components/create-task-dialog';
 import { LinkTaskDialog } from '@/features/tasks/components/link-task-dialog';
 import { TaskDetail } from '@/features/tasks/components/task-detail';
 import { TaskList } from '@/features/tasks/components/task-list';
@@ -19,6 +19,7 @@ export function TasksView() {
         linkCandidates,
 
         isCreating,
+        isUpdating,
         isClosing,
         isLinking,
         isUnlinking,
@@ -34,10 +35,13 @@ export function TasksView() {
 
         isCreateDialogOpen,
         setIsCreateDialogOpen,
+        isEditDialogOpen,
+        setIsEditDialogOpen,
         isLinkDialogOpen,
         setIsLinkDialogOpen,
 
         handleCreateTask,
+        handleUpdateTask,
         handleCloseTask,
         handleOverrideStatus,
         handleLinkTask,
@@ -79,6 +83,9 @@ export function TasksView() {
                     <TaskDetail
                         task={selectedTask}
                         onDismiss={dismissDetails}
+                        onEdit={() => {
+                            return setIsEditDialogOpen(true);
+                        }}
                         comments={comments}
                         onExecute={handleExecuteTask}
                         onCancel={handleCancelTask}
@@ -105,6 +112,17 @@ export function TasksView() {
                 onOpenChange={setIsCreateDialogOpen}
                 onSubmit={handleCreateTask}
                 isSubmitting={isCreating}
+                providers={providers}
+                agents={agents}
+            />
+
+            {/* Edit Task Dialog */}
+            <EditTaskDialog
+                open={isEditDialogOpen}
+                onOpenChange={setIsEditDialogOpen}
+                task={selectedTask}
+                onSubmit={handleUpdateTask}
+                isSubmitting={isUpdating}
                 providers={providers}
                 agents={agents}
             />

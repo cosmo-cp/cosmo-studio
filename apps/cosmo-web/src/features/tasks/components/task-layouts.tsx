@@ -72,7 +72,8 @@ export function TaskCalendar({
 }: LayoutProps & { month: Date; onMonthChange: (month: Date) => void }) {
     const byDate = new Map<string, Task[]>();
     for (const task of tasks) {
-        const key = new Date(task.createdAt).toDateString();
+        const anchor = task.nextRunAt ?? task.createdAt;
+        const key = new Date(anchor).toDateString();
         const group = byDate.get(key) ?? [];
         group.push(task);
         byDate.set(key, group);
@@ -81,7 +82,7 @@ export function TaskCalendar({
         <div className="p-3">
             <div className="sticky left-0 mb-3 flex flex-wrap items-center gap-1">
                 <h3 aria-live="polite" className="mr-auto text-sm font-medium">
-                    Created in {format(month, 'MMMM yyyy')}
+                    Tasks in {format(month, 'MMMM yyyy')}
                 </h3>
                 <Button
                     size="sm"

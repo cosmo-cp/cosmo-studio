@@ -1,5 +1,6 @@
 import { relations } from 'drizzle-orm';
 import { index, jsonb, pgEnum, pgTable, text, timestamp, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import type { TaskSchedule } from '../../types/taskSchedule';
 import { workspace } from './workspaceSchema';
 
 export const taskStatusEnum = pgEnum('task_status', [
@@ -33,6 +34,8 @@ export const task = pgTable(
         provider: text('provider'),
         modelId: text('modelId'),
         agentId: uuid('agentId'),
+        schedule: jsonb('schedule').$type<TaskSchedule | null>().default(null),
+        nextRunAt: timestamp('nextRunAt'),
         nextTaskId: uuid('nextTaskId').references(
             (): AnyPgColumn => {
                 return task.id;
@@ -49,6 +52,7 @@ export const task = pgTable(
             workspaceIdx: index('task_workspace_path_idx').on(table.workspacePath),
             workspaceIdIdx: index('task_workspace_id_idx').on(table.workspaceId),
             updatedAtIdx: index('task_updated_at_idx').on(table.updatedAt),
+            nextRunAtIdx: index('task_next_run_at_idx').on(table.nextRunAt),
             nextTaskIdIdx: index('task_next_task_id_idx').on(table.nextTaskId),
             organizationIdIdx: index('task_organization_id_idx').on(table.organizationId),
         };

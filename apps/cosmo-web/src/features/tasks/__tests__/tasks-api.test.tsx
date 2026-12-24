@@ -31,6 +31,8 @@ const mockTask: Task = {
     provider: 'openai',
     modelId: 'gpt-4o',
     agentId: null,
+    schedule: null,
+    nextRunAt: null,
     status: 'not_started',
     nextTaskId: null,
     closedAt: null,

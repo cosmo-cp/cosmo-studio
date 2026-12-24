@@ -20,6 +20,8 @@ const mockTask1: Task = {
     agentId: null,
     status: 'not_started',
     nextTaskId: null,
+    schedule: null,
+    nextRunAt: null,
     closedAt: null,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
@@ -39,6 +41,8 @@ const mockTask2: Task = {
     agentId: '33333333-3333-4333-8333-333333333333',
     status: 'done',
     nextTaskId: null,
+    schedule: null,
+    nextRunAt: null,
     closedAt: null,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
@@ -58,6 +62,8 @@ const mockTaskClosed: Task = {
     agentId: null,
     status: 'closed',
     nextTaskId: null,
+    schedule: null,
+    nextRunAt: null,
     closedAt: new Date('2026-01-01'),
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
@@ -269,5 +275,61 @@ describe('useTaskPageState', () => {
         expect(candidateIds).not.toContain('task-B');
         expect(candidateIds).not.toContain('task-C');
         expect(candidateIds).not.toContain('task-closed');
+    });
+
+    it('executes immediately only when creating or updating with once_now schedule', async () => {
+        const execute = vi.fn().mockResolvedValue({ ...mockTask1, status: 'in_progress' });
+        const create = vi.fn().mockResolvedValue(mockTask1);
+        const update = vi.fn().mockResolvedValue(mockTask1);
+        const wrapper = createWrapper({
+            task: {
+                list: vi.fn().mockResolvedValue([mockTask1]),
+                get: vi.fn().mockResolvedValue({ ...mockTask1, nextTask: null, previousTask: null }),
+                listComments: vi.fn().mockResolvedValue([]),
+                create: create,
+                update: update,
+                execute: execute,
+            },
+        });
+
+        const { result } = renderHook(
+            () => {
+                return useTaskPageState();
+            },
+            { wrapper: wrapper },
+        );
+
+        await waitFor(() => {
+            expect(result.current.allTasks).toHaveLength(1);
+        });
+
+        await act(async () => {
+            await result.current.handleCreateTask({
+                title: 'Run Later',
+                description: 'Later',
+                workspacePath: '/path/alpha',
+                schedule: { mode: 'once_at', runAt: new Date(Date.now() + 3_600_000).toISOString() },
+            });
+        });
+        expect(execute).not.toHaveBeenCalled();
+
+        await act(async () => {
+            await result.current.handleCreateTask({
+                title: 'Run Now',
+                description: 'Now',
+                workspacePath: '/path/alpha',
+                schedule: { mode: 'once_now' },
+            });
+        });
+        expect(execute).toHaveBeenCalledTimes(1);
+        expect(execute).toHaveBeenCalledWith(mockTask1.id);
+
+        await act(async () => {
+            await result.current.handleUpdateTask({
+                title: 'Updated Run Now',
+                schedule: { mode: 'once_now' },
+            });
+        });
+        expect(execute).toHaveBeenCalledTimes(2);
     });
 });

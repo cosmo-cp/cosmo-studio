@@ -2,6 +2,7 @@ import { Controller } from 'backend-common/controllers/Controller';
 import { AcpAgentRuntimeService } from 'backend-common/services/AcpAgentRuntimeService';
 import { ChatStreamingService } from 'backend-common/services/ChatStreamingService';
 import { TaskExecutionService } from 'backend-common/services/TaskExecutionService';
+import { TaskSchedulerService } from 'backend-common/services/TaskSchedulerService';
 import { WorkflowExecutionService } from 'backend-common/services/WorkflowExecutionService';
 import { WorkflowRunStreamingService } from 'backend-common/services/WorkflowRunStreamingService';
 import { WorkspaceExecutionLockService } from 'backend-common/services/WorkspaceExecutionLockService';
@@ -31,6 +32,7 @@ httpContainer
     .to(WorkflowRunStreamingService)
     .inSingletonScope();
 httpContainer.bind<TaskExecutionService>(TYPES.TaskExecutionService).to(TaskExecutionService).inSingletonScope();
+httpContainer.bind<TaskSchedulerService>(TYPES.TaskSchedulerService).to(TaskSchedulerService).inSingletonScope();
 httpContainer
     .bind<WorkspaceExecutionLockService>(TYPES.WorkspaceExecutionLockService)
     .to(WorkspaceExecutionLockService)
