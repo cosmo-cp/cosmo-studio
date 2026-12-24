@@ -1,3 +1,4 @@
+# Run main verification unless the entire change is documentation.
 name: Build Main
 
 on:
@@ -7,7 +8,12 @@ on:
             - main
 
 jobs:
+    changes:
+        uses: ./.github/workflows/markdown.yml
+
     main-build:
+        needs: changes
+        if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.docs_only != 'true') }}
         name: Main build on ${{ matrix.os }}
         strategy:
             matrix:

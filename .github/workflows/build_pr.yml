@@ -1,3 +1,4 @@
+# Run PR verification unless the entire change is documentation.
 name: Build PR
 
 on:
@@ -14,7 +15,12 @@ concurrency:
     cancel-in-progress: true
 
 jobs:
+    changes:
+        uses: ./.github/workflows/markdown.yml
+
     pr-ubuntu:
+        needs: changes
+        if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.docs_only != 'true') }}
         name: PR checks (ubuntu-latest)
         runs-on: ubuntu-latest
         steps:
