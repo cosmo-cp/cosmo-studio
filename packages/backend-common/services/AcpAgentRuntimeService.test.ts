@@ -529,4 +529,98 @@ describe('ACP process leases', () => {
         expect(cleanup1).toHaveBeenCalled();
         expect(cleanup2).toHaveBeenCalled();
     });
+
+    it('attaches cosmo_task_completion MCP server for task runs and clears the handler on cleanup', async () => {
+        const { createMCPClient } = await import('@ai-sdk/mcp');
+        const { TASK_COMPLETION_SERVER_NAME, TASK_COMPLETION_TOOL_NAME } = await import('./TaskCompletion');
+        const agents = {
+            getRuntimeConfig: vi.fn().mockResolvedValue({
+                enabled: true,
+                name: 'agent',
+                command: 'agent',
+                args: [] as string[],
+                env: {},
+                defaultCwd: process.cwd(),
+                mcpServerIds: [],
+            }),
+        };
+        const service = new AcpAgentRuntimeService(agents as never, { getById: vi.fn() } as never, {} as never);
+        const captured: { session?: { mcpServers?: { name: string; url?: string }[] } }[] = [];
+        vi.spyOn(
+            service as unknown as { createProcessProvider: (...args: never[]) => never },
+            'createProcessProvider',
+        ).mockImplementation((settings: unknown) => {
+            captured.push(settings as { session?: { mcpServers?: { name: string; url?: string }[] } });
+            return {
+                initSession: vi.fn().mockResolvedValue({}),
+                languageModel: vi.fn(),
+                cleanup: vi.fn(),
+            } as never;
+        });
+
+        const firstHandler = vi.fn().mockReturnValue('recorded-first');
+        const secondHandler = vi.fn().mockReturnValue('recorded-second');
+
+        const chatProvider = await service.createProvider('agent-t', process.cwd(), 'shared-id');
+        chatProvider.cleanup();
+
+        const taskProvider = await service.createProvider(
+            'agent-t',
+            process.cwd(),
+            'shared-id',
+            undefined,
+            undefined,
+            undefined,
+            firstHandler,
+        );
+        try {
+            expect(captured).toHaveLength(2);
+            const server = captured[1].session?.mcpServers?.find((entry) => {
+                return entry.name === TASK_COMPLETION_SERVER_NAME;
+            });
+            expect(server?.url).toBeTruthy();
+
+            const client = await createMCPClient({ transport: { type: 'http', url: server?.url as string } });
+            try {
+                await client.callTool({
+                    name: TASK_COMPLETION_TOOL_NAME,
+                    arguments: { status: 'done', summary: 'First run finished.' },
+                });
+                expect(firstHandler).toHaveBeenCalledWith({ status: 'done', summary: 'First run finished.' });
+
+                taskProvider.cleanup();
+                await expect(
+                    client.callTool({
+                        name: TASK_COMPLETION_TOOL_NAME,
+                        arguments: { status: 'done', summary: 'Stale call after cleanup.' },
+                    }),
+                ).rejects.toThrow();
+
+                const reused = await service.createProvider(
+                    'agent-t',
+                    process.cwd(),
+                    'shared-id',
+                    undefined,
+                    undefined,
+                    undefined,
+                    secondHandler,
+                );
+                try {
+                    expect(captured).toHaveLength(2);
+                    await client.callTool({
+                        name: TASK_COMPLETION_TOOL_NAME,
+                        arguments: { status: 'failed', summary: 'Second run failed.' },
+                    });
+                    expect(secondHandler).toHaveBeenCalledWith({ status: 'failed', summary: 'Second run failed.' });
+                    expect(firstHandler).toHaveBeenCalledTimes(1);
+                } finally {
+                    reused.cleanup();
+                }
+            } finally {
+                await client.close();
+            }
+        } finally {
+            service.stopAgent('agent-t');
+        }
+    });
 });

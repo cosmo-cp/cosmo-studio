@@ -380,13 +380,14 @@ describe('TaskExecutionService', () => {
             }
         });
 
-        /** Verify the task fixture defaults to done when model finishes without calling completeTask tool. */
-        it('defaults to done when model finishes without calling completeTask tool', async () => {
+        /** Verify the task fails without advancing downstream when model finishes without calling completeTask tool. */
+        it('marks task failed and blocks handoff when model finishes without calling completeTask tool', async () => {
             const taskRecord: Task = {
                 organizationId: null,
                 userId: null,
                 ...sampleTask,
                 workspacePath: tempWorkspaceDir,
+                nextTaskId: 'downstream-blocked',
             };
             mockTaskService.getById.mockResolvedValue(taskRecord);
             /** Return the fixture with the requested status. */
@@ -407,7 +408,7 @@ describe('TaskExecutionService', () => {
                     { type: 'reasoning-delta', text: 'hidden' },
                     { type: 'text-delta', text: 'visible' },
                 ],
-                text: 'Generated text without tool call.',
+                text: 'Please approve the three design restrictions before I continue.',
             });
 
             expect(service.openOutput(taskRecord.id)).toBeNull();
@@ -423,14 +424,142 @@ describe('TaskExecutionService', () => {
             expect(mockTaskCommentService.createComment).toHaveBeenCalledWith(
                 expect.objectContaining({
                     taskId: taskRecord.id,
-                    authorType: 'agent',
-                    content: 'Generated text without tool call.',
+                    authorType: 'system',
+                    authorLabel: 'Cosmo System',
+                    content: expect.stringContaining('Please approve the three design restrictions before I continue.'),
+                    metadata: expect.objectContaining({
+                        status: 'failed',
+                        reason: 'missing_verdict',
+                        runtime: 'model',
+                    }),
                 }),
             );
-            expect(mockTaskService.updateStatus).toHaveBeenCalledWith(taskRecord.id, 'done');
+            expect(mockTaskService.updateStatus).toHaveBeenCalledWith(taskRecord.id, 'failed');
+            expect(mockTaskService.updateStatus).not.toHaveBeenCalledWith(taskRecord.id, 'done');
+            expect(mockTaskService.updateStatus).not.toHaveBeenCalledWith('downstream-blocked', 'in_progress');
+            expect(publish).toHaveBeenCalledWith({ taskId: taskRecord.id }, expect.any(String), 'taskError');
+            expect(service.isWorkspaceActive(tempWorkspaceDir)).toBe(false);
         });
 
-        /** Verify the task fixture executes ACP agent runtime and releases provider. */
+        /** Verify empty output with no verdict records a clear failure without success text. */
+        it('marks task failed with clear message when model returns empty output without a verdict', async () => {
+            const taskRecord: Task = {
+                organizationId: null,
+                userId: null,
+                ...sampleTask,
+                workspacePath: tempWorkspaceDir,
+            };
+            mockTaskService.getById.mockResolvedValue(taskRecord);
+            mockTaskService.updateStatus.mockImplementation(async (id, status) => {
+                return { ...taskRecord, status: status };
+            });
+            mockTaskService.getWithLinks.mockResolvedValue({
+                ...taskRecord,
+                nextTask: null,
+                previousTask: null,
+            });
+            ai.streamText.mockResolvedValue({ text: '   ' });
+
+            await service.execute(taskRecord.id);
+            await new Promise((resolve) => {
+                return setTimeout(resolve, 50);
+            });
+
+            expect(mockTaskCommentService.createComment).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    taskId: taskRecord.id,
+                    authorType: 'system',
+                    content: expect.stringContaining('without an explicit completion verdict or output'),
+                    metadata: expect.objectContaining({
+                        status: 'failed',
+                        reason: 'missing_verdict',
+                    }),
+                }),
+            );
+            expect(mockTaskService.updateStatus).toHaveBeenCalledWith(taskRecord.id, 'failed');
+            expect(publish).toHaveBeenCalledWith({ taskId: taskRecord.id }, expect.any(String), 'taskError');
+        });
+
+        /** Verify explicit failed verdict stops downstream handoff and records agent summary. */
+        it('records explicit failed verdict and does not advance downstream task', async () => {
+            const taskRecord: Task = {
+                organizationId: null,
+                userId: null,
+                ...sampleTask,
+                workspacePath: tempWorkspaceDir,
+                nextTaskId: 'downstream-never',
+            };
+            mockTaskService.getById.mockResolvedValue(taskRecord);
+            mockTaskService.updateStatus.mockImplementation(async (id, status) => {
+                return { ...taskRecord, status: status };
+            });
+            mockTaskService.getWithLinks.mockResolvedValue({
+                ...taskRecord,
+                nextTask: null,
+                previousTask: null,
+            });
+            ai.streamText.mockImplementation(async (opts) => {
+                await opts.tools?.completeTask?.execute({
+                    status: 'failed',
+                    summary: 'Blocked waiting for user approval.',
+                });
+                return { text: 'Waiting for approval' };
+            });
+
+            await service.execute(taskRecord.id);
+            await new Promise((resolve) => {
+                return setTimeout(resolve, 50);
+            });
+
+            expect(mockTaskCommentService.createComment).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    taskId: taskRecord.id,
+                    authorType: 'agent',
+                    content: 'Blocked waiting for user approval.',
+                    metadata: expect.objectContaining({ status: 'failed' }),
+                }),
+            );
+            expect(mockTaskService.updateStatus).toHaveBeenCalledWith(taskRecord.id, 'failed');
+            expect(mockTaskService.updateStatus).not.toHaveBeenCalledWith('downstream-never', 'in_progress');
+            expect(publish).toHaveBeenCalledWith({ taskId: taskRecord.id }, expect.any(String), 'taskError');
+        });
+
+        /** Verify invalid verdict payloads are rejected without recording completion. */
+        it('rejects invalid completeTask payloads and marks task failed', async () => {
+            const taskRecord: Task = {
+                organizationId: null,
+                userId: null,
+                ...sampleTask,
+                workspacePath: tempWorkspaceDir,
+            };
+            mockTaskService.getById.mockResolvedValue(taskRecord);
+            mockTaskService.updateStatus.mockImplementation(async (id, status) => {
+                return { ...taskRecord, status: status };
+            });
+            mockTaskService.getWithLinks.mockResolvedValue({
+                ...taskRecord,
+                nextTask: null,
+                previousTask: null,
+            });
+            ai.streamText.mockImplementation(async (opts) => {
+                await expect(
+                    opts.tools?.completeTask?.execute({
+                        status: 'done',
+                        summary: '   ',
+                    }),
+                ).rejects.toThrow();
+                return { text: 'Did not submit a valid verdict.' };
+            });
+
+            await service.execute(taskRecord.id);
+            await new Promise((resolve) => {
+                return setTimeout(resolve, 50);
+            });
+
+            expect(mockTaskService.updateStatus).toHaveBeenCalledWith(taskRecord.id, 'failed');
+        });
+
+        /** Verify the task fixture executes ACP agent runtime, wires completion handler, and releases provider. */
         it('executes ACP agent runtime and releases provider', async () => {
             const cleanupFn = vi.fn();
             const providerMock = {
@@ -466,7 +595,13 @@ describe('TaskExecutionService', () => {
             skills.getAllSkills.mockResolvedValue([
                 { name: 'alpha', description: 'A', path: '/skills/alpha', content: 'Skill body' },
             ]);
-            ai.streamText.mockResolvedValue({ text: 'ACP agent output' });
+            ai.streamText.mockImplementation(async () => {
+                const completionHandler = mockAcpAgentRuntimeService.createProvider.mock.calls[0][6] as (
+                    input: unknown,
+                ) => Promise<string>;
+                await completionHandler({ status: 'done', summary: 'ACP agent completed and verified.' });
+                return { text: 'ACP agent output' };
+            });
 
             await service.execute(agentTask.id);
             /** Allow the background worker to settle before assertions. */
@@ -478,12 +613,119 @@ describe('TaskExecutionService', () => {
                 agentTask.agentId,
                 fs.realpathSync(agentTask.workspacePath),
                 agentTask.id,
+                undefined,
+                undefined,
+                undefined,
+                expect.any(Function),
             );
             expect(ai.streamText).toHaveBeenCalledWith(
-                expect.objectContaining({ prompt: expect.stringContaining('Skill body') }),
+                expect.objectContaining({
+                    prompt: expect.stringContaining('Skill body'),
+                    tools: {},
+                }),
             );
+            expect(ai.streamText.mock.calls[0][0].prompt).toContain('Call `completeTask` before finishing');
             expect(cleanupFn).toHaveBeenCalled();
             expect(mockTaskService.updateStatus).toHaveBeenCalledWith(agentTask.id, 'done');
+        });
+
+        /** Verify ACP agent finishing without reporting a verdict is marked failed and does not advance downstream. */
+        it('marks ACP agent task failed when it finishes without reporting a verdict', async () => {
+            const cleanupFn = vi.fn();
+            mockAcpAgentRuntimeService.createProvider.mockResolvedValue({
+                languageModel: vi.fn().mockReturnValue('mock-acp-model'),
+                tools: {},
+                cleanup: cleanupFn,
+            });
+
+            const agentTask: Task = {
+                organizationId: null,
+                userId: null,
+                ...sampleTask,
+                id: 'agent-no-verdict',
+                runtime: 'agent',
+                agentId: '99999999-9999-9999-9999-999999999999',
+                workspacePath: tempWorkspaceDir,
+                nextTaskId: 'downstream-agent-blocked',
+            };
+            mockTaskService.getById.mockResolvedValue(agentTask);
+            mockTaskService.updateStatus.mockImplementation(async (id, status) => {
+                return { ...agentTask, status: status };
+            });
+            mockTaskService.getWithLinks.mockResolvedValue({
+                ...agentTask,
+                nextTask: null,
+                previousTask: null,
+            });
+            ai.streamText.mockResolvedValue({ text: 'Waiting on your approval.' });
+
+            await service.execute(agentTask.id);
+            await new Promise((resolve) => {
+                return setTimeout(resolve, 50);
+            });
+
+            expect(cleanupFn).toHaveBeenCalled();
+            expect(mockTaskCommentService.createComment).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    taskId: agentTask.id,
+                    authorType: 'system',
+                    metadata: expect.objectContaining({
+                        status: 'failed',
+                        reason: 'missing_verdict',
+                        runtime: 'agent',
+                    }),
+                }),
+            );
+            expect(mockTaskService.updateStatus).toHaveBeenCalledWith(agentTask.id, 'failed');
+            expect(mockTaskService.updateStatus).not.toHaveBeenCalledWith('downstream-agent-blocked', 'in_progress');
+            expect(publish).toHaveBeenCalledWith({ taskId: agentTask.id }, expect.any(String), 'taskError');
+        });
+
+        /** Verify late ACP completion callback after abort is ignored cleanly. */
+        it('ignores ACP task completion calls after cancellation', async () => {
+            const cleanupFn = vi.fn();
+            mockAcpAgentRuntimeService.createProvider.mockResolvedValue({
+                languageModel: vi.fn().mockReturnValue('mock-acp-model'),
+                tools: {},
+                cleanup: cleanupFn,
+            });
+
+            const agentTask: Task = {
+                organizationId: null,
+                userId: null,
+                ...sampleTask,
+                id: 'agent-cancelled',
+                runtime: 'agent',
+                agentId: '99999999-9999-9999-9999-999999999999',
+                workspacePath: tempWorkspaceDir,
+            };
+            mockTaskService.getById.mockResolvedValue(agentTask);
+            mockTaskService.updateStatus.mockImplementation(async (id, status) => {
+                return { ...agentTask, status: status };
+            });
+            mockTaskService.getWithLinks.mockResolvedValue({
+                ...agentTask,
+                nextTask: null,
+                previousTask: null,
+            });
+
+            let response = '';
+            ai.streamText.mockImplementation(async () => {
+                await service.cancel(agentTask.id);
+                const completionHandler = mockAcpAgentRuntimeService.createProvider.mock.calls[0][6] as (
+                    input: unknown,
+                ) => Promise<string>;
+                response = await completionHandler({ status: 'done', summary: 'Too late.' });
+                return { text: 'Cancelled.' };
+            });
+
+            await service.execute(agentTask.id);
+            await new Promise((resolve) => {
+                return setTimeout(resolve, 50);
+            });
+
+            expect(response).toBe('Task execution has already been cancelled.');
+            expect(mockTaskService.updateStatus).not.toHaveBeenCalledWith(agentTask.id, 'done');
         });
 
         /** Verify the task fixture throws if ACP agent task has no agentId. */
@@ -674,7 +916,13 @@ describe('TaskExecutionService', () => {
                 previousTask: null,
             });
 
-            ai.streamText.mockResolvedValue({ text: 'Success' });
+            ai.streamText.mockImplementation(async (opts) => {
+                await opts.tools?.completeTask?.execute({
+                    status: 'done',
+                    summary: 'Success',
+                });
+                return { text: 'Success' };
+            });
 
             await service.execute(taskA.id);
             /** Allow the background worker to settle before assertions. */
@@ -734,7 +982,13 @@ describe('TaskExecutionService', () => {
                 previousTask: null,
             });
 
-            ai.streamText.mockResolvedValue({ text: 'Success' });
+            ai.streamText.mockImplementation(async (opts) => {
+                await opts.tools?.completeTask?.execute({
+                    status: 'done',
+                    summary: 'Success',
+                });
+                return { text: 'Success' };
+            });
 
             await service.execute(taskA.id);
             /** Allow the background worker to settle before assertions. */
@@ -785,7 +1039,13 @@ describe('TaskExecutionService', () => {
                 previousTask: null,
             });
 
-            ai.streamText.mockResolvedValue({ text: 'Task A succeeded completely.' });
+            ai.streamText.mockImplementation(async (opts) => {
+                await opts.tools?.completeTask?.execute({
+                    status: 'done',
+                    summary: 'Task A succeeded completely.',
+                });
+                return { text: 'Task A succeeded completely.' };
+            });
 
             await service.execute(taskA.id);
             /** Allow the background worker to settle before assertions. */
