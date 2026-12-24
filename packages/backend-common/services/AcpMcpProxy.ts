@@ -26,6 +26,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 // biome-ignore lint/correctness/noUnresolvedImports: The SDK exposes this path through conditional package exports.
 import { CallToolRequestSchema, ListToolsRequestSchema, McpError, ErrorCode } from '@modelcontextprotocol/sdk/types.js';
 import { taskClient, type DraftHandler } from './ChatTask';
+import { TASK_COMPLETION_SERVER_ID, taskCompletionClient, type TaskCompletionHandler } from './TaskCompletion';
 import type { McpClientManager } from 'core/services/McpClientManager';
 
 export async function startAcpMcpProxy(
@@ -33,6 +34,7 @@ export async function startAcpMcpProxy(
     selections: { serverId: string; name: string }[],
     unrestrictedServerIds: ReadonlySet<string> = new Set(),
     draft?: DraftHandler,
+    completeTask?: TaskCompletionHandler,
 ): Promise<{
     urlForServer: (serverId: string) => string;
     close: () => void;
@@ -56,8 +58,17 @@ export async function startAcpMcpProxy(
         }
         const names = allowed.get(serverId);
         const builtin = serverId === 'cosmo-task' && draft;
-        const client = builtin ? taskClient(builtin) : manager.getClient(serverId);
-        if ((!builtin && !names && !unrestrictedServerIds.has(serverId)) || !client || request.method !== 'POST') {
+        const completion = serverId === TASK_COMPLETION_SERVER_ID && completeTask;
+        const client = builtin
+            ? taskClient(builtin)
+            : completion
+              ? taskCompletionClient(completion)
+              : manager.getClient(serverId);
+        if (
+            (!builtin && !completion && !names && !unrestrictedServerIds.has(serverId)) ||
+            !client ||
+            request.method !== 'POST'
+        ) {
             response.writeHead(404).end();
             return;
         }

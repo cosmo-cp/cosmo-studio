@@ -16,10 +16,15 @@ import { WorkspaceService } from 'core/services/WorkspaceService';
 import { CORETYPES } from 'core/types/types';
 import { isProtectedRoot } from 'core/utils/pathSecurity';
 import { inject, injectable } from 'inversify';
-import { z } from 'zod';
 import { TYPES } from '../types';
 import { AcpAgentRuntimeService } from './AcpAgentRuntimeService';
 import { buildAgentSkillInstructions } from './agentSkillInstructions';
+import {
+    TASK_COMPLETION_INSTRUCTIONS,
+    TASK_COMPLETION_TOOL_DESCRIPTION,
+    type TaskVerdict,
+    taskVerdictSchema,
+} from './TaskCompletion';
 import { WorkspaceBusyError, WorkspaceExecutionLockService } from './WorkspaceExecutionLockService';
 
 const MAX_UPSTREAM_CONTEXT_CHARS = 8000; // ~2,000 tokens per Section 4.9
@@ -290,26 +295,30 @@ export class TaskExecutionService {
         executionId: string,
         signal: AbortSignal,
     ): Promise<void> {
-        let taskVerdict: { summary: string; status: 'done' | 'failed' } | null = null;
+        let taskVerdict: TaskVerdict | null = null;
         let lockReleased = false;
 
+        /** Validate and store the worker verdict only while this execution remains active. */
+        const recordVerdict = async (input: unknown): Promise<string> => {
+            if (signal.aborted) {
+                return 'Task execution has already been cancelled.';
+            }
+            const parsed = taskVerdictSchema.parse(input);
+            taskVerdict = parsed;
+            return `Task status recorded as ${parsed.status}.`;
+        };
+
         const completeTaskTool = tool({
-            description: 'Signal task completion or failure with a summary of the outcome.',
-            inputSchema: z.object({
-                status: z.enum(['done', 'failed']).describe('Whether the task was completed successfully or failed.'),
-                summary: z
-                    .string()
-                    .describe('Detailed summary of the actions taken, files modified, or failure reason.'),
-            }),
+            description: TASK_COMPLETION_TOOL_DESCRIPTION,
+            inputSchema: taskVerdictSchema,
             /** Capture the model verdict for persistence after generation. */
-            execute: async ({ status, summary }) => {
-                taskVerdict = { status: status, summary: summary };
-                return `Task status recorded as ${status}.`;
+            execute: async (input) => {
+                return recordVerdict(input);
             },
         });
 
         try {
-            const prompt = await this.assemblePrompt(currentTask);
+            const prompt = `${await this.assemblePrompt(currentTask)}\n\n${TASK_COMPLETION_INSTRUCTIONS}`;
             let finalOutputText = '';
             /** Consume both runtimes identically, propagating provider errors and preserving last-step summaries. */
             const generate = async (options: Parameters<typeof streamText>[0]) => {
@@ -336,16 +345,17 @@ export class TaskExecutionService {
                     currentTask.agentId,
                     canonicalPath,
                     currentTask.id,
+                    undefined,
+                    undefined,
+                    undefined,
+                    recordVerdict,
                 );
 
                 try {
                     finalOutputText = await generate({
                         model: provider.languageModel(),
                         prompt: skills ? `${skills}\n\n${prompt}` : prompt,
-                        tools: {
-                            ...((provider.tools ?? {}) as ToolSet),
-                            completeTask: completeTaskTool,
-                        },
+                        tools: (provider.tools ?? {}) as ToolSet,
                         stopWhen: stepCountIs(20),
                         abortSignal: signal,
                     });
@@ -373,9 +383,43 @@ export class TaskExecutionService {
                 return;
             }
 
-            const verdictStatus: 'done' | 'failed' = taskVerdict?.status ?? 'done';
-            const verdictSummary: string =
-                taskVerdict?.summary || finalOutputText.trim() || 'Task execution completed successfully.';
+            const recordedVerdict = taskVerdict as TaskVerdict | null;
+            if (!recordedVerdict) {
+                const outputPreview = finalOutputText.trim();
+                const missingVerdictComment = outputPreview
+                    ? `Task ended without an explicit completion verdict from the ${currentTask.runtime}. Marking as failed so downstream tasks do not run.\n\nLast output:\n${outputPreview}`
+                    : `Task ended without an explicit completion verdict or output from the ${currentTask.runtime}. Marking as failed so downstream tasks do not run.`;
+
+                getCoreLogger().warn('Task ended without explicit completion verdict:', {
+                    taskId: currentTask.id,
+                    executionId: executionId,
+                    runtime: currentTask.runtime,
+                });
+
+                await this.taskCommentService.createComment({
+                    taskId: currentTask.id,
+                    authorType: 'system',
+                    authorLabel: 'Cosmo System',
+                    content: missingVerdictComment,
+                    metadata: {
+                        status: 'failed',
+                        reason: 'missing_verdict',
+                        runtime: currentTask.runtime,
+                    },
+                });
+
+                await this.taskService.updateStatus(currentTask.id, 'failed');
+
+                // Release lock before emitting settlement notification so retries are unblocked.
+                this.releaseLock(canonicalPath, currentTask.id, executionId);
+                lockReleased = true;
+
+                await this.notices?.publish({ taskId: currentTask.id }, executionId, 'taskError');
+                return;
+            }
+
+            const verdictStatus: 'done' | 'failed' = recordedVerdict.status;
+            const verdictSummary: string = recordedVerdict.summary;
 
             await this.taskCommentService.createComment({
                 taskId: currentTask.id,

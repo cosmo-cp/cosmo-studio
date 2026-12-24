@@ -18,11 +18,12 @@ import { McpServerService } from 'core/services/McpServerService';
 import { CORETYPES } from 'core/types/types';
 import { inject, injectable } from 'inversify';
 import type { DraftHandler } from './ChatTask';
+import { TASK_COMPLETION_SERVER_ID, TASK_COMPLETION_SERVER_NAME, type TaskCompletionHandler } from './TaskCompletion';
 import { startAcpMcpProxy } from './AcpMcpProxy';
 import { isPathOverlapping } from './WorkspaceExecutionLockService';
 
 interface ACPProvider {
-    taskLease?: { handler?: DraftHandler };
+    taskLease?: { handler?: DraftHandler; completionHandler?: TaskCompletionHandler };
     languageModel(modelId?: string, modeId?: string): LanguageModelV3;
     initSession(tools?: unknown): Promise<Record<string, unknown>>;
     authenticate(methodId?: string): Promise<void>;
@@ -89,6 +90,7 @@ export class AcpAgentRuntimeService {
         mcpServerIds?: string[] | null,
         selectedTools?: { serverId: string; name: string }[],
         draft?: DraftHandler,
+        taskCompletion?: TaskCompletionHandler,
     ): Promise<ACPProvider> {
         const generation = this.generations.get(agentId) ?? 0;
         const agent = await this.acpAgentService.getRuntimeConfig(agentId);
@@ -130,6 +132,7 @@ export class AcpAgentRuntimeService {
             permitted,
             [...proxiedServerIds],
             Boolean(draft),
+            Boolean(taskCompletion),
         ]);
         if ((this.generations.get(agentId) ?? 0) !== generation) {
             throw new Error('ACP agent was removed while starting.');
@@ -147,10 +150,22 @@ export class AcpAgentRuntimeService {
             !remaining.some((server) => {
                 return server.name === 'cosmo_tasks';
             });
+        const enableCompletion =
+            Boolean(taskCompletion) &&
+            !remaining.some((server) => {
+                return server.name === TASK_COMPLETION_SERVER_NAME;
+            });
         while (true) {
             provider =
                 entry?.provider ??
-                (await this.startProvider(settings, remaining, proxiedServerIds, permitted, enableDraft));
+                (await this.startProvider(
+                    settings,
+                    remaining,
+                    proxiedServerIds,
+                    permitted,
+                    enableDraft,
+                    enableCompletion,
+                ));
             if ((this.generations.get(agentId) ?? 0) !== generation) {
                 provider.cleanup();
                 throw new Error('ACP agent was removed while starting.');
@@ -190,7 +205,10 @@ export class AcpAgentRuntimeService {
                 });
             }
         }
-        if (provider.taskLease) provider.taskLease.handler = draft;
+        if (provider.taskLease) {
+            provider.taskLease.handler = draft;
+            provider.taskLease.completionHandler = taskCompletion;
+        }
         let released = false;
         return {
             languageModel: (modelId, modeId) => {
@@ -219,7 +237,10 @@ export class AcpAgentRuntimeService {
             cleanup: () => {
                 if (released) return;
                 released = true;
-                if (provider.taskLease) provider.taskLease.handler = undefined;
+                if (provider.taskLease) {
+                    provider.taskLease.handler = undefined;
+                    provider.taskLease.completionHandler = undefined;
+                }
                 if (!active.delete(provider)) return;
                 if (active.size === 0) this.activeProviders.delete(agentId);
                 const timer = setTimeout(() => {
@@ -288,6 +309,7 @@ export class AcpAgentRuntimeService {
         proxiedServerIds: ReadonlySet<string>,
         permitted?: { serverId: string; name: string }[],
         enableDraft = false,
+        enableCompletion = false,
     ): Promise<ACPProvider> {
         const proxyIds = new Set(
             servers
@@ -298,7 +320,7 @@ export class AcpAgentRuntimeService {
                     return server.id;
                 }),
         );
-        if (!enableDraft && proxyIds.size === 0) {
+        if (!enableDraft && !enableCompletion && proxyIds.size === 0) {
             return this.createProcessProvider({
                 ...settings,
                 session: {
@@ -309,7 +331,7 @@ export class AcpAgentRuntimeService {
                 },
             });
         }
-        const taskLease: { handler?: DraftHandler } = {};
+        const taskLease: { handler?: DraftHandler; completionHandler?: TaskCompletionHandler } = {};
         const proxy = await startAcpMcpProxy(
             this.mcpClientManager,
             permitted?.filter((tool) => {
@@ -320,6 +342,12 @@ export class AcpAgentRuntimeService {
                 ? (input, name) => {
                       if (!taskLease.handler) throw new Error('No active chat turn');
                       return taskLease.handler(input, name);
+                  }
+                : undefined,
+            enableCompletion
+                ? (input) => {
+                      if (!taskLease.completionHandler) throw new Error('No active task execution');
+                      return taskLease.completionHandler(input);
                   }
                 : undefined,
         );
@@ -335,6 +363,16 @@ export class AcpAgentRuntimeService {
                                       type: 'http' as const,
                                       name: 'cosmo_tasks',
                                       url: proxy.urlForServer('cosmo-task'),
+                                      headers: [],
+                                  },
+                              ]
+                            : []),
+                        ...(enableCompletion
+                            ? [
+                                  {
+                                      type: 'http' as const,
+                                      name: TASK_COMPLETION_SERVER_NAME,
+                                      url: proxy.urlForServer(TASK_COMPLETION_SERVER_ID),
                                       headers: [],
                                   },
                               ]
