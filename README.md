@@ -39,7 +39,7 @@ Choose how to run Cosmo Studio locally.
 - **Desktop:** Follow the [desktop setup](apps/cosmo-desktop/README.md#run-and-package) to configure the Electron app, then run `pnpm run dev:electron`.
 - **HTTP:** Run `pnpm run dev:http`, then open `http://localhost:3000`. See the [HTTP setup](apps/cosmo-http/README.md#run-locally) for optional environment settings.
 
-PR and main builds skip application checks for [documentation-only changes](specs/markdown-ci.md). Manual main builds always run in full.
+PR and main builds skip application checks for [documentation-only changes](specs/markdown-ci.md). Manual main builds always run in full. Add the `build-preview` label before a PR run to retain its Linux package for three days.
 
 ## Download & Resources
 

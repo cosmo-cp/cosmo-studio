@@ -19,3 +19,13 @@ Exercise the classifier with temporary Git histories including divergent branche
 multiple commits, unusual filenames, deletions and renames. Validate both workflow
 callers and run the local checks. No migration or external dependency is needed.
 Rollback removes the callers' conditions and the classification workflow.
+
+## Build cost
+
+PRs restore the latest compatible main Turbo snapshot. Main publishes at most
+one successful snapshot per UTC day and platform per dependency configuration.
+Turbo still validates individual task inputs. Run static checks and coverage
+on Linux, retain native tests and installers on all platforms. A build-preview
+label present when the PR runs requests a downloadable Linux package.
+Check cache permissions, platform selection and artifact conditions in regression
+tests. Revert the workflow edits to restore per-run saves and uploads.

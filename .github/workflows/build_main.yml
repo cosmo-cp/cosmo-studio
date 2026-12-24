@@ -13,6 +13,8 @@ jobs:
 
     main-build:
         needs: changes
+        permissions:
+            contents: read
         if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.docs_only != 'true') }}
         name: Main build on ${{ matrix.os }}
         strategy:
@@ -36,27 +38,37 @@ jobs:
             - name: Install dependencies
               run: pnpm install --frozen-lockfile
 
+            - name: Select UTC cache day
+              id: day
+              shell: bash
+              run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
             - name: Restore Turbo cache
               uses: actions/cache@v4
               with:
                   path: .turbo/cache
-                  key: turbo-v1-${{ runner.os }}-${{ runner.arch }}-node-26.13.0-${{ github.run_id }}-${{ github.run_attempt }}
+                  key: turbo-v2-${{ runner.os }}-${{ runner.arch }}-26.13.0-${{ hashFiles('pnpm-lock.yaml', 'turbo.json', 'package.json', 'tsconfig*.json') }}-${{ steps.day.outputs.date }}
                   restore-keys: |
-                      turbo-v1-${{ runner.os }}-${{ runner.arch }}-node-26.13.0-
+                      turbo-v2-${{ runner.os }}-${{ runner.arch }}-26.13.0-${{ hashFiles('pnpm-lock.yaml', 'turbo.json', 'package.json', 'tsconfig*.json') }}-
 
             - name: Check TypeScript
+              if: runner.os == 'Linux'
               run: pnpm run typecheck
 
             - name: Run lint
+              if: runner.os == 'Linux'
               run: pnpm run lint
 
             - name: Check formatting
+              if: runner.os == 'Linux'
               run: pnpm run format:check
 
             - name: Run tests (coverage)
+              if: runner.os == 'Linux'
               run: pnpm run test:coverage
 
             - name: Upload coverage artifacts
+              if: runner.os == 'Linux'
               uses: actions/upload-artifact@v4
               with:
                   name: coverage-${{ matrix.os }}
@@ -64,6 +76,10 @@ jobs:
                       coverage
                       apps/*/coverage
                       packages/*/coverage
+
+            - name: Run native tests
+              if: runner.os != 'Linux'
+              run: pnpm run test
 
             - name: Build application
               env:

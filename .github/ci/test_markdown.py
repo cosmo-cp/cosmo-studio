@@ -62,5 +62,19 @@ class MarkdownTests(unittest.TestCase):
                 os.chdir(original)
 
 
+    def test_build_policy(self):
+        """Protect PR cache isolation, preview gating and native main checks."""
+        workflows = Path(__file__).resolve().parents[1] / "workflows"
+        pr = (workflows / "build_pr.yml").read_text()
+        main = (workflows / "build_main.yml").read_text()
+        self.assertIn("actions/cache/restore@v4", pr)
+        self.assertNotIn("actions/cache@v4", pr)
+        self.assertIn("actions/cache@v4", main)
+        self.assertIn("steps.day.outputs.date", main)
+        self.assertIn("labels.*.name, 'build-preview'", pr)
+        self.assertIn("runner.os != 'Linux'\n              run: pnpm run test", main)
+        self.assertEqual(main.count("if: runner.os == 'Linux'"), 5)
+
+
 if __name__ == "__main__":
     unittest.main()
