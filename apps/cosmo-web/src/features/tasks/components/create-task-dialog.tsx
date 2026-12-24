@@ -13,14 +13,29 @@ import {
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { WorkspaceSelector } from '@/components/workspace-selector';
+import {
+    createScheduleDraft,
+    resolveScheduleDraft,
+    TaskScheduleFields,
+} from '@/features/tasks/components/task-schedule-fields';
 import { useGetWorkspacesQuery } from '@/features/workspaces/workspaces-api';
-import type { AcpAgentView, ProviderWithModels, TaskCreateInput } from 'core/dto';
+import type { AcpAgentView, ProviderWithModels, Task, TaskCreateInput, TaskUpdateInput } from 'core/dto';
 import { type FormEvent, useId, useState } from 'react';
 
 interface CreateTaskDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     onSubmit: (input: TaskCreateInput) => Promise<void>;
+    isSubmitting?: boolean;
+    providers: ProviderWithModels[];
+    agents: AcpAgentView[];
+}
+
+interface EditTaskDialogProps {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    task: Task | undefined;
+    onSubmit: (updates: TaskUpdateInput) => Promise<void>;
     isSubmitting?: boolean;
     providers: ProviderWithModels[];
     agents: AcpAgentView[];
@@ -44,10 +59,44 @@ export function CreateTaskDialog({ open, onOpenChange, ...formProps }: CreateTas
     );
 }
 
+// Re-mount the edit form per open/task so stale drafts never leak between tasks.
+export function EditTaskDialog({ open, onOpenChange, task, onSubmit, ...formProps }: EditTaskDialogProps) {
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="max-h-[calc(100dvh-2rem)] min-h-0 grid-rows-[minmax(0,1fr)] overflow-hidden p-0 sm:max-w-lg">
+                {open && task && (
+                    <CreateTaskForm
+                        key={task.id}
+                        {...formProps}
+                        editTask={task}
+                        onSubmit={async (input) => {
+                            await onSubmit({
+                                title: input.title,
+                                description: input.description,
+                                workspaceId: input.workspaceId ?? null,
+                                workspacePath: input.workspacePath,
+                                runtime: input.runtime,
+                                provider: input.provider ?? null,
+                                modelId: input.modelId ?? null,
+                                agentId: input.agentId ?? null,
+                                ...(input.schedule !== undefined ? { schedule: input.schedule } : {}),
+                            });
+                        }}
+                        onCancel={() => {
+                            return onOpenChange(false);
+                        }}
+                    />
+                )}
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 // Resolve the draft into the task API payload using the currently available choices.
 export function CreateTaskForm({
     planStep,
     initial,
+    editTask,
     onCancel,
     onSubmit,
     isSubmitting = false,
@@ -57,15 +106,32 @@ export function CreateTaskForm({
     onCancel: () => void;
     planStep?: string;
     initial?: { title: string; description: string; workspaceId: string | null; choice: string | null };
+    editTask?: Task;
 }) {
     const { data: workspaces = [] } = useGetWorkspacesQuery();
     const prefix = useId();
-    const [title, setTitle] = useState(initial?.title ?? '');
-    const [description, setDescription] = useState(initial?.description ?? '');
-    const [workspaceId, setWorkspaceId] = useState<string | null>(initial?.workspaceId ?? null);
-    const [workspacePath, setWorkspacePath] = useState('');
-    const [useManualPath, setUseManualPath] = useState(false);
-    const [executionChoice, setExecutionChoice] = useState<string | null>(initial?.choice ?? null);
+    const isEditing = Boolean(editTask);
+    const showSchedule = !initial && !planStep;
+
+    const initialChoice = editTask
+        ? editTask.runtime === 'agent' && editTask.agentId
+            ? `agent:${editTask.agentId}`
+            : editTask.provider && editTask.modelId
+              ? `${editTask.provider}:${editTask.modelId}`
+              : null
+        : (initial?.choice ?? null);
+
+    const [title, setTitle] = useState(editTask?.title ?? initial?.title ?? '');
+    const [description, setDescription] = useState(editTask?.description ?? initial?.description ?? '');
+    const [workspaceId, setWorkspaceId] = useState<string | null>(
+        editTask?.workspaceId ?? initial?.workspaceId ?? null,
+    );
+    const [workspacePath, setWorkspacePath] = useState(editTask && !editTask.workspaceId ? editTask.workspacePath : '');
+    const [useManualPath, setUseManualPath] = useState(Boolean(editTask && !editTask.workspaceId));
+    const [executionChoice, setExecutionChoice] = useState<string | null>(initialChoice);
+    const [scheduleDraft, setScheduleDraft] = useState(() => {
+        return createScheduleDraft(editTask?.schedule);
+    });
 
     const models = providers.flatMap((provider) => {
         return provider.models.map((model) => {
@@ -98,17 +164,52 @@ export function CreateTaskForm({
         ? manualPath
         : (workspaces.find((workspace) => {
               return workspace.id === workspaceId;
-          })?.canonicalPath ?? '');
+          })?.canonicalPath ?? (editTask?.workspaceId === workspaceId ? editTask.workspacePath : ''));
     const execution = agent
         ? { runtime: 'agent' as const, provider: null, modelId: null, agentId: agent.id }
-        : model && { runtime: 'model' as const, provider: model.provider, modelId: model.modelId, agentId: null };
-    const canSubmit =
-        execution && Boolean(title.trim() && description.trim() && (targetWorkspaceId || targetPath) && !isSubmitting);
+        : model
+          ? { runtime: 'model' as const, provider: model.provider, modelId: model.modelId, agentId: null }
+          : editTask && executionChoice === initialChoice
+            ? {
+                  runtime: editTask.runtime,
+                  provider: editTask.provider ?? null,
+                  modelId: editTask.modelId ?? null,
+                  agentId: editTask.agentId ?? null,
+              }
+            : null;
+    const scheduleResolution = showSchedule ? resolveScheduleDraft(scheduleDraft, editTask?.schedule) : null;
+    const hasScheduleError = Boolean(scheduleResolution?.error);
 
-    // Keep the draft available until the caller closes the dialog after a successful create.
+    const canSubmit =
+        execution &&
+        !hasScheduleError &&
+        Boolean(title.trim() && description.trim() && (targetWorkspaceId || targetPath) && !isSubmitting);
+
+    const isRunNow =
+        showSchedule && scheduleDraft.mode === 'once_now' && (!isEditing || !scheduleResolution?.unchanged);
+    const submitLabel = planStep
+        ? 'Continue'
+        : isEditing
+          ? isSubmitting
+              ? 'Saving…'
+              : isRunNow
+                ? 'Save & run now'
+                : 'Save changes'
+          : isSubmitting
+            ? isRunNow
+                ? 'Starting…'
+                : 'Creating…'
+            : isRunNow
+              ? 'Create & run now'
+              : 'Create task';
+
+    // Keep the draft available until the caller closes the dialog after a successful save.
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         if (!canSubmit) return;
+
+        const includeSchedule =
+            showSchedule && (isEditing ? !scheduleResolution?.unchanged : scheduleDraft.mode !== 'none');
 
         await onSubmit({
             title: title.trim(),
@@ -116,6 +217,7 @@ export function CreateTaskForm({
             workspaceId: targetWorkspaceId ?? undefined,
             workspacePath: targetPath,
             ...execution,
+            ...(includeSchedule ? { schedule: scheduleResolution?.schedule ?? null } : {}),
         });
     };
 
@@ -132,9 +234,11 @@ export function CreateTaskForm({
                 </div>
             ) : (
                 <DialogHeader className="shrink-0 px-6 pt-6 pb-4 pr-16">
-                    <DialogTitle>Create task</DialogTitle>
+                    <DialogTitle>{isEditing ? 'Edit task' : 'Create task'}</DialogTitle>
                     <DialogDescription className="sr-only">
-                        Add instructions and choose where and how the task will run.
+                        {isEditing
+                            ? 'Update instructions, workspace, worker, or schedule for this task.'
+                            : 'Add instructions and choose where, how, and when the task will run.'}
                     </DialogDescription>
                 </DialogHeader>
             )}
@@ -215,7 +319,15 @@ export function CreateTaskForm({
                         <legend className="mb-2 text-sm font-medium">Run with</legend>
                         <div className="flex flex-wrap items-center justify-between gap-2 ">
                             <span className="min-w-0 break-all text-sm text-muted-foreground">
-                                {agent?.name ?? model?.label ?? 'Choose a model or agent'}
+                                {agent?.name ??
+                                    model?.label ??
+                                    (editTask && executionChoice === initialChoice
+                                        ? (editTask.agentId ??
+                                          (editTask.provider && editTask.modelId
+                                              ? `${editTask.provider} / ${editTask.modelId}`
+                                              : editTask.modelId))
+                                        : null) ??
+                                    'Choose a model or agent'}
                             </span>
                             <div className="flex gap-1 rounded-lg bg-muted p-1">
                                 <IntelligenceSelector
@@ -230,6 +342,15 @@ export function CreateTaskForm({
                         </div>
                     </fieldset>
                 </div>
+
+                {showSchedule && (
+                    <TaskScheduleFields
+                        value={scheduleDraft}
+                        onChange={setScheduleDraft}
+                        existingSchedule={editTask?.schedule}
+                        disabled={isSubmitting}
+                    />
+                )}
             </div>
 
             <DialogFooter
@@ -242,8 +363,12 @@ export function CreateTaskForm({
                 <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
                     Cancel
                 </Button>
-                <Button type="submit" disabled={!canSubmit} data-testid="submit-create-task">
-                    {planStep ? 'Continue' : isSubmitting ? 'Creating…' : 'Create task'}
+                <Button
+                    type="submit"
+                    disabled={!canSubmit}
+                    data-testid={isEditing ? 'submit-edit-task' : 'submit-create-task'}
+                >
+                    {submitLabel}
                 </Button>
             </DialogFooter>
         </form>

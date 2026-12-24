@@ -321,4 +321,47 @@ describe('TaskRepository', () => {
         await expect(repository.createPlan([other, b])).rejects.toThrow('Incomplete');
         expect(await repository.getById(other.requestId)).toBeUndefined();
     });
+
+    it('lists due scheduled tasks, advances slots atomically, and clears nextRunAt on close', async () => {
+        const dueAt = new Date('2027-01-10T09:00:00.000Z');
+        const laterAt = new Date('2027-01-11T09:00:00.000Z');
+        const nextSlot = new Date('2027-01-12T09:00:00.000Z');
+
+        const dueTask = await repository.create({
+            title: 'Due Task',
+            description: 'Run now',
+            workspacePath: '/tmp/ws',
+            schedule: { mode: 'once_at', runAt: dueAt.toISOString() },
+            nextRunAt: dueAt,
+        });
+        await repository.create({
+            title: 'Future Task',
+            description: 'Wait',
+            workspacePath: '/tmp/ws',
+            schedule: { mode: 'once_at', runAt: laterAt.toISOString() },
+            nextRunAt: laterAt,
+        });
+        const closedTask = await repository.create({
+            title: 'Closed Scheduled',
+            description: 'Stopped',
+            workspacePath: '/tmp/ws',
+            schedule: { mode: 'once_at', runAt: dueAt.toISOString() },
+            nextRunAt: dueAt,
+        });
+        const closed = await repository.close(closedTask.id);
+        expect(closed.nextRunAt).toBeNull();
+
+        const dueList = await repository.listDueScheduled(new Date('2027-01-10T09:05:00.000Z'));
+        expect(
+            dueList.map((row) => {
+                return row.id;
+            }),
+        ).toEqual([dueTask.id]);
+
+        const [firstClaim, secondClaim] = await Promise.all([
+            repository.advanceSchedule(dueTask.id, dueAt, nextSlot),
+            repository.advanceSchedule(dueTask.id, dueAt, null),
+        ]);
+        expect([firstClaim, secondClaim].filter(Boolean)).toHaveLength(1);
+    });
 });

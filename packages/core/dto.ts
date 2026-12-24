@@ -325,13 +325,21 @@ export interface WorkflowRunStreamAbortArgs {
 }
 
 // Task entity DTOs
+export type {
+    TaskSchedule,
+    TaskScheduleOnceAt,
+    TaskScheduleOnceNow,
+    TaskScheduleRecurring,
+} from './types/taskSchedule';
 export type Task = InferSelectModel<typeof task>;
 export type TaskInsert = InferInsertModel<typeof task>;
 export type TaskCreateInput = Omit<
     TaskInsert,
-    'id' | 'createdAt' | 'updatedAt' | 'closedAt' | 'nextTaskId' | TenantAuditFields
+    'id' | 'createdAt' | 'updatedAt' | 'closedAt' | 'nextTaskId' | 'nextRunAt' | TenantAuditFields
 > & { requestId?: string };
-export type TaskUpdateInput = Partial<Omit<TaskInsert, 'id' | 'createdAt' | 'updatedAt' | TenantAuditFields>>;
+export type TaskUpdateInput = Partial<
+    Omit<TaskInsert, 'id' | 'createdAt' | 'updatedAt' | 'nextRunAt' | TenantAuditFields>
+>;
 
 export interface TaskWithLinks extends Task {
     nextTask?: Task | null;

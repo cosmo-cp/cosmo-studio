@@ -8,7 +8,8 @@ import { TaskBoard, TaskCalendar } from './task-layouts';
 import { TaskStatusBadge } from '@/features/tasks/components/task-status-badge';
 import type { TaskStatusFilter } from '@/features/tasks/use-task-page-state';
 import type { Task } from 'core/dto';
-import { FolderGit2, Link2, Plus, Search } from 'lucide-react';
+import { formatTaskSchedule } from 'core/types/taskSchedule';
+import { CalendarClock, FolderGit2, Link2, Plus, Search } from 'lucide-react';
 import React from 'react';
 
 interface TaskListProps {
@@ -182,6 +183,17 @@ export function TaskList({
                                             </div>
 
                                             <div className="flex items-center gap-2 shrink-0">
+                                                {task.schedule && (
+                                                    <span
+                                                        title={formatTaskSchedule(task.schedule)}
+                                                        aria-label={formatTaskSchedule(task.schedule)}
+                                                    >
+                                                        <CalendarClock
+                                                            className="size-3 text-primary"
+                                                            aria-hidden="true"
+                                                        />
+                                                    </span>
+                                                )}
                                                 {task.nextTaskId && (
                                                     <span title="Linked to follow-up task">
                                                         <Link2 className="size-3 text-primary" />

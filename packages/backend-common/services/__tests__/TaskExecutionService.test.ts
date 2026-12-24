@@ -91,6 +91,8 @@ describe('TaskExecutionService', () => {
         provider: 'anthropic',
         modelId: 'claude-3-7-sonnet',
         agentId: null,
+        schedule: null,
+        nextRunAt: null,
         nextTaskId: null,
         closedAt: null,
         createdAt: new Date(),
@@ -115,6 +117,8 @@ describe('TaskExecutionService', () => {
             updateStatus: vi.fn(),
             createPlan: vi.fn(),
             listByStatus: vi.fn(),
+            listDueScheduled: vi.fn(),
+            advanceSchedule: vi.fn(),
         };
 
         mockTaskCommentService = {

@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { NestFactory } from '@nestjs/core';
 import { TaskExecutionService } from 'backend-common/services/TaskExecutionService';
+import { TaskSchedulerService } from 'backend-common/services/TaskSchedulerService';
 import { TYPES } from 'backend-common/types';
 import { DatabaseManager } from 'core/database/DatabaseManager';
 import { getCoreLogger } from 'core/platform/CoreLogger';
@@ -38,6 +39,9 @@ async function bootstrap(): Promise<void> {
     const taskExecutionService = httpContainer.get<TaskExecutionService>(TYPES.TaskExecutionService);
     await taskExecutionService.reconcileInterruptedTasks();
 
+    const taskSchedulerService = httpContainer.get<TaskSchedulerService>(TYPES.TaskSchedulerService);
+    taskSchedulerService.start();
+
     const app = await NestFactory.create(AppModule);
     const host = process.env.COSMO_HTTP_HOST ?? '127.0.0.1';
     const port = Number(process.env.COSMO_HTTP_PORT ?? '4000');
@@ -48,6 +52,12 @@ async function bootstrap(): Promise<void> {
             credentials: false,
         });
     }
+
+    const stopScheduler = () => {
+        taskSchedulerService.stop();
+    };
+    process.once('SIGINT', stopScheduler);
+    process.once('SIGTERM', stopScheduler);
 
     await app.listen(port, host);
     getCoreLogger().info(`Cosmo HTTP service listening at http://${host}:${port}`);

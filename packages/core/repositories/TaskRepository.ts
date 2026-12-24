@@ -1,9 +1,13 @@
-import { and, inArray, desc, eq, ne, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, lte, ne, type SQL } from 'drizzle-orm';
 import { inject, injectable } from 'inversify';
 import { DatabaseManager } from '../database/DatabaseManager';
 import { task, taskComment } from '../database/schema/schema';
 import { ChatTaskChange, Task, TaskCreateInput, TaskListFilter, TaskUpdateInput, TaskWithLinks } from '../dto';
+import { areTaskSchedulesEqual } from '../types/taskSchedule';
 import { CORETYPES } from '../types/types';
+
+type InternalTaskCreateInput = TaskCreateInput & { nextRunAt?: Date | null };
+type InternalTaskUpdateInput = TaskUpdateInput & { nextRunAt?: Date | null };
 
 @injectable()
 export class TaskRepository {
@@ -137,7 +141,7 @@ export class TaskRepository {
     }
 
     // Persist newly submitted user tasks ready for agent assignment or manual dispatch.
-    public async create(data: TaskCreateInput): Promise<Task> {
+    public async create(data: InternalTaskCreateInput): Promise<Task> {
         const now = new Date();
         const { requestId, ...fields } = data;
         const insert = this.db.insert(task).values({
@@ -158,14 +162,15 @@ export class TaskRepository {
             saved.runtime !== (fields.runtime ?? 'model') ||
             saved.agentId !== (fields.agentId ?? null) ||
             saved.provider !== (fields.provider ?? null) ||
-            saved.modelId !== (fields.modelId ?? null)
+            saved.modelId !== (fields.modelId ?? null) ||
+            !areTaskSchedulesEqual(saved.schedule, fields.schedule ?? null)
         )
             throw new Error('Task request already used for different content.');
         return saved;
     }
 
     // Modify task attributes, workspace target, or downstream pointers while refreshing timestamp.
-    public async update(id: string, updates: TaskUpdateInput): Promise<Task> {
+    public async update(id: string, updates: InternalTaskUpdateInput): Promise<Task> {
         const [updatedTask] = await this.db
             .update(task)
             .set({
@@ -185,6 +190,7 @@ export class TaskRepository {
             .set({
                 status: 'closed',
                 closedAt: now,
+                nextRunAt: null,
                 updatedAt: now,
             })
             .where(eq(task.id, id))
@@ -208,5 +214,41 @@ export class TaskRepository {
     // Query active tasks during application startup for crash recovery reconciliation.
     public async listByStatus(status: Task['status']): Promise<Task[]> {
         return this.db.select().from(task).where(eq(task.status, status)).orderBy(desc(task.updatedAt));
+    }
+
+    // Fetch open, idle tasks whose scheduled execution time has arrived.
+    public async listDueScheduled(now: Date): Promise<Task[]> {
+        return this.db
+            .select()
+            .from(task)
+            .where(
+                and(
+                    isNotNull(task.nextRunAt),
+                    lte(task.nextRunAt, now),
+                    ne(task.status, 'closed'),
+                    ne(task.status, 'in_progress'),
+                ),
+            )
+            .orderBy(asc(task.nextRunAt));
+    }
+
+    // Atomically advance nextRunAt so concurrent scheduler ticks cannot launch the same slot twice.
+    public async advanceSchedule(id: string, expectedNextRunAt: Date, nextRunAt: Date | null): Promise<boolean> {
+        const updated = await this.db
+            .update(task)
+            .set({
+                nextRunAt: nextRunAt,
+                updatedAt: new Date(),
+            })
+            .where(
+                and(
+                    eq(task.id, id),
+                    eq(task.nextRunAt, expectedNextRunAt),
+                    ne(task.status, 'closed'),
+                    ne(task.status, 'in_progress'),
+                ),
+            )
+            .returning({ id: task.id });
+        return updated.length === 1;
     }
 }

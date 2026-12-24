@@ -38,6 +38,8 @@ describe('TaskController', () => {
         provider: 'openai',
         modelId: 'gpt-4o',
         agentId: null,
+        schedule: null,
+        nextRunAt: null,
         status: 'not_started',
         nextTaskId: null,
         workspaceId: null,
@@ -354,5 +356,65 @@ describe('TaskController', () => {
         expect(taskService.createPlan).not.toHaveBeenCalled();
         await controller.createPlan([a, b]);
         expect(taskService.createPlan).toHaveBeenCalledOnce();
+    });
+
+    /** Verify schedule validation accepts all three modes and rejects malformed or plan-attached schedules. */
+    it('validates task schedules strictly on create, update, and plan boundaries', async () => {
+        const base = {
+            title: 'Scheduled',
+            description: 'Check',
+            workspacePath: '/studio',
+        };
+        await controller.create({ ...base, schedule: { mode: 'once_now' } });
+        await controller.create({ ...base, schedule: { mode: 'once_at', runAt: '2027-01-10T09:00:00.000Z' } });
+        await controller.create({
+            ...base,
+            schedule: {
+                mode: 'recurring',
+                time: '09:30',
+                daysOfWeek: [1, 3, 5],
+                startAt: '2027-01-01T00:00:00.000Z',
+                endAt: '2027-01-31T23:59:00.000Z',
+            },
+        });
+        await controller.update(mockTask.id, { schedule: null });
+
+        await expect(
+            controller.create({ ...base, schedule: { mode: 'once_now', extra: true } } as never),
+        ).rejects.toThrow();
+        await expect(
+            controller.create({
+                ...base,
+                schedule: {
+                    mode: 'recurring',
+                    time: '25:00',
+                    daysOfWeek: [1],
+                    startAt: '2027-01-01T00:00:00.000Z',
+                    endAt: '2027-01-31T00:00:00.000Z',
+                },
+            }),
+        ).rejects.toThrow();
+        await expect(
+            controller.update(mockTask.id, { title: 'Nope', nextRunAt: new Date() } as never),
+        ).rejects.toThrow();
+        await expect(
+            controller.createPlan([
+                {
+                    ...base,
+                    workspaceId: crypto.randomUUID(),
+                    requestId: crypto.randomUUID(),
+                    runtime: 'agent',
+                    agentId: crypto.randomUUID(),
+                    schedule: { mode: 'once_now' },
+                },
+                {
+                    ...base,
+                    workspaceId: crypto.randomUUID(),
+                    requestId: crypto.randomUUID(),
+                    runtime: 'agent',
+                    agentId: crypto.randomUUID(),
+                },
+            ]),
+        ).rejects.toThrow();
     });
 });

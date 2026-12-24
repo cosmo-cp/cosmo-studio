@@ -130,6 +130,9 @@ export function useTaskPageState() {
         if ('data' in result && result.data) {
             setSelectedTaskId(result.data.id);
             setIsCreateDialogOpen(false);
+            if (input.schedule?.mode === 'once_now') {
+                await executeTaskMutation(result.data.id);
+            }
         }
     };
 
@@ -140,6 +143,9 @@ export function useTaskPageState() {
         const result = await updateTaskMutation({ id: effectiveSelectedTaskId, updates: updates });
         if ('data' in result) {
             setIsEditDialogOpen(false);
+            if (updates.schedule?.mode === 'once_now') {
+                await executeTaskMutation(effectiveSelectedTaskId);
+            }
         }
     };
 

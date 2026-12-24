@@ -19,6 +19,7 @@ import { WorkspaceController } from 'backend-common/controllers/WorkspaceControl
 import { AcpAgentRuntimeService } from 'backend-common/services/AcpAgentRuntimeService';
 import { ChatStreamingService } from 'backend-common/services/ChatStreamingService';
 import { TaskExecutionService } from 'backend-common/services/TaskExecutionService';
+import { TaskSchedulerService } from 'backend-common/services/TaskSchedulerService';
 import { WorkflowExecutionService } from 'backend-common/services/WorkflowExecutionService';
 import { WorkflowRunStreamingService } from 'backend-common/services/WorkflowRunStreamingService';
 import { WorkspaceExecutionLockService } from 'backend-common/services/WorkspaceExecutionLockService';
@@ -54,6 +55,7 @@ container
     .to(WorkflowExecutionService)
     .inSingletonScope();
 container.bind<TaskExecutionService>(TYPES.TaskExecutionService).to(TaskExecutionService).inSingletonScope();
+container.bind<TaskSchedulerService>(TYPES.TaskSchedulerService).to(TaskSchedulerService).inSingletonScope();
 container
     .bind<WorkspaceExecutionLockService>(TYPES.WorkspaceExecutionLockService)
     .to(WorkspaceExecutionLockService)

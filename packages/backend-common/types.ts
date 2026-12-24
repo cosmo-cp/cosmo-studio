@@ -8,6 +8,7 @@ const TYPES = {
     Controller: Symbol.for('Controller'),
     WorkflowExecutionService: Symbol.for('WorkflowExecutionService'),
     TaskExecutionService: Symbol.for('TaskExecutionService'),
+    TaskSchedulerService: Symbol.for('TaskSchedulerService'),
     WorkspaceExecutionLockService: Symbol.for('WorkspaceExecutionLockService'),
     OpenMcpOAuthPage: Symbol.for('OpenMcpOAuthPage'),
 };

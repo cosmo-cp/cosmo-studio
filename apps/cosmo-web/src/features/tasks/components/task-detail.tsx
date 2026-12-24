@@ -16,14 +16,17 @@ import { TaskComments } from '@/features/tasks/components/task-comments';
 import { TaskLinkCard } from '@/features/tasks/components/task-link-card';
 import { TaskStatusBadge } from '@/features/tasks/components/task-status-badge';
 import type { Task, TaskComment, TaskWithLinks } from 'core/dto';
+import { formatTaskSchedule } from 'core/types/taskSchedule';
 import {
     Archive,
     Bot,
+    CalendarClock,
     Check,
     ChevronDown,
     Clock,
     Cpu,
     FolderGit2,
+    Pencil,
     Play,
     SquareCheck,
     StopCircle,
@@ -37,6 +40,7 @@ interface TaskDetailProps {
     onExecute: () => Promise<void>;
     onCancel: () => Promise<void>;
     onDismiss?: () => void;
+    onEdit?: () => void;
     onClose: () => Promise<void>;
     onOverrideStatus: (status: Task['status']) => Promise<void>;
     onSelectTask: (taskId: string) => void;
@@ -57,6 +61,7 @@ export function TaskDetail({
     onExecute,
     onCancel,
     onDismiss,
+    onEdit,
     onClose,
     onOverrideStatus,
     onSelectTask,
@@ -86,6 +91,7 @@ export function TaskDetail({
     // Format timestamps
     const createdAtStr = task.createdAt ? new Date(task.createdAt).toLocaleString() : null;
     const updatedAtStr = task.updatedAt ? new Date(task.updatedAt).toLocaleString() : null;
+    const nextRunAtStr = task.nextRunAt ? new Date(task.nextRunAt).toLocaleString() : null;
 
     return (
         <div className="flex-1 flex flex-col h-full bg-background overflow-hidden">
@@ -165,6 +171,20 @@ export function TaskDetail({
                         </Button>
                     )}
 
+                    {onEdit && task.status !== 'closed' && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={onEdit}
+                            disabled={isRunning}
+                            className="text-xs h-8 gap-1.5"
+                            data-testid="edit-task-btn"
+                        >
+                            <Pencil className="size-3.5" aria-hidden="true" />
+                            <span>Edit</span>
+                        </Button>
+                    )}
+
                     {task.status !== 'closed' && (
                         <Button
                             size="sm"
@@ -219,6 +239,16 @@ export function TaskDetail({
                                     </span>
                                 </>
                             )}
+                        </div>
+
+                        <div
+                            className="flex flex-wrap items-center gap-2 text-muted-foreground"
+                            data-testid="task-schedule-summary"
+                        >
+                            <CalendarClock className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                            <span className="font-medium text-foreground">Schedule:</span>
+                            <span>{formatTaskSchedule(task.schedule)}</span>
+                            {nextRunAtStr && <span>• Next run {nextRunAtStr}</span>}
                         </div>
 
                         {createdAtStr && (

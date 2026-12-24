@@ -5,6 +5,7 @@ import { IpcHandlerRegistry } from './ipc';
 import 'reflect-metadata';
 import { pathToFileURL } from 'node:url';
 import { TaskExecutionService } from 'backend-common/services/TaskExecutionService';
+import { TaskSchedulerService } from 'backend-common/services/TaskSchedulerService';
 import { TYPES } from 'backend-common/types';
 import { setCoreLogger } from 'core/platform/CoreLogger';
 import type { ChatRepository } from 'core/repositories/ChatRepository';
@@ -51,6 +52,8 @@ export class Main {
             await this.initializeMcpClients();
             const taskExecutionService = container.get<TaskExecutionService>(TYPES.TaskExecutionService);
             await taskExecutionService.reconcileInterruptedTasks();
+            const taskSchedulerService = container.get<TaskSchedulerService>(TYPES.TaskSchedulerService);
+            taskSchedulerService.start();
             const ipcHandlerRegistry = container.get<IpcHandlerRegistry>(TYPES.IpcHandlerRegistry);
             ipcHandlerRegistry.registerIpcHandlers();
             await this.createWindow();
@@ -160,6 +163,10 @@ export class Main {
             if (process.platform !== 'darwin') {
                 app.quit();
             }
+        });
+
+        app.on('will-quit', () => {
+            container.get<TaskSchedulerService>(TYPES.TaskSchedulerService).stop();
         });
     }
 

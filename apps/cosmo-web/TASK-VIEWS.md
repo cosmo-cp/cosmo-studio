@@ -4,6 +4,6 @@ Keep List as the default. Share the filtered task array and selection callback a
 
 Kanban shows the six lifecycle states in order. Cards open details. Moving cards could imply starting or cancelling work, so existing detail actions retain control of transitions.
 
-Calendar groups creation timestamps by local day because tasks have no due date. Navigate by whole months from day one, including across year boundaries. A task opens the same details as in List. No new API, persistence or scheduling.
+Calendar groups tasks by their next scheduled run date (`nextRunAt`) in local time, falling back to creation timestamps when unscheduled. Navigate by whole months from day one, including across year boundaries. A task opens the same details as in List.
 
 Verify shared filtering, keyboard selection, return to results, empty months, month rollover and overflow with long content.
