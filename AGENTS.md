@@ -84,3 +84,6 @@ Keep List, Kanban and Calendar on the same task filters and detail actions.
 Keep notification settings window-scoped and argument-free. Only Electron selects the native panel. Preserve manual browser and desktop instructions.
 
 Keep live task text scoped to an open viewer and a single execution. Exclude reasoning and tool payloads. Closing a viewer must leave execution unchanged.
+
+Preserve the required PR job name and the conservative [Markdown CI policy](specs/markdown-ci.md). Test changes with `python3 -B .github/ci/test_markdown.py`.
+Keep Turbo snapshots writable by main builds only. Preserve native tests on all platforms.
