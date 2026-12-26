@@ -8,8 +8,11 @@ import { WorkflowRunStreamingService } from 'backend-common/services/WorkflowRun
 import { WorkspaceExecutionLockService } from 'backend-common/services/WorkspaceExecutionLockService';
 import { MemoryApplicationService } from 'backend-common/services/workspace-memory/MemoryApplicationService';
 import { ReviewRegistry } from 'backend-common/services/workspace-memory/ReviewRegistry';
+import { TurnReviewService } from 'backend-common/services/workspace-memory/TurnReviewService';
+import { DraftService } from 'backend-common/services/workspace-memory/DraftService';
 import { WorkspaceMemoryDispatchGate } from 'backend-common/services/workspace-memory/WorkspaceMemoryDispatchGate';
 import type { WorkspaceMemoryExportSink } from 'backend-common/services/workspace-memory/WorkspaceMemoryExportSink';
+import { ModelTurnPreparation } from 'backend-common/services/ModelTurnPreparation';
 import { TYPES } from 'backend-common/types';
 import { coreContainer } from 'core/inversify.config';
 import type { FolderPickerService } from 'core/platform/FolderPickerService';
@@ -51,10 +54,13 @@ httpContainer
     .bind<WorkspaceMemoryExportSink>(TYPES.WorkspaceMemoryExportSink)
     .to(HttpWorkspaceMemoryExportSink)
     .inSingletonScope();
+httpContainer.bind<ModelTurnPreparation>(TYPES.ModelTurnPreparation).to(ModelTurnPreparation).inSingletonScope();
 httpContainer
     .bind<MemoryApplicationService>(TYPES.MemoryApplicationService)
     .to(MemoryApplicationService)
     .inSingletonScope();
+httpContainer.bind<DraftService>(TYPES.DraftService).to(DraftService).inSingletonScope();
+httpContainer.bind<TurnReviewService>(TYPES.TurnReviewService).to(TurnReviewService).inSingletonScope();
 
 for (const controller of rpcControllerConstructors) {
     httpContainer.bind<Controller>(TYPES.Controller).to(controller).inSingletonScope();

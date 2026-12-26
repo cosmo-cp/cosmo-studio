@@ -587,7 +587,7 @@ export class WorkspaceMemoryRepository {
             return {
                 revision: wsRow.revision ?? 0,
                 epoch: wsRow.epoch ?? wsRow.id,
-                entries: rows.map((row) => {
+                entries: rows.map((row): WorkspaceMemoryDetail => {
                     return {
                         ...toSummary(row),
                         body: row.body,
@@ -597,6 +597,117 @@ export class WorkspaceMemoryRepository {
                 }),
             };
         });
+    }
+
+    /**
+     * Reads a persisted user or visible assistant message for capture without exposing reasoning or attachments.
+     */
+    public async getMessageForCapture(
+        chatId: string,
+        messageId: string,
+    ): Promise<
+        | {
+              id: string;
+              chatId: string;
+              role: 'user' | 'assistant' | 'system' | null;
+              text: string;
+              workspaceSnapshot: WorkspaceSnapshot | null;
+              chatWorkspaceId: string | null;
+              createdAt: string;
+          }
+        | undefined
+    > {
+        if (!isValidUuid(chatId) || !isValidUuid(messageId)) {
+            return undefined;
+        }
+        const [row] = await this.db
+            .select({
+                id: message.id,
+                chatId: message.chatId,
+                role: message.role,
+                text: message.text,
+                workspaceSnapshot: message.workspaceSnapshot,
+                chatWorkspaceId: chat.workspaceId,
+                createdAt: message.createdAt,
+            })
+            .from(message)
+            .innerJoin(chat, eq(message.chatId, chat.id))
+            .where(and(eq(message.chatId, chatId), eq(message.id, messageId)))
+            .limit(1);
+
+        if (!row) {
+            return undefined;
+        }
+        return {
+            id: row.id,
+            chatId: row.chatId,
+            role: row.role,
+            text: row.text ?? '',
+            workspaceSnapshot: row.workspaceSnapshot ?? null,
+            chatWorkspaceId: row.chatWorkspaceId ?? null,
+            createdAt: row.createdAt.toISOString(),
+        };
+    }
+
+    /**
+     * Reads live task status counts scoped to a workspace so overview can report attention indicators cleanly.
+     */
+    public async getTaskAttentionCounts(workspaceId: string): Promise<{
+        total: number;
+        pending: number;
+        running: number;
+        failed: number;
+        blocked: number;
+    }> {
+        if (!isValidUuid(workspaceId)) {
+            return { total: 0, pending: 0, running: 0, failed: 0, blocked: 0 };
+        }
+        const rows = await this.db
+            .select({
+                status: task.status,
+                count: sql<number>`count(*)::int`,
+            })
+            .from(task)
+            .where(eq(task.workspaceId, workspaceId))
+            .groupBy(task.status);
+
+        const result = { total: 0, pending: 0, running: 0, failed: 0, blocked: 0 };
+        for (const row of rows) {
+            result.total += row.count;
+            if (row.status === 'not_started') result.pending += row.count;
+            else if (row.status === 'in_progress') result.running += row.count;
+            else if (row.status === 'failed' || row.status === 'cancelled') result.failed += row.count;
+        }
+        return result;
+    }
+
+    /**
+     * Finds the highest-sequence active handover excluding a specific entry so delete/archive previews stay accurate.
+     */
+    public async getNextLatestHandover(
+        workspaceId: string,
+        excludeEntryId: string,
+    ): Promise<WorkspaceMemorySummary | null> {
+        if (!isValidUuid(workspaceId) || !isValidUuid(excludeEntryId)) {
+            return null;
+        }
+        const rows = await this.db
+            .select()
+            .from(workspaceMemoryEntry)
+            .where(
+                and(
+                    eq(workspaceMemoryEntry.workspaceId, workspaceId),
+                    eq(workspaceMemoryEntry.kind, 'handover'),
+                    eq(workspaceMemoryEntry.status, 'active'),
+                ),
+            )
+            .orderBy(desc(workspaceMemoryEntry.sequence), desc(workspaceMemoryEntry.id))
+            .limit(2);
+
+        const next = rows.find((row) => {
+            return row.id !== excludeEntryId;
+        });
+        return next ? toSummary(next) : null;
     }
 
     /**
@@ -1592,5 +1703,47 @@ export class WorkspaceMemoryRepository {
         }
 
         return resolved;
+    }
+
+    /**
+     * Reads a committed idempotency receipt by workspace and request ID so callers can replay outcomes before consuming tickets.
+     */
+    public async findReceiptByRequestId(
+        workspaceId: string,
+        requestId: string,
+    ): Promise<
+        | {
+              operation: WorkspaceMemoryOperation;
+              requestDigest: string;
+              resultRevision: number;
+              epoch: string;
+              resultId: string | null;
+              resultVersion: number | null;
+              expiresAt: Date;
+          }
+        | undefined
+    > {
+        if (!isValidUuid(workspaceId) || !isValidUuid(requestId)) {
+            return undefined;
+        }
+        const [receipt] = await this.db
+            .select({
+                operation: workspaceMemoryReceipt.operation,
+                requestDigest: workspaceMemoryReceipt.requestDigest,
+                resultRevision: workspaceMemoryReceipt.resultRevision,
+                epoch: workspaceMemoryReceipt.epoch,
+                resultId: workspaceMemoryReceipt.resultId,
+                resultVersion: workspaceMemoryReceipt.resultVersion,
+                expiresAt: workspaceMemoryReceipt.expiresAt,
+            })
+            .from(workspaceMemoryReceipt)
+            .where(
+                and(
+                    eq(workspaceMemoryReceipt.workspaceId, workspaceId),
+                    eq(workspaceMemoryReceipt.requestId, requestId),
+                ),
+            )
+            .limit(1);
+        return receipt;
     }
 }

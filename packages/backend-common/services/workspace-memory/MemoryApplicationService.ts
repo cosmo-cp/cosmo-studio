@@ -875,6 +875,18 @@ export class MemoryApplicationService {
     ): Promise<WorkspaceMemoryResult<WorkspaceMemoryCommitResult>> {
         try {
             return await this.dispatchGate.runExclusive(input.workspaceId, async () => {
+                // Per LLD, look up committed receipts before consuming transient tickets so retries replay cleanly after restart.
+                const existingReceipt = await this.memoryService.findReceiptByRequestId(
+                    input.workspaceId,
+                    input.requestId,
+                );
+                if (existingReceipt) {
+                    const replay = await this.resolveReceiptReplay(input.workspaceId, input.change, existingReceipt);
+                    if (replay) {
+                        return { ok: true, data: replay };
+                    }
+                }
+
                 const record = this.reviewRegistry.reserve<WriteTicketPayload>(input.ticket, 'write', callerId);
                 let committed = false;
                 try {
@@ -1339,5 +1351,125 @@ export class MemoryApplicationService {
                 };
             }
         }
+    }
+
+    private async resolveReceiptReplay(
+        workspaceId: string,
+        change: WorkspaceMemoryChange,
+        receipt: {
+            operation: WorkspaceMemoryOperation;
+            requestDigest: string;
+            resultRevision: number;
+            epoch: string;
+            resultId: string | null;
+            resultVersion: number | null;
+            expiresAt: Date;
+        },
+    ): Promise<WorkspaceMemoryCommitResult | null> {
+        if (receipt.expiresAt.getTime() < Date.now()) {
+            throw new WorkspaceMemoryError('CONFLICT', 'Retry window for this request has expired.', {
+                currentRevision: receipt.resultRevision,
+                reason: 'receipt_expired',
+            });
+        }
+        if (receipt.operation !== change.action) {
+            throw new WorkspaceMemoryError('CONFLICT', 'Request ID was already used for a different payload.', {
+                currentRevision: receipt.resultRevision,
+                reason: 'request_id_conflict',
+            });
+        }
+
+        let candidateDigest: string | undefined;
+        switch (change.action) {
+            case 'create': {
+                if (!change.captureId && !change.draftId) {
+                    const title = validateMemoryTitle(change.title);
+                    const normalizedBody = validateMemoryBody(change.kind, change.body);
+                    const sources = validateSourceInputs([{ kind: 'manual' }]);
+                    candidateDigest = computeCanonicalDigest({
+                        action: 'create',
+                        entryId: change.entryId,
+                        kind: change.kind,
+                        origin: 'manual',
+                        title: title,
+                        body: normalizedBody.body,
+                        sources: sources,
+                        confirmUnassignedSource: false,
+                    });
+                }
+                break;
+            }
+            case 'edit': {
+                const existing = await this.memoryService.getDetail(workspaceId, change.entryId);
+                if (existing) {
+                    const title = validateMemoryTitle(change.title);
+                    const normalizedBody = validateMemoryBody(existing.entry.kind, change.body);
+                    candidateDigest = computeCanonicalDigest({
+                        action: 'edit',
+                        entryId: change.entryId,
+                        expectedVersion: change.expectedVersion,
+                        title: title,
+                        body: normalizedBody.body,
+                    });
+                }
+                break;
+            }
+            case 'replace': {
+                if (!change.captureId) {
+                    const title = validateMemoryTitle(change.title);
+                    const normalizedBody = validateMemoryBody('decision', change.body);
+                    const sources = validateSourceInputs([{ kind: 'manual' }]);
+                    candidateDigest = computeCanonicalDigest({
+                        action: 'replace',
+                        entryId: change.entryId,
+                        expectedVersion: change.expectedVersion,
+                        successorId: change.successorId,
+                        title: title,
+                        body: normalizedBody.body,
+                        sources: sources,
+                        confirmUnassignedSource: false,
+                    });
+                }
+                break;
+            }
+            case 'archive':
+            case 'restore':
+            case 'delete': {
+                candidateDigest = computeCanonicalDigest({
+                    action: change.action,
+                    entryId: change.entryId,
+                    expectedVersion: change.expectedVersion,
+                });
+                break;
+            }
+            case 'clear': {
+                candidateDigest = computeCanonicalDigest({
+                    action: 'clear',
+                    expectedRevision: change.expectedRevision,
+                });
+                break;
+            }
+            default:
+                // Relocate/unregister digests include host-resolved fields; defer to ticket or transaction check.
+                return null;
+        }
+
+        if (!candidateDigest) {
+            return null;
+        }
+        if (candidateDigest !== receipt.requestDigest) {
+            throw new WorkspaceMemoryError('CONFLICT', 'Request ID was already used for a different payload.', {
+                currentRevision: receipt.resultRevision,
+                reason: 'request_id_conflict',
+            });
+        }
+        return {
+            operation: receipt.operation,
+            revision: receipt.resultRevision,
+            epoch: receipt.epoch,
+            ...(receipt.resultId ? { entryId: receipt.resultId } : {}),
+            ...(receipt.resultVersion !== null ? { version: receipt.resultVersion } : {}),
+            replayed: true,
+        };
     }
 }

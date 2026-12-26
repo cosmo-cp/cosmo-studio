@@ -17,6 +17,7 @@ const TYPES = {
     WorkspaceMemoryExportSink: Symbol.for('WorkspaceMemoryExportSink'),
     DraftService: Symbol.for('DraftService'),
     ModelTurnPreparation: Symbol.for('ModelTurnPreparation'),
+    TurnReviewService: Symbol.for('TurnReviewService'),
 };
 
 export { TYPES };

@@ -19,6 +19,12 @@ import type {
     WorkspaceMemoryPrepareExportApiResult,
     WorkspaceMemoryDeliverExportApiResult,
     WorkspaceMemoryCancelApiResult,
+    WorkspaceMemoryPrepareDraftRequest,
+    WorkspaceMemoryGenerateDraftRequest,
+    WorkspaceMemoryPrepareTurnRequest,
+    WorkspaceMemoryPrepareDraftApiResult,
+    WorkspaceMemoryGenerateDraftApiResult,
+    WorkspaceMemoryPrepareTurnApiResult,
 } from 'core/types/workspace-memory';
 
 export interface WorkspaceMemoryApi {
@@ -36,6 +42,12 @@ export interface WorkspaceMemoryApi {
     prepareWrite(input: WorkspaceMemoryPrepareWriteRequest): Promise<WorkspaceMemoryPrepareWriteApiResult>;
     /** Commits a reviewed write ticket atomically with receipt-based idempotency. */
     commit(input: WorkspaceMemoryCommitRequest): Promise<WorkspaceMemoryCommitApiResult>;
+    /** Prepares a sanitized source-excerpt and destination preview before draft generation. */
+    prepareDraft(input: WorkspaceMemoryPrepareDraftRequest): Promise<WorkspaceMemoryPrepareDraftApiResult>;
+    /** Executes a single tool-free AI-assisted draft generation against a reviewed destination. */
+    generateDraft(input: WorkspaceMemoryGenerateDraftRequest): Promise<WorkspaceMemoryGenerateDraftApiResult>;
+    /** Prepares a budgeted, exact reference block preview for a tool-free first text turn. */
+    prepareTurn(input: WorkspaceMemoryPrepareTurnRequest): Promise<WorkspaceMemoryPrepareTurnApiResult>;
     /** Prepares a revision-pinned Markdown export handle for one entry or the full collection. */
     prepareExport(input: WorkspaceMemoryPrepareExportRequest): Promise<WorkspaceMemoryPrepareExportApiResult>;
     /** Delivers a prepared Markdown export through the active host sink. */

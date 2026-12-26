@@ -19,6 +19,12 @@ import type {
     WorkspaceMemoryPrepareExportApiResult,
     WorkspaceMemoryDeliverExportApiResult,
     WorkspaceMemoryCancelApiResult,
+    WorkspaceMemoryPrepareDraftRequest,
+    WorkspaceMemoryGenerateDraftRequest,
+    WorkspaceMemoryPrepareTurnRequest,
+    WorkspaceMemoryPrepareDraftApiResult,
+    WorkspaceMemoryGenerateDraftApiResult,
+    WorkspaceMemoryPrepareTurnApiResult,
 } from 'core/types/workspace-memory';
 import type { WorkspaceMemoryApi } from '../contracts/workspaceMemory';
 import { callRpc } from './common';
@@ -51,6 +57,18 @@ export const workspaceMemoryHttpApi: WorkspaceMemoryApi = {
     /** Commits a reviewed write ticket atomically with receipt-based idempotency. */
     commit: (input: WorkspaceMemoryCommitRequest) => {
         return callRpc<WorkspaceMemoryCommitApiResult>('workspaceMemory', 'commit', [input]);
+    },
+    /** Prepares a sanitized source-excerpt and destination preview before draft generation. */
+    prepareDraft: (input: WorkspaceMemoryPrepareDraftRequest) => {
+        return callRpc<WorkspaceMemoryPrepareDraftApiResult>('workspaceMemory', 'prepareDraft', [input]);
+    },
+    /** Executes a single tool-free AI-assisted draft generation against a reviewed destination. */
+    generateDraft: (input: WorkspaceMemoryGenerateDraftRequest) => {
+        return callRpc<WorkspaceMemoryGenerateDraftApiResult>('workspaceMemory', 'generateDraft', [input]);
+    },
+    /** Prepares a budgeted, exact reference block preview for a tool-free first text turn. */
+    prepareTurn: (input: WorkspaceMemoryPrepareTurnRequest) => {
+        return callRpc<WorkspaceMemoryPrepareTurnApiResult>('workspaceMemory', 'prepareTurn', [input]);
     },
     /** Prepares a revision-pinned Markdown export handle for one entry or the full collection. */
     prepareExport: (input: WorkspaceMemoryPrepareExportRequest) => {

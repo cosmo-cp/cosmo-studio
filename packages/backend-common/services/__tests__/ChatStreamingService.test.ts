@@ -115,15 +115,17 @@ describe('ChatStreamingService workspace coordination', () => {
                 canonicalPath: '/canonical/workspace/dir',
             }),
             getWithEpochById: vi.fn().mockImplementation(async (id: string) => {
-                const ws = (await (mockWorkspaceService.get as ReturnType<typeof vi.fn>)(id)) as
+                const ws = (await (mockWorkspaceService.get as unknown as (id: string) => Promise<unknown>)(id)) as
                     | { id: string; canonicalPath: string; allowConcurrentSessions?: boolean }
                     | undefined;
                 return ws ? { workspace: ws, epoch: ws.id } : undefined;
             }),
             getWithEpochByCanonicalPath: vi.fn().mockImplementation(async (canonicalPath: string) => {
-                const ws = (await (mockWorkspaceService.getByCanonicalPath as ReturnType<typeof vi.fn>)(
-                    canonicalPath,
-                )) as { id: string; canonicalPath: string; allowConcurrentSessions?: boolean } | undefined;
+                const ws = (await (
+                    mockWorkspaceService.getByCanonicalPath as unknown as (path: string) => Promise<unknown>
+                )(canonicalPath)) as
+                    | { id: string; canonicalPath: string; allowConcurrentSessions?: boolean }
+                    | undefined;
                 return ws ? { workspace: ws, epoch: ws.id } : undefined;
             }),
             validateReachability: vi.fn().mockResolvedValue({

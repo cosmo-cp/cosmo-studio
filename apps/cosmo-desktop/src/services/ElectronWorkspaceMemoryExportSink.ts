@@ -55,11 +55,11 @@ export class ElectronWorkspaceMemoryExportSink implements WorkspaceMemoryExportS
             return { mode: 'desktop', status: 'saved', bytesWritten: bytesWritten };
         } catch (error) {
             if (handle) {
-                await handle.close().catch(() => {
+                await handle.close().catch((): void => {
                     return undefined;
                 });
             }
-            await fs.unlink(tempPath).catch(() => {
+            await fs.unlink(tempPath).catch((): void => {
                 return undefined;
             });
             if (error instanceof WorkspaceMemoryError) {

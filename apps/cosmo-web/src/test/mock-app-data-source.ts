@@ -18,6 +18,7 @@ type AppDataSourceOverrides = {
     guardrails?: Partial<AppDataSource['guardrails']>;
     streaming?: Partial<AppDataSource['streaming']>;
     skill?: Partial<AppDataSource['skill']>;
+    workspaceMemory?: Partial<AppDataSource['workspaceMemory']>;
 };
 
 /** Merge test overrides into isolated, deterministic renderer defaults. */
@@ -660,6 +661,75 @@ export function createMockAppDataSource(overrides: AppDataSourceOverrides = {}):
                 return true;
             },
             ...overrides.skill,
+        },
+        workspaceMemory: {
+            /** Simulate workspaceMemory.getFeatureState for renderer tests. */
+            getFeatureState: async () => {
+                return { ok: true, data: { previewEnabled: false, tasksEnabled: false } };
+            },
+            /** Simulate workspaceMemory.overview for renderer tests. */
+            overview: async () => {
+                return {
+                    ok: true,
+                    data: {
+                        revision: 0,
+                        epoch: '00000000-0000-4000-8000-000000000000',
+                        reachable: true,
+                        activeBrief: null,
+                        latestHandover: null,
+                        recentDecisions: [],
+                        entryCount: 0,
+                        taskAttention: { available: false },
+                        previewEnabled: false,
+                        supportedActions: ['create', 'edit', 'archive', 'restore', 'delete', 'clear', 'export'],
+                    },
+                };
+            },
+            /** Simulate workspaceMemory.list for renderer tests. */
+            list: async () => {
+                return { ok: true, data: { revision: 0, items: [] } };
+            },
+            /** Simulate workspaceMemory.detail for renderer tests. */
+            detail: async () => {
+                return { ok: false, code: 'UNAVAILABLE', message: 'Not mocked', retryable: false };
+            },
+            /** Simulate workspaceMemory.capture for renderer tests. */
+            capture: async () => {
+                return { ok: false, code: 'UNAVAILABLE', message: 'Not mocked', retryable: false };
+            },
+            /** Simulate workspaceMemory.prepareWrite for renderer tests. */
+            prepareWrite: async () => {
+                return { ok: false, code: 'UNAVAILABLE', message: 'Not mocked', retryable: false };
+            },
+            /** Simulate workspaceMemory.commit for renderer tests. */
+            commit: async () => {
+                return { ok: false, code: 'UNAVAILABLE', message: 'Not mocked', retryable: false };
+            },
+            /** Simulate workspaceMemory.prepareDraft for renderer tests. */
+            prepareDraft: async () => {
+                return { ok: false, code: 'UNAVAILABLE', message: 'Not mocked', retryable: false };
+            },
+            /** Simulate workspaceMemory.generateDraft for renderer tests. */
+            generateDraft: async () => {
+                return { ok: false, code: 'UNAVAILABLE', message: 'Not mocked', retryable: false };
+            },
+            /** Simulate workspaceMemory.prepareTurn for renderer tests. */
+            prepareTurn: async () => {
+                return { ok: false, code: 'UNAVAILABLE', message: 'Not mocked', retryable: false };
+            },
+            /** Simulate workspaceMemory.prepareExport for renderer tests. */
+            prepareExport: async () => {
+                return { ok: false, code: 'UNAVAILABLE', message: 'Not mocked', retryable: false };
+            },
+            /** Simulate workspaceMemory.deliverExport for renderer tests. */
+            deliverExport: async () => {
+                return { ok: false, code: 'UNAVAILABLE', message: 'Not mocked', retryable: false };
+            },
+            /** Simulate workspaceMemory.cancel for renderer tests. */
+            cancel: async () => {
+                return { ok: true, data: { status: 'cancelled' } };
+            },
+            ...overrides.workspaceMemory,
         },
     };
 }

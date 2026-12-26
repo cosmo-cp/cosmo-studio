@@ -10,11 +10,17 @@ import type {
     WorkspaceMemoryDetailApiResult,
     WorkspaceMemoryDetailRequest,
     WorkspaceMemoryFeatureStateResult,
+    WorkspaceMemoryGenerateDraftApiResult,
+    WorkspaceMemoryGenerateDraftRequest,
     WorkspaceMemoryListApiResult,
     WorkspaceMemoryListInput,
     WorkspaceMemoryOverviewApiResult,
+    WorkspaceMemoryPrepareDraftApiResult,
+    WorkspaceMemoryPrepareDraftRequest,
     WorkspaceMemoryPrepareExportApiResult,
     WorkspaceMemoryPrepareExportRequest,
+    WorkspaceMemoryPrepareTurnApiResult,
+    WorkspaceMemoryPrepareTurnRequest,
     WorkspaceMemoryPrepareWriteApiResult,
     WorkspaceMemoryPrepareWriteRequest,
     WorkspaceMemoryWorkspaceRequest,
@@ -23,7 +29,9 @@ import type { IpcMainInvokeEvent } from 'electron';
 import { inject, injectable } from 'inversify';
 import { z } from 'zod';
 import { IpcController, IpcHandler } from '../ipc/Decorators';
+import { DraftService } from '../services/workspace-memory/DraftService';
 import { MemoryApplicationService } from '../services/workspace-memory/MemoryApplicationService';
+import { TurnReviewService } from '../services/workspace-memory/TurnReviewService';
 import { resolveWorkspaceMemoryCallerId } from '../services/workspace-memory/callerContext';
 import { TYPES } from '../types';
 import { Controller } from './Controller';
@@ -149,12 +157,58 @@ const cancelSchema = z.strictObject({
     handle: z.string().min(1).max(128),
 });
 
+const draftSourceSchema = z.strictObject({
+    chatId: z.string().uuid(),
+    messageId: z.string().uuid(),
+    range: z
+        .strictObject({
+            start: z.number().int().min(0),
+            end: z.number().int().min(1),
+        })
+        .optional(),
+});
+
+const prepareDraftSchema = z.strictObject({
+    workspaceId: z.string().uuid(),
+    kind: z.enum(['brief', 'handover']),
+    sources: z.array(draftSourceSchema).min(1).max(32),
+    modelIdentifier: z.string().min(1).max(256),
+    personaId: z.string().uuid().optional(),
+});
+
+const generateDraftSchema = z.strictObject({
+    reviewId: z.string().min(1).max(128),
+    operationId: z.string().uuid(),
+});
+
+const selectionRefSchema = z.strictObject({
+    entryId: z.string().uuid(),
+    version: z.number().int().min(1),
+});
+
+const prepareTurnSchema = z.strictObject({
+    workspaceId: z.string().uuid(),
+    chatId: z.string().uuid(),
+    userMessageId: z.string().uuid(),
+    text: z.string().min(1).max(65536),
+    modelIdentifier: z.string().min(1).max(256),
+    personaId: z.string().uuid().optional(),
+    reasoningEffort: z.enum(['low', 'medium', 'high']).nullable().optional(),
+    mode: z.enum(['new', 'continue']),
+    preferredHandoverId: z.string().uuid().optional(),
+    selection: z.array(selectionRefSchema).max(32).optional(),
+});
+
 @injectable()
 @IpcController('workspaceMemory')
 export class WorkspaceMemoryController implements Controller {
     constructor(
         @inject(TYPES.MemoryApplicationService)
         private readonly appService: MemoryApplicationService,
+        @inject(TYPES.DraftService)
+        private readonly draftService: DraftService,
+        @inject(TYPES.TurnReviewService)
+        private readonly turnReviewService: TurnReviewService,
     ) {}
 
     /** Returns Workspace Memory preview availability and Tasks flag status. @public */
@@ -206,6 +260,33 @@ export class WorkspaceMemoryController implements Controller {
         event?: IpcMainInvokeEvent,
     ): Promise<WorkspaceMemoryCommitApiResult> {
         return this.appService.commit(input, resolveWorkspaceMemoryCallerId(event));
+    }
+
+    /** Prepares a sanitized source-excerpt and destination preview before draft generation. @public */
+    @IpcHandler('prepareDraft', z.tuple([prepareDraftSchema]))
+    public async prepareDraft(
+        input: WorkspaceMemoryPrepareDraftRequest,
+        event?: IpcMainInvokeEvent,
+    ): Promise<WorkspaceMemoryPrepareDraftApiResult> {
+        return this.draftService.prepareDraft(input, resolveWorkspaceMemoryCallerId(event));
+    }
+
+    /** Executes a single tool-free AI-assisted draft generation against a reviewed destination. @public */
+    @IpcHandler('generateDraft', z.tuple([generateDraftSchema]))
+    public async generateDraft(
+        input: WorkspaceMemoryGenerateDraftRequest,
+        event?: IpcMainInvokeEvent,
+    ): Promise<WorkspaceMemoryGenerateDraftApiResult> {
+        return this.draftService.generate(input, resolveWorkspaceMemoryCallerId(event));
+    }
+
+    /** Prepares a budgeted, exact reference block preview for a tool-free first text turn. @public */
+    @IpcHandler('prepareTurn', z.tuple([prepareTurnSchema]))
+    public async prepareTurn(
+        input: WorkspaceMemoryPrepareTurnRequest,
+        event?: IpcMainInvokeEvent,
+    ): Promise<WorkspaceMemoryPrepareTurnApiResult> {
+        return this.turnReviewService.prepareTurn(input, resolveWorkspaceMemoryCallerId(event));
     }
 
     /** Prepares a revision-pinned Markdown export handle for one entry or the full collection. @public */

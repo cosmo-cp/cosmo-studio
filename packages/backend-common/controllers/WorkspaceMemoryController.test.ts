@@ -79,7 +79,14 @@ describe('WorkspaceMemoryController & offline management APIs (WM-02-04, WM-07, 
             new ReviewRegistry(),
             exportSink,
         );
-        controller = new WorkspaceMemoryController(appService);
+        const stubDraftService = {
+            prepareDraft: vi.fn(),
+            generate: vi.fn(),
+        } as unknown as import('../services/workspace-memory/DraftService').DraftService;
+        const stubTurnReviewService = {
+            prepareTurn: vi.fn(),
+        } as unknown as import('../services/workspace-memory/TurnReviewService').TurnReviewService;
+        controller = new WorkspaceMemoryController(appService, stubDraftService, stubTurnReviewService);
 
         const ws = await wsRepo.create({
             name: 'Alpha Repo',
@@ -357,5 +364,53 @@ describe('WorkspaceMemoryController & offline management APIs (WM-02-04, WM-07, 
         expect(
             await controller.capture({ workspaceId: workspaceId, chatId: chatId, messageId: secretMsgId }),
         ).toMatchObject({ ok: false, code: 'SECRET_DETECTED' });
+    });
+
+    it('replays committed receipts before consuming transient tickets and rejects conflicting requestId reuse', async () => {
+        const entryId = randomUUID();
+        const requestId = randomUUID();
+        const change = {
+            action: 'create' as const,
+            entryId: entryId,
+            kind: 'knowledge' as const,
+            title: 'Retry-safe decision',
+            body: { text: 'Preserved across restarts.' },
+        };
+        const prep = await controller.prepareWrite({ workspaceId: workspaceId, requestId: requestId, change: change });
+        expect(prep.ok).toBe(true);
+        if (!prep.ok) return;
+
+        const first = await controller.commit({
+            workspaceId: workspaceId,
+            requestId: requestId,
+            ticket: prep.data.ticket,
+            change: change,
+        });
+        expect(first.ok).toBe(true);
+        if (!first.ok) return;
+        expect(first.data.replayed).toBe(false);
+
+        // Simulate restart: bogus/expired ticket string still replays identical committed receipt.
+        const replay = await controller.commit({
+            workspaceId: workspaceId,
+            requestId: requestId,
+            ticket: 'expired-ticket-after-restart',
+            change: change,
+        });
+        expect(replay.ok).toBe(true);
+        if (replay.ok) {
+            expect(replay.data.replayed).toBe(true);
+            expect(replay.data.revision).toBe(first.data.revision);
+            expect(replay.data.entryId).toBe(entryId);
+        }
+
+        // Reusing the same requestId with a different title must fail with conflict.
+        const conflict = await controller.commit({
+            workspaceId: workspaceId,
+            requestId: requestId,
+            ticket: 'expired-ticket-after-restart',
+            change: { ...change, title: 'Tampered title' },
+        });
+        expect(conflict).toMatchObject({ ok: false, code: 'CONFLICT', reason: 'request_id_conflict' });
     });
 });

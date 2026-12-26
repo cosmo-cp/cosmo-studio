@@ -33,9 +33,17 @@ import { CORETYPES } from '../types/types';
 export type RemoteProviderOptions = {
     apiKey?: string;
     baseURL?: string;
+    fetch?: typeof globalThis.fetch;
 };
 
 export type LocalProviderOptions = OllamaProviderSettings;
+
+const noRedirectFetch: typeof globalThis.fetch = (input, init) => {
+    return globalThis.fetch(input, {
+        ...init,
+        redirect: 'error',
+    });
+};
 
 interface LMStudioModelPayload {
     id: string;
@@ -58,76 +66,83 @@ export class ModelProviderService {
     private static MODELS_LMSTUDIO_URL = 'http://localhost:1234/api';
     private static DEFAULT_CONTEXT_WINDOW = 128000;
     private static DEFAULT_MAX_OUTPUT_WINDOW = 4096;
-    private readonly providerFactoryByType: Record<ModelProviderTypeEnum, (provider: ModelProviderLite) => ProviderV4> =
-        {
-            [ModelProviderTypeEnum.ANTHROPIC]: (provider) => {
-                return createAnthropic(this.createRemoteOptions(provider));
-            },
-            [ModelProviderTypeEnum.GOOGLE]: (provider) => {
-                return createGoogleGenerativeAI(this.createRemoteOptions(provider));
-            },
-            [ModelProviderTypeEnum.OPENAI]: (provider) => {
-                return createOpenAI(this.createRemoteOptions(provider));
-            },
-            [ModelProviderTypeEnum.XAI]: (provider) => {
-                return createXai(this.createRemoteOptions(provider));
-            },
-            [ModelProviderTypeEnum.MOONSHOT]: (provider) => {
-                return createMoonshotAI(this.createRemoteOptions(provider));
-            },
-            [ModelProviderTypeEnum.GROQ]: (provider) => {
-                return createGroq(this.createRemoteOptions(provider));
-            },
-            [ModelProviderTypeEnum.MISTRAL]: (provider) => {
-                return createMistral(this.createRemoteOptions(provider));
-            },
-            [ModelProviderTypeEnum.DEEPSEEK]: (provider) => {
-                return createDeepSeek(this.createRemoteOptions(provider));
-            },
-            [ModelProviderTypeEnum.OLLAMA]: (provider) => {
-                return createOllama(this.createLocalOptions(provider));
-            },
-            [ModelProviderTypeEnum.PERPLEXITY]: (provider) => {
-                return createPerplexity(this.createRemoteOptions(provider));
-            },
-            [ModelProviderTypeEnum.BEDROCK]: (provider) => {
-                if (!provider.config?.region?.trim()) {
-                    throw new Error('AWS region is required for Amazon Bedrock.');
-                }
-                return createAmazonBedrock({ ...this.createRemoteOptions(provider), region: provider.config.region });
-            },
-            [ModelProviderTypeEnum.COHERE]: (provider) => {
-                return createCohere(this.createRemoteOptions(provider));
-            },
-            [ModelProviderTypeEnum.LMSTUDIO]: (provider) => {
-                return createOpenAICompatible({
-                    name: provider.name,
-                    baseURL: (provider.apiUrl && provider.apiUrl.trim()) || 'http://localhost:1234/v1',
-                });
-            },
-            [ModelProviderTypeEnum.HUGGINGFACE]: (provider) => {
-                return createHuggingFace(this.createRemoteOptions(provider));
-            },
-            [ModelProviderTypeEnum.TOGETHERAI]: (provider) => {
-                return createTogetherAI(this.createRemoteOptions(provider));
-            },
-            [ModelProviderTypeEnum.FIREWORKS]: (provider) => {
-                return createFireworks(this.createRemoteOptions(provider));
-            },
-            [ModelProviderTypeEnum.VOYAGE]: (provider) => {
-                return createVoyage(this.createRemoteOptions(provider));
-            },
-            [ModelProviderTypeEnum.BASETEN]: (provider) => {
-                return createBaseten(this.createRemoteOptions(provider));
-            },
-            [ModelProviderTypeEnum.CUSTOM]: (provider) => {
-                return createOpenAI({
-                    name: provider.name,
-                    apiKey: provider.apiKey ?? undefined,
-                    baseURL: provider.apiUrl ?? undefined,
-                });
-            },
-        };
+    private readonly providerFactoryByType: Record<
+        ModelProviderTypeEnum,
+        (provider: ModelProviderLite, customFetch?: typeof globalThis.fetch) => ProviderV4
+    > = {
+        [ModelProviderTypeEnum.ANTHROPIC]: (provider, customFetch) => {
+            return createAnthropic(this.createRemoteOptions(provider, customFetch));
+        },
+        [ModelProviderTypeEnum.GOOGLE]: (provider, customFetch) => {
+            return createGoogleGenerativeAI(this.createRemoteOptions(provider, customFetch));
+        },
+        [ModelProviderTypeEnum.OPENAI]: (provider, customFetch) => {
+            return createOpenAI(this.createRemoteOptions(provider, customFetch));
+        },
+        [ModelProviderTypeEnum.XAI]: (provider, customFetch) => {
+            return createXai(this.createRemoteOptions(provider, customFetch));
+        },
+        [ModelProviderTypeEnum.MOONSHOT]: (provider, customFetch) => {
+            return createMoonshotAI(this.createRemoteOptions(provider, customFetch));
+        },
+        [ModelProviderTypeEnum.GROQ]: (provider, customFetch) => {
+            return createGroq(this.createRemoteOptions(provider, customFetch));
+        },
+        [ModelProviderTypeEnum.MISTRAL]: (provider, customFetch) => {
+            return createMistral(this.createRemoteOptions(provider, customFetch));
+        },
+        [ModelProviderTypeEnum.DEEPSEEK]: (provider, customFetch) => {
+            return createDeepSeek(this.createRemoteOptions(provider, customFetch));
+        },
+        [ModelProviderTypeEnum.OLLAMA]: (provider, customFetch) => {
+            return createOllama(this.createLocalOptions(provider, customFetch));
+        },
+        [ModelProviderTypeEnum.PERPLEXITY]: (provider, customFetch) => {
+            return createPerplexity(this.createRemoteOptions(provider, customFetch));
+        },
+        [ModelProviderTypeEnum.BEDROCK]: (provider, customFetch) => {
+            if (!provider.config?.region?.trim()) {
+                throw new Error('AWS region is required for Amazon Bedrock.');
+            }
+            return createAmazonBedrock({
+                ...this.createRemoteOptions(provider, customFetch),
+                region: provider.config.region,
+            });
+        },
+        [ModelProviderTypeEnum.COHERE]: (provider, customFetch) => {
+            return createCohere(this.createRemoteOptions(provider, customFetch));
+        },
+        [ModelProviderTypeEnum.LMSTUDIO]: (provider, customFetch) => {
+            return createOpenAICompatible({
+                name: provider.name,
+                baseURL: (provider.apiUrl && provider.apiUrl.trim()) || 'http://localhost:1234/v1',
+                ...(customFetch ? { fetch: customFetch } : {}),
+            });
+        },
+        [ModelProviderTypeEnum.HUGGINGFACE]: (provider, customFetch) => {
+            return createHuggingFace(this.createRemoteOptions(provider, customFetch));
+        },
+        [ModelProviderTypeEnum.TOGETHERAI]: (provider, customFetch) => {
+            return createTogetherAI(this.createRemoteOptions(provider, customFetch));
+        },
+        [ModelProviderTypeEnum.FIREWORKS]: (provider, customFetch) => {
+            return createFireworks(this.createRemoteOptions(provider, customFetch));
+        },
+        [ModelProviderTypeEnum.VOYAGE]: (provider, customFetch) => {
+            return createVoyage(this.createRemoteOptions(provider, customFetch));
+        },
+        [ModelProviderTypeEnum.BASETEN]: (provider, customFetch) => {
+            return createBaseten(this.createRemoteOptions(provider, customFetch));
+        },
+        [ModelProviderTypeEnum.CUSTOM]: (provider, customFetch) => {
+            return createOpenAI({
+                name: provider.name,
+                apiKey: provider.apiKey ?? undefined,
+                baseURL: provider.apiUrl ?? undefined,
+                ...(customFetch ? { fetch: customFetch } : {}),
+            });
+        },
+    };
 
     constructor(
         @inject(CORETYPES.ModelProviderRepository) repository: ModelProviderRepository,
@@ -267,21 +282,58 @@ export class ModelProviderService {
         return createProviderRegistry(registryObject);
     }
 
-    private createLocalOptions(provider: ModelProviderLite): LocalProviderOptions {
+    /**
+     * Resolves a single language model whose underlying HTTP transport rejects redirects.
+     * Used by memory-assisted turns and draft generation so approved destinations cannot redirect elsewhere.
+     */
+    public async getNoRedirectLanguageModel(modelIdentifier: string) {
+        const colonIndex = modelIdentifier.indexOf(':');
+        if (colonIndex <= 0 || colonIndex >= modelIdentifier.length - 1) {
+            throw new Error(`Invalid model identifier: ${modelIdentifier}`);
+        }
+        const providerName = modelIdentifier.slice(0, colonIndex);
+        const modelId = modelIdentifier.slice(colonIndex + 1);
+        const providers = await this.getProviders({ withApiKey: true });
+        const provider = providers.find((item) => {
+            return item.name === providerName;
+        });
+        if (!provider) {
+            throw new Error(`Provider not found: ${providerName}`);
+        }
+        const factory = this.providerFactoryByType[provider.type];
+        if (!factory) {
+            throw new Error(`Unknown provider: ${provider.type} , ${provider.name}`);
+        }
+        return factory(provider, noRedirectFetch).languageModel(modelId);
+    }
+
+    private createLocalOptions(
+        provider: ModelProviderLite,
+        customFetch?: typeof globalThis.fetch,
+    ): LocalProviderOptions {
         const options: LocalProviderOptions = {};
         if (provider.apiUrl && provider.apiUrl.trim() !== '') {
             options.baseURL = provider.apiUrl;
         }
+        if (customFetch) {
+            options.fetch = customFetch;
+        }
         return options;
     }
 
-    private createRemoteOptions(provider: ModelProviderLite): RemoteProviderOptions {
+    private createRemoteOptions(
+        provider: ModelProviderLite,
+        customFetch?: typeof globalThis.fetch,
+    ): RemoteProviderOptions {
         const options: RemoteProviderOptions = {};
         if (provider.apiUrl && provider.apiUrl.trim() !== '') {
             options.baseURL = provider.apiUrl;
         }
         if (provider.apiKey?.trim()) {
             options.apiKey = provider.apiKey;
+        }
+        if (customFetch) {
+            options.fetch = customFetch;
         }
         return options;
     }

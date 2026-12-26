@@ -185,6 +185,7 @@ export interface ChatSendMessageArgs {
     agentId?: string | null;
     agentCwd?: string | null;
     workspaceId?: string | null;
+    memoryReviewId?: string;
 }
 
 export interface ChatAbortArgs {

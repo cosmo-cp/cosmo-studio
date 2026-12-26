@@ -424,6 +424,7 @@ async function defaultSecretScanner(text: string): Promise<boolean> {
                 role: 'user',
                 content: text,
             },
+            inScope: true,
         },
     ]);
     return results.some((result) => {

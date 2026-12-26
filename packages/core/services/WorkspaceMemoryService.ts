@@ -152,6 +152,40 @@ export class WorkspaceMemoryService {
     }
 
     /**
+     * Reads a persisted user or visible assistant message for capture without exposing reasoning or attachments.
+     */
+    public async getMessageForCapture(chatId: string, messageId: string) {
+        return this.repository.getMessageForCapture(assertUuid(chatId, 'chatId'), assertUuid(messageId, 'messageId'));
+    }
+
+    /**
+     * Reads live task attention counts scoped to a workspace.
+     */
+    public async getTaskAttentionCounts(workspaceId: string) {
+        return this.repository.getTaskAttentionCounts(assertUuid(workspaceId, 'workspaceId'));
+    }
+
+    /**
+     * Previews the active handover that would become latest after archiving or deleting an entry.
+     */
+    public async getNextLatestHandover(workspaceId: string, excludeEntryId: string) {
+        return this.repository.getNextLatestHandover(
+            assertUuid(workspaceId, 'workspaceId'),
+            assertUuid(excludeEntryId, 'excludeEntryId'),
+        );
+    }
+
+    /**
+     * Reads a committed mutation receipt by workspace and request ID for replay-before-ticket checks.
+     */
+    public async findReceiptByRequestId(workspaceId: string, requestId: string) {
+        return this.repository.findReceiptByRequestId(
+            assertUuid(workspaceId, 'workspaceId'),
+            assertUuid(requestId, 'requestId'),
+        );
+    }
+
+    /**
      * Finds entries referencing a chat so deletion flows can display warnings without cascading memory loss.
      */
     public async findSourceReferencesByChatId(chatId: string): Promise<WorkspaceMemorySourceReference[]> {
