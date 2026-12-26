@@ -13,7 +13,11 @@ import { AcpAgentInstallStatusEnum, AcpAgentSourceEnum } from 'core/database/sch
 import { ModelProviderTypeEnum } from 'core/database/schema/modelProviderSchema';
 import type { AcpAgentView, ProviderWithModels, Task, TaskComment, TaskWithLinks } from 'core/dto';
 import React from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+
+beforeAll(() => {
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+});
 
 const mockTaskA: Task = {
     id: '11111111-1111-4111-8111-111111111111',
@@ -586,8 +590,10 @@ describe('CreateTaskDialog', () => {
         });
 
         fireEvent.click(screen.getByRole('button', { name: 'Choose a saved workspace' }));
-        fireEvent.keyDown(screen.getByRole('button', { name: 'Agent' }), { key: 'Enter' });
-        fireEvent.click(await screen.findByRole('menuitemradio', { name: mockAgent.name }));
+        fireEvent.click(screen.getByRole('button', { name: 'Agent' }));
+        expect(await screen.findByPlaceholderText('Search agents...')).toBeInTheDocument();
+        expect(screen.queryByRole('menuitemradio')).not.toBeInTheDocument();
+        fireEvent.click(await screen.findByRole('option', { name: mockAgent.name }));
         expect(within(screen.getByRole('group', { name: 'Run with' })).getByText(mockAgent.name)).toBeVisible();
         fireEvent.click(screen.getByRole('button', { name: 'Create task' }));
         expect(onSubmit).toHaveBeenLastCalledWith({
@@ -690,8 +696,9 @@ describe('CreateTaskDialog', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Enter a folder path' }));
         fireEvent.change(screen.getByRole('textbox', { name: 'Workspace path' }), { target: { value: '/workspace' } });
         expect(screen.getByRole('button', { name: 'Create task' })).toBeDisabled();
-        fireEvent.keyDown(screen.getByRole('button', { name: 'Agent' }), { key: 'Enter' });
-        expect(await screen.findByRole('menuitem', { name: 'Add agent' })).toHaveAttribute('href', '/settings/agents');
+        fireEvent.click(screen.getByRole('button', { name: 'Agent' }));
+        expect(await screen.findByText('No agents added yet.')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Add agent' })).toHaveAttribute('href', '/settings/agents');
     });
 });
 

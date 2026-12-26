@@ -12,7 +12,15 @@ import {
 } from '@/features/tasks/components/chat-task-card';
 import { McpToolsSelector } from '@/components/mcp-tools-selector';
 import { useGetMcpToolCatalogQuery } from '@/features/mcp-servers/mcp-servers-api';
-import { IntelligenceSelector } from '@/components/intelligence-selector';
+import { IntelligenceSelector, intelligenceSelectorGroupClass } from '@/components/intelligence-selector';
+import {
+    formatAgentIdentifier,
+    formatModelIdentifier,
+    getIntelligenceLabel,
+    parseIntelligenceIdentifier,
+    resolveAgentSelection,
+    resolveModelSelection,
+} from '@/lib/intelligence';
 import {
     Attachment,
     AttachmentAction,
@@ -47,7 +55,7 @@ import { WEB_SEARCH_NONE_OPTION_ID, type WebSearchOption } from '@/lib/web-searc
 import type { UseChatHelpers } from '@ai-sdk/react';
 import type { FileUIPart, UIMessage } from 'ai';
 import type { AcpAgentView, Chat, ProviderWithModels } from 'core/dto';
-import { getReasoningEfforts, type ReasoningEffort } from 'core/reasoningEffort';
+import type { ReasoningEffort } from 'core/reasoningEffort';
 import { ArrowUp, BookOpen, FileText, Paperclip, SlidersHorizontal, Square, X } from 'lucide-react';
 import Link from 'next/link';
 import type { FocusEvent, KeyboardEvent } from 'react';
@@ -253,22 +261,15 @@ export function MultimodalInput({
     const [effortSelections, setEffortSelections] = useState<Record<string, ReasoningEffort | null>>({});
     const effectiveIdentifier =
         selectedPersona?.modelIdentifier ??
-        (chat.selectedProvider && chat.selectedModelId ? `${chat.selectedProvider}:${chat.selectedModelId}` : null);
+        (chat.selectedProvider && chat.selectedModelId
+            ? formatModelIdentifier(chat.selectedProvider, chat.selectedModelId)
+            : null);
     const effectiveIsAgent =
-        selectedPersona?.modelIdentifier?.startsWith('agent:') ??
-        (!hideAgentControls && chat.selectedRuntime === 'agent');
-    const [effortProviderName, ...effortModelParts] = (effectiveIdentifier ?? '').split(':');
-    const effortModelId = effortModelParts.join(':');
-    const effortProvider = providers.find((provider) => {
-        return provider.name === effortProviderName;
-    });
-    const effortModel = effortProvider?.models.find((model) => {
-        return model.modelId === effortModelId;
-    });
-    const availableEfforts =
-        !effectiveIsAgent && effortProvider
-            ? getReasoningEfforts(effortProvider.type, effortModelId, effortModel?.reasoning ?? false)
-            : [];
+        parseIntelligenceIdentifier(selectedPersona?.modelIdentifier)?.kind === 'agent' ||
+        (!selectedPersona?.modelIdentifier && !hideAgentControls && chat.selectedRuntime === 'agent');
+    const availableEfforts = effectiveIsAgent
+        ? []
+        : (resolveModelSelection(providers, effectiveIdentifier)?.efforts ?? []);
     const effortKey = `${chat.id}:${chat.selectedPersonaId ?? ''}:${effectiveIdentifier ?? ''}`;
     const personaEffort =
         availableEfforts.find((effort) => {
@@ -811,25 +812,17 @@ function PromptInputContent({
             ? 'agent'
             : 'model'
         : selectedRuntime;
-    const effectiveAgent = personaIntelligence?.startsWith('agent:')
-        ? agents.find((agent) => {
-              return agent.id === personaIntelligence.slice(6);
-          })
-        : selectedAgent;
+    const effectiveAgent =
+        parseIntelligenceIdentifier(personaIntelligence)?.kind === 'agent'
+            ? resolveAgentSelection(agents, personaIntelligence)
+            : selectedAgent;
     const displayIdentifier =
-        personaIntelligence && !personaIntelligence.startsWith('agent:')
+        personaIntelligence && parseIntelligenceIdentifier(personaIntelligence)?.kind !== 'agent'
             ? personaIntelligence
-            : `${chat.selectedProvider ?? ''}:${chat.selectedModelId ?? ''}`;
-    const [displayProvider, ...displayModelParts] = displayIdentifier.split(':');
-    const displayModelId = displayModelParts.join(':');
-    const selectedModelLabel =
-        providers
-            .find((provider) => {
-                return provider.name === displayProvider;
-            })
-            ?.models.find((model) => {
-                return model.modelId === displayModelId;
-            })?.name ?? displayModelId;
+            : chat.selectedProvider && chat.selectedModelId
+              ? formatModelIdentifier(chat.selectedProvider, chat.selectedModelId)
+              : null;
+    const selectedModelLabel = getIntelligenceLabel(displayIdentifier, providers, agents);
     const selectedChoiceLabel = personaMode
         ? selectedPersonaValue === PERSONA_NONE_VALUE
             ? 'Select persona'
@@ -1088,8 +1081,9 @@ function PromptInputContent({
                             </TooltipContent>
                         </Tooltip>
 
-                        <div className="flex max-w-full flex-wrap items-center gap-0.5 rounded-lg border bg-muted/40 p-0.5">
+                        <div className={intelligenceSelectorGroupClass}>
                             <IntelligenceSelector
+                                embedded
                                 providers={providers}
                                 showAddProvider={showAddProvider}
                                 agents={agents}
@@ -1121,10 +1115,10 @@ function PromptInputContent({
                                         ? null
                                         : selectedRuntime === 'agent'
                                           ? selectedAgentId
-                                              ? `agent:${selectedAgentId}`
+                                              ? formatAgentIdentifier(selectedAgentId)
                                               : null
                                           : chat.selectedProvider && chat.selectedModelId
-                                            ? `${chat.selectedProvider}:${chat.selectedModelId}`
+                                            ? formatModelIdentifier(chat.selectedProvider, chat.selectedModelId)
                                             : null
                                 }
                                 hideAgents={hideAgentControls}
