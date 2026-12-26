@@ -12,7 +12,7 @@ export const userApi: UserApi = {
     evaluateExperimentalFlags: () => {
         return ipcRenderer.invoke('user:evaluateExperimentalFlags');
     },
-    saveExperimentalFlag: (key: 'tasks' | 'workflow' | 'notifications', enabled: boolean) => {
+    saveExperimentalFlag: (key: 'tasks' | 'workflow' | 'notifications' | 'workspaceMemory', enabled: boolean) => {
         return ipcRenderer.invoke('user:saveExperimentalFlag', key, enabled);
     },
 };

@@ -16,7 +16,7 @@ import {
 import { useExperimentalFlag } from '@/features/experimental/flags';
 import { getDefaultSettingsHref, getHomeHref, isSettingsPath } from '@/lib/settings-navigation';
 import { cn } from '@/lib/utils';
-import { MessageSquare, SettingsIcon, SquareCheck, Workflow } from 'lucide-react';
+import { Brain, MessageSquare, SettingsIcon, SquareCheck, Workflow } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -40,6 +40,12 @@ const primaryMenuItems = [
         pathname: '/workflow',
         icon: Workflow,
     },
+    {
+        title: 'Memory',
+        href: '/workspace-memory',
+        pathname: '/workspace-memory',
+        icon: Brain,
+    },
 ] as const;
 
 function isMenuItemActive(currentPathname: string, targetPathname: string): boolean {
@@ -50,6 +56,7 @@ export function AppSidebar() {
     const pathname = usePathname();
     const tasksEnabled = useExperimentalFlag('tasks');
     const workflowEnabled = useExperimentalFlag('workflow');
+    const workspaceMemoryEnabled = useExperimentalFlag('workspaceMemory');
     const inSettingsSection = isSettingsPath(pathname);
 
     return (
@@ -80,7 +87,8 @@ export function AppSidebar() {
                                 .filter((item) => {
                                     return (
                                         (item.title !== 'Tasks' || tasksEnabled) &&
-                                        (item.title !== 'Workflows' || workflowEnabled)
+                                        (item.title !== 'Workflows' || workflowEnabled) &&
+                                        (item.title !== 'Memory' || workspaceMemoryEnabled)
                                     );
                                 })
                                 .map((item) => {

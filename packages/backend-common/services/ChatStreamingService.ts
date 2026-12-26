@@ -33,8 +33,9 @@ import { PersonaService } from 'core/services/PersonaService';
 import { SkillService } from 'core/services/SkillService';
 import { WebSearchConfigService } from 'core/services/WebSearchConfigService';
 import { WorkspaceService } from 'core/services/WorkspaceService';
+import { WorkspaceMemoryError } from 'core/types/workspace-memory';
 import { CORETYPES } from 'core/types/types';
-import { inject, injectable } from 'inversify';
+import { inject, injectable, optional } from 'inversify';
 import { z } from 'zod';
 import { TYPES } from '../types';
 import { AcpAgentRuntimeService } from './AcpAgentRuntimeService';
@@ -48,6 +49,8 @@ import { managementTools, taskManagement } from './TaskManagement';
 import { taskInput, taskInstructions, taskProposal, type DraftHandler } from './ChatTask';
 import { createExaWebSearchTool } from './ExaWebSearchTool';
 import { WorkspaceExecutionLockService } from './WorkspaceExecutionLockService';
+import { resolveWorkspaceMemoryCallerId } from './workspace-memory/callerContext';
+import { TurnReviewService, type AuthorizedTurnContext } from './workspace-memory/TurnReviewService';
 
 interface ChatStreamConfig {
     model: unknown;
@@ -91,6 +94,7 @@ export class ChatStreamingService {
         @inject(CORETYPES.UserProfileService) private readonly profile: UserProfileService,
         @inject(CORETYPES.TaskRepository) private readonly tasks: TaskRepository,
         @inject(CORETYPES.NotificationRepository) private readonly notices?: NotificationRepository,
+        @optional() @inject(TYPES.TurnReviewService) private readonly turnReviewService?: TurnReviewService,
     ) {}
 
     // Capture only scope identifiers while a review is pending, never the chat transcript.
@@ -192,286 +196,373 @@ export class ChatStreamingService {
         }
 
         const requestedWorkspaceId = (runtime === 'agent' ? args.workspaceId : null) ?? existingChat.workspaceId;
-        const workspace = requestedWorkspaceId
-            ? await this.workspaceService.get(requestedWorkspaceId)
-            : runtime === 'agent' && args.agentCwd
-              ? await this.workspaceService.getByCanonicalPath(args.agentCwd)
-              : undefined;
-        const targetWorkspaceId = requestedWorkspaceId ?? workspace?.id;
-        const workspaceSnapshot = { path: workspace?.canonicalPath ?? null };
-        abortSignal.throwIfAborted();
-        await this.messageService.createMessage(
-            {
-                ...(lastUserMsg.role === 'user' && { id: lastUserMsg.id }),
-                chatId: args.chatId,
-                role: lastUserMsg.role,
-                text: sanitizedText ?? null,
-                reasoning: rsnMsg ?? null,
-                modelIdentifier: persistedModelIdentifier ?? null,
-            },
-            workspaceSnapshot,
-        );
-
-        if (runtime === 'agent' && targetWorkspaceId && targetWorkspaceId !== existingChat.workspaceId) {
-            await this.chatService.updateSelectedWorkspaceForChat(args.chatId, targetWorkspaceId);
-        }
-
-        const allowed = persona ? persona.toolAccessMode === 'all' : !args.personaId && !args.personaName;
-        const proposal =
-            allowed &&
-            lastUserMsg.role === 'user' &&
-            (
-                await evaluateExperimentalFlags(() => {
-                    return this.profile.getExperimentalFlags();
-                })
-            ).tasks
-                ? taskProposal(lastUserMsg.id)
-                : undefined;
-        const management = taskManagement(
-            this.tasks,
-            this.taskAccess(args.chatId, persona?.id, workspace?.id, workspace?.canonicalPath),
-        );
-        // Serialize parallel tool calls so only one write preview survives the turn.
-        let queue = Promise.resolve();
-        const dispatch: DraftHandler = async (input, name) => {
-            const turn = queue.then(async () => {
-                if (proposal?.draft || management.result?.change) return 'Finish reviewing the pending task first.';
-                return name ? management.execute(input, name) : proposal!.execute(input);
-            });
-            queue = turn.then(
-                (): void => {
-                    return undefined;
-                },
-                (): void => {
-                    return undefined;
-                },
-            );
-            return turn;
-        };
-        const personaAgentMatches = !persona?.modelIdentifier || persona.modelIdentifier === `agent:${agentId}`;
-        const effectiveAgentModel =
-            args.agentModel ?? (personaAgentMatches ? (persona?.agentModel ?? undefined) : undefined);
-        const switchedAgentModel = Boolean(
-            args.agentModel &&
-                (!persona?.agentModel ||
-                    args.agentModel.id !== persona.agentModel.id ||
-                    args.agentModel.value !== persona.agentModel.value),
-        );
-        const effectiveAgentThoughtLevel =
-            args.agentThoughtLevel ??
-            (personaAgentMatches && !switchedAgentModel ? (persona?.agentThoughtLevel ?? undefined) : undefined);
-        const streamConfig =
-            runtime === 'agent'
-                ? await this.buildAcpAgentStreamConfig(
-                      agentId!,
-                      targetWorkspaceId ? null : args.agentCwd,
-                      workspace,
-                      args.chatId,
-                      abortSignal,
-                      persona,
-                      args.mcpTools,
-                      effectiveAgentThoughtLevel,
-                      effectiveAgentModel,
-                      args.chatId,
-                      proposal ? dispatch : undefined,
-                  )
-                : await this.buildModelStreamConfig(modelIdentifier!, persona, args.mcpTools, args.reasoningEffort);
-
-        if (proposal && runtime === 'model') {
-            streamConfig.tools = {
-                ...streamConfig.tools,
-                ...Object.fromEntries(
-                    Object.entries(managementTools).map(([name, tool]) => {
-                        return [
-                            name,
-                            {
-                                ...tool,
-                                execute: (input: unknown) => {
-                                    return dispatch(input, name);
-                                },
-                            },
-                        ];
-                    }),
-                ),
-                create_task: {
-                    description: taskInstructions,
-                    inputSchema: taskInput,
-                    execute: async (input: unknown) => {
-                        return dispatch(input);
-                    },
-                },
-            };
-            streamConfig.hasTools = true;
-        }
-        const compareWorkspace = streamConfig.workspacePath
-            ? await captureAgentWorkspace(streamConfig.workspacePath)
-            : undefined;
-        const responseId = randomUUID();
-        const source = { chatId: args.chatId };
-        await this.notices?.resolve(source);
-        let waiting = false;
-        let failed = false;
-        // Both the provider and the UI stream can report the same error.
-        const reportFailure = () => {
-            if (failed || abortSignal.aborted) return;
-            failed = true;
-            void this.notices?.resolve(source).then(() => {
-                return this.notices?.publish(source, responseId, 'chatError');
-            });
-        };
-        let changedFiles: StoredAgentFileChange[] | undefined;
-        let comparing: Promise<StoredAgentFileChange[]> | undefined;
-        let saved = false;
-
-        // Reuse the same final snapshot for the persisted response and the renderer's finish event.
-        async function collectWorkspaceChanges() {
-            if (!compareWorkspace) return;
-            comparing ??= compareWorkspace().catch((): StoredAgentFileChange[] => {
-                return [];
-            });
-            changedFiles = await comparing;
-        }
-
-        const saveAssistant = async (text: string | null, reasoning: string | null) => {
-            if (saved) return;
-            saved = true;
-            await this.messageService.createMessage(
-                {
-                    id: responseId,
-                    chatId: args.chatId,
-                    role: 'assistant',
-                    text: text,
-                    reasoning: reasoning,
-                    modelIdentifier: persistedModelIdentifier ?? null,
-                    personaName: persona?.name ?? null,
-                    ...(changedFiles?.length && { changedFiles: changedFiles }),
-                },
-                workspaceSnapshot,
-            );
-        };
-
-        // Save a filesystem summary even when the agent stops before writing its final response.
-        const finishInterrupted = async () => {
-            try {
-                await collectWorkspaceChanges();
-                if (changedFiles?.length) await saveAssistant(null, null);
-            } finally {
-                streamConfig.cleanup?.();
+        let authorizedTurn: AuthorizedTurnContext | undefined;
+        let consumedTurn = false;
+        if (args.memoryReviewId) {
+            if (!this.turnReviewService) {
+                throw new WorkspaceMemoryError('UNAVAILABLE', 'Workspace Memory turn authorization is unavailable.');
             }
-        };
+            if (lastUserMsg.role !== 'user') {
+                throw new WorkspaceMemoryError('UNSUPPORTED', 'Memory-assisted turns require a user message.');
+            }
+            const hasAttachments = lastUserMsg.parts.some((part) => {
+                return part.type !== 'text' && part.type !== 'reasoning';
+            });
+            const hasExplicitTools = Boolean(args.mcpTools && args.mcpTools.length > 0);
+            authorizedTurn = await this.turnReviewService.authorizeAtDispatch({
+                memoryReviewId: args.memoryReviewId,
+                callerId: resolveWorkspaceMemoryCallerId(),
+                chatId: args.chatId,
+                userMessageId: lastUserMsg.id,
+                rawPromptText: rawTxtMsg ?? '',
+                modelIdentifier: modelIdentifier ?? '',
+                personaId: args.personaId,
+                personaName: args.personaName,
+                reasoningEffort: args.reasoningEffort,
+                runtime: runtime,
+                hasTools: hasExplicitTools,
+                hasAttachments: hasAttachments,
+                abortSignal: abortSignal,
+            });
+        }
 
-        const guardedModel = wrapLanguageModel({
-            // @ts-expect-error/type-does-not-exist
-            model: streamConfig.model,
-            middleware: this.guardrailsService.createMiddleware(),
-        });
+        try {
+            const workspaceWithEpoch = requestedWorkspaceId
+                ? await this.workspaceService.getWithEpochById(requestedWorkspaceId)
+                : runtime === 'agent' && args.agentCwd
+                  ? await this.workspaceService.getWithEpochByCanonicalPath(args.agentCwd)
+                  : undefined;
+            const workspace = workspaceWithEpoch?.workspace;
+            const targetWorkspaceId = requestedWorkspaceId ?? workspace?.id;
+            // Missing keys denote legacy provenance; explicit nulls denote a turn with no linked registration.
+            const workspaceSnapshot =
+                authorizedTurn?.isRetry && authorizedTurn.existingSnapshot
+                    ? authorizedTurn.existingSnapshot
+                    : authorizedTurn
+                      ? {
+                            path:
+                                workspaceWithEpoch && workspaceWithEpoch.workspace.id === authorizedTurn.workspaceId
+                                    ? workspaceWithEpoch.workspace.canonicalPath
+                                    : null,
+                            registrationId: authorizedTurn.workspaceId,
+                            registrationEpoch: authorizedTurn.epoch,
+                        }
+                      : workspaceWithEpoch
+                        ? {
+                              path: workspaceWithEpoch.workspace.canonicalPath,
+                              registrationId: workspaceWithEpoch.workspace.id,
+                              registrationEpoch: workspaceWithEpoch.epoch,
+                          }
+                        : requestedWorkspaceId
+                          ? { path: null }
+                          : {
+                                path: null,
+                                registrationId: null,
+                                registrationEpoch: null,
+                            };
+            abortSignal.throwIfAborted();
+            if (!authorizedTurn?.isRetry) {
+                await this.messageService.createMessage(
+                    {
+                        ...(lastUserMsg.role === 'user' && { id: lastUserMsg.id }),
+                        chatId: args.chatId,
+                        role: lastUserMsg.role,
+                        text: sanitizedText ?? null,
+                        reasoning: rsnMsg ?? null,
+                        modelIdentifier: persistedModelIdentifier ?? null,
+                    },
+                    workspaceSnapshot,
+                );
+            }
 
-        const result = streamText({
-            model: guardedModel,
-            reasoning: streamConfig.reasoning,
-            providerOptions: streamConfig.providerOptions,
-            instructions: persona?.systemPrompt || persona?.details || undefined,
-            messages: modelMessages,
-            tools: streamConfig.tools,
-            stopWhen: streamConfig.hasTools ? stepCountIs(5) : undefined,
-            abortSignal: abortSignal,
-            experimental_transform: smoothStream({ delayInMs: 30 }),
-            onAbort: async () => {
-                await this.notices?.resolve(source);
-                await finishInterrupted();
-            },
-            onChunk: async ({ chunk }) => {
-                if (chunk.type === 'tool-approval-request' && !chunk.isAutomatic) {
-                    waiting = true;
-                    await this.notices?.publish(source, responseId, 'approval', chunk.approvalId);
-                }
-            },
-            onFinish: async (result) => {
-                await collectWorkspaceChanges();
-                streamConfig.cleanup?.();
-                let assistantText = result.text ?? null;
-                if (assistantText) {
-                    const evalResult = await this.guardrailsService.evaluateText(assistantText, 'assistant');
-                    if (evalResult.redacted && evalResult.sanitizedText) {
-                        assistantText = evalResult.sanitizedText;
-                    }
-                }
-                await saveAssistant(assistantText, result.reasoningText ?? null);
-                if (
-                    result.finishReason === 'error' ||
-                    result.finishReason === 'content-filter' ||
-                    result.finishReason === 'length'
-                )
-                    reportFailure();
-                if (!waiting && !failed && !abortSignal.aborted) {
-                    await this.notices?.publish(
-                        source,
-                        responseId,
-                        proposal?.draft || management.result?.change
-                            ? 'review'
-                            : runtime === 'agent'
-                              ? 'agent'
-                              : 'response',
-                    );
-                }
-            },
-            onError: (error) => {
-                reportFailure();
-                getCoreLogger().error('Stream error:', error);
-                const cause = RetryError.isInstance(error) ? error.lastError : (error.error ?? error);
-                if (compareWorkspace) {
-                    return finishInterrupted().then(() => {
-                        throw cause;
-                    });
-                }
-                streamConfig.cleanup?.();
-                throw cause;
-            },
-        });
+            if (authorizedTurn) {
+                // Attach the verified reference block as an untrusted user-level message for this turn only.
+                modelMessages.unshift({
+                    role: 'user',
+                    content: authorizedTurn.referenceBlock,
+                });
+            }
 
-        // Publish the finish event after the SDK has persisted the patches in its onFinish callback.
-        let finish: typeof result.stream extends ReadableStream<infer Part> ? Part : never;
-        const stream = compareWorkspace
-            ? result.stream.pipeThrough(
-                  new TransformStream({
-                      transform: function (part, controller) {
-                          if (part.type === 'finish') finish = part;
-                          else controller.enqueue(part);
-                      },
-                      flush: function (controller) {
-                          if (finish) controller.enqueue(finish);
-                      },
-                  }),
-              )
-            : result.stream;
-        return toUIMessageStream({
-            stream: stream,
-            // The SDK assigns a server message ID only when original messages are supplied.
-            originalMessages: [],
-            generateMessageId: () => {
-                return responseId;
-            },
-            sendReasoning: true,
-            sendSources: true,
-            messageMetadata: () => {
-                return {
-                    modelId: persistedModelIdentifier,
-                    ...(proposal?.draft && { taskDraft: proposal.draft }),
-                    ...(!proposal?.draft && management.result && { taskResult: management.result }),
-                    ...(persona?.name && { personaName: persona.name }),
-                    ...(changedFiles?.length && { changedFiles: summarizeAgentFileChanges(changedFiles) }),
+            if (runtime === 'agent' && targetWorkspaceId && targetWorkspaceId !== existingChat.workspaceId) {
+                await this.chatService.updateSelectedWorkspaceForChat(args.chatId, targetWorkspaceId);
+            }
+
+            const allowed =
+                !authorizedTurn && (persona ? persona.toolAccessMode === 'all' : !args.personaId && !args.personaName);
+            const proposal =
+                allowed &&
+                lastUserMsg.role === 'user' &&
+                (
+                    await evaluateExperimentalFlags(() => {
+                        return this.profile.getExperimentalFlags();
+                    })
+                ).tasks
+                    ? taskProposal(lastUserMsg.id)
+                    : undefined;
+            const management = taskManagement(
+                this.tasks,
+                this.taskAccess(args.chatId, persona?.id, workspace?.id, workspace?.canonicalPath),
+            );
+            // Serialize parallel tool calls so only one write preview survives the turn.
+            let queue = Promise.resolve();
+            const dispatch: DraftHandler = async (input, name) => {
+                const turn = queue.then(async () => {
+                    if (proposal?.draft || management.result?.change) return 'Finish reviewing the pending task first.';
+                    return name ? management.execute(input, name) : proposal!.execute(input);
+                });
+                queue = turn.then(
+                    (): void => {
+                        return undefined;
+                    },
+                    (): void => {
+                        return undefined;
+                    },
+                );
+                return turn;
+            };
+            const personaAgentMatches = !persona?.modelIdentifier || persona.modelIdentifier === `agent:${agentId}`;
+            const effectiveAgentModel =
+                args.agentModel ?? (personaAgentMatches ? (persona?.agentModel ?? undefined) : undefined);
+            const switchedAgentModel = Boolean(
+                args.agentModel &&
+                    (!persona?.agentModel ||
+                        args.agentModel.id !== persona.agentModel.id ||
+                        args.agentModel.value !== persona.agentModel.value),
+            );
+            const effectiveAgentThoughtLevel =
+                args.agentThoughtLevel ??
+                (personaAgentMatches && !switchedAgentModel ? (persona?.agentThoughtLevel ?? undefined) : undefined);
+            const streamConfig =
+                runtime === 'agent'
+                    ? await this.buildAcpAgentStreamConfig(
+                          agentId!,
+                          targetWorkspaceId ? null : args.agentCwd,
+                          workspace,
+                          args.chatId,
+                          abortSignal,
+                          persona,
+                          args.mcpTools,
+                          effectiveAgentThoughtLevel,
+                          effectiveAgentModel,
+                          args.chatId,
+                          proposal ? dispatch : undefined,
+                      )
+                    : await this.buildModelStreamConfig(
+                          modelIdentifier!,
+                          persona,
+                          args.mcpTools,
+                          args.reasoningEffort,
+                          Boolean(authorizedTurn),
+                      );
+
+            if (proposal && runtime === 'model') {
+                streamConfig.tools = {
+                    ...streamConfig.tools,
+                    ...Object.fromEntries(
+                        Object.entries(managementTools).map(([name, tool]) => {
+                            return [
+                                name,
+                                {
+                                    ...tool,
+                                    execute: (input: unknown) => {
+                                        return dispatch(input, name);
+                                    },
+                                },
+                            ];
+                        }),
+                    ),
+                    create_task: {
+                        description: taskInstructions,
+                        inputSchema: taskInput,
+                        execute: async (input: unknown) => {
+                            return dispatch(input);
+                        },
+                    },
                 };
-            },
-            onError: (error) => {
-                reportFailure();
-                streamConfig.cleanup?.();
-                getCoreLogger().error('Failed during chat UI message stream:', error);
-                if (error instanceof Error) {
-                    return error.message;
+                streamConfig.hasTools = true;
+            }
+            const compareWorkspace = streamConfig.workspacePath
+                ? await captureAgentWorkspace(streamConfig.workspacePath)
+                : undefined;
+            const responseId = randomUUID();
+            const source = { chatId: args.chatId };
+            await this.notices?.resolve(source);
+            let waiting = false;
+            let failed = false;
+            // Both the provider and the UI stream can report the same error.
+            const reportFailure = () => {
+                if (failed || abortSignal.aborted) return;
+                failed = true;
+                void this.notices?.resolve(source).then(() => {
+                    return this.notices?.publish(source, responseId, 'chatError');
+                });
+            };
+            let changedFiles: StoredAgentFileChange[] | undefined;
+            let comparing: Promise<StoredAgentFileChange[]> | undefined;
+            let saved = false;
+
+            // Reuse the same final snapshot for the persisted response and the renderer's finish event.
+            async function collectWorkspaceChanges() {
+                if (!compareWorkspace) return;
+                comparing ??= compareWorkspace().catch((): StoredAgentFileChange[] => {
+                    return [];
+                });
+                changedFiles = await comparing;
+            }
+
+            const saveAssistant = async (text: string | null, reasoning: string | null) => {
+                if (saved) return;
+                saved = true;
+                await this.messageService.createMessage(
+                    {
+                        id: responseId,
+                        chatId: args.chatId,
+                        role: 'assistant',
+                        text: text,
+                        reasoning: reasoning,
+                        modelIdentifier: persistedModelIdentifier ?? null,
+                        personaName: persona?.name ?? null,
+                        ...(changedFiles?.length && { changedFiles: changedFiles }),
+                    },
+                    workspaceSnapshot,
+                );
+            };
+
+            // Save a filesystem summary even when the agent stops before writing its final response.
+            const finishInterrupted = async () => {
+                try {
+                    await collectWorkspaceChanges();
+                    if (changedFiles?.length) await saveAssistant(null, null);
+                } finally {
+                    streamConfig.cleanup?.();
                 }
-                return 'Stream Error';
-            },
-        });
+            };
+
+            const guardedModel = wrapLanguageModel({
+                // @ts-expect-error/type-does-not-exist
+                model: streamConfig.model,
+                middleware: this.guardrailsService.createMiddleware(),
+            });
+
+            if (authorizedTurn) {
+                abortSignal.throwIfAborted();
+                authorizedTurn.consume();
+                consumedTurn = true;
+            }
+
+            const result = streamText({
+                model: guardedModel,
+                reasoning: streamConfig.reasoning,
+                providerOptions: streamConfig.providerOptions,
+                instructions: persona?.systemPrompt || persona?.details || undefined,
+                messages: modelMessages,
+                tools: authorizedTurn ? undefined : streamConfig.tools,
+                stopWhen: authorizedTurn ? undefined : streamConfig.hasTools ? stepCountIs(5) : undefined,
+                ...(authorizedTurn ? { maxRetries: 0 } : {}),
+                abortSignal: abortSignal,
+                experimental_transform: smoothStream({ delayInMs: 30 }),
+                onAbort: async () => {
+                    await this.notices?.resolve(source);
+                    await finishInterrupted();
+                },
+                onChunk: async ({ chunk }) => {
+                    if (chunk.type === 'tool-approval-request' && !chunk.isAutomatic) {
+                        waiting = true;
+                        await this.notices?.publish(source, responseId, 'approval', chunk.approvalId);
+                    }
+                },
+                onFinish: async (result) => {
+                    await collectWorkspaceChanges();
+                    streamConfig.cleanup?.();
+                    let assistantText = result.text ?? null;
+                    if (assistantText) {
+                        const evalResult = await this.guardrailsService.evaluateText(assistantText, 'assistant');
+                        if (evalResult.redacted && evalResult.sanitizedText) {
+                            assistantText = evalResult.sanitizedText;
+                        }
+                    }
+                    await saveAssistant(assistantText, result.reasoningText ?? null);
+                    if (
+                        result.finishReason === 'error' ||
+                        result.finishReason === 'content-filter' ||
+                        result.finishReason === 'length'
+                    )
+                        reportFailure();
+                    if (!waiting && !failed && !abortSignal.aborted) {
+                        await this.notices?.publish(
+                            source,
+                            responseId,
+                            proposal?.draft || management.result?.change
+                                ? 'review'
+                                : runtime === 'agent'
+                                  ? 'agent'
+                                  : 'response',
+                        );
+                    }
+                },
+                onError: (error) => {
+                    reportFailure();
+                    getCoreLogger().error('Stream error:', error);
+                    const cause = RetryError.isInstance(error) ? error.lastError : (error.error ?? error);
+                    if (compareWorkspace) {
+                        return finishInterrupted().then(() => {
+                            throw cause;
+                        });
+                    }
+                    streamConfig.cleanup?.();
+                    throw cause;
+                },
+            });
+
+            // Publish the finish event after the SDK has persisted the patches in its onFinish callback.
+            let finish: typeof result.stream extends ReadableStream<infer Part> ? Part : never;
+            const stream = compareWorkspace
+                ? result.stream.pipeThrough(
+                      new TransformStream({
+                          transform: function (part, controller) {
+                              if (part.type === 'finish') finish = part;
+                              else controller.enqueue(part);
+                          },
+                          flush: function (controller) {
+                              if (finish) controller.enqueue(finish);
+                          },
+                      }),
+                  )
+                : result.stream;
+            return toUIMessageStream({
+                stream: stream,
+                // The SDK assigns a server message ID only when original messages are supplied.
+                originalMessages: [],
+                generateMessageId: () => {
+                    return responseId;
+                },
+                sendReasoning: true,
+                sendSources: true,
+                messageMetadata: () => {
+                    return {
+                        modelId: persistedModelIdentifier,
+                        ...(authorizedTurn && { memoryUsed: true }),
+                        ...(proposal?.draft && { taskDraft: proposal.draft }),
+                        ...(!proposal?.draft && management.result && { taskResult: management.result }),
+                        ...(persona?.name && { personaName: persona.name }),
+                        ...(changedFiles?.length && { changedFiles: summarizeAgentFileChanges(changedFiles) }),
+                    };
+                },
+                onError: (error) => {
+                    reportFailure();
+                    streamConfig.cleanup?.();
+                    getCoreLogger().error('Failed during chat UI message stream:', error);
+                    if (error instanceof Error) {
+                        return error.message;
+                    }
+                    return 'Stream Error';
+                },
+            });
+        } finally {
+            if (authorizedTurn && !consumedTurn) {
+                authorizedTurn.release();
+            }
+        }
     }
 
     private async buildModelStreamConfig(
@@ -479,9 +570,15 @@ export class ChatStreamingService {
         persona?: Persona,
         selectedTools?: ChatSendMessageArgs['mcpTools'],
         requestedEffort?: ChatSendMessageArgs['reasoningEffort'],
+        skipTools = false,
     ): Promise<ChatStreamConfig> {
-        const modelProviderRegistry = await this.modelProviderService.getModelProviderRegistry();
-        const tools = await this.buildTools(persona, selectedTools);
+        const model =
+            skipTools && typeof this.modelProviderService.getNoRedirectLanguageModel === 'function'
+                ? await this.modelProviderService.getNoRedirectLanguageModel(modelIdentifier)
+                : (await this.modelProviderService.getModelProviderRegistry()).languageModel(
+                      modelIdentifier as `${string}:${string}`,
+                  );
+        const tools = skipTools ? {} : await this.buildTools(persona, selectedTools);
         const [providerName, ...modelParts] = modelIdentifier.split(':');
         const effort = requestedEffort === undefined ? persona?.reasoningEffort : requestedEffort;
         const providers = effort ? await this.modelProviderService.getProvidersWithModels() : [];
@@ -504,7 +601,7 @@ export class ChatStreamingService {
                     ? { huggingface: { reasoningEffort: reasoning } }
                     : undefined,
             reasoning: reasoning,
-            model: modelProviderRegistry.languageModel(modelIdentifier as `${string}:${string}`),
+            model: model,
             tools: tools,
             hasTools: Object.keys(tools).length > 0,
         };

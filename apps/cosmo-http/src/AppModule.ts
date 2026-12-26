@@ -6,6 +6,7 @@ import { ChatHttpController } from './ChatHttpController';
 import { HealthController } from './HealthController';
 import { RpcController } from './RpcController';
 import { WorkflowRunHttpController } from './WorkflowRunHttpController';
+import { WorkspaceMemoryExportHttpController } from './WorkspaceMemoryExportHttpController';
 
 const rendererOutDir = path.resolve(__dirname, 'public');
 
@@ -17,6 +18,12 @@ const rendererOutDir = path.resolve(__dirname, 'public');
         }),
         ...getEnterpriseModules(),
     ],
-    controllers: [HealthController, RpcController, ChatHttpController, WorkflowRunHttpController],
+    controllers: [
+        HealthController,
+        RpcController,
+        ChatHttpController,
+        WorkflowRunHttpController,
+        WorkspaceMemoryExportHttpController,
+    ],
 })
 export class AppModule {}

@@ -114,6 +114,20 @@ describe('ChatStreamingService workspace coordination', () => {
                 id: 'ws-1',
                 canonicalPath: '/canonical/workspace/dir',
             }),
+            getWithEpochById: vi.fn().mockImplementation(async (id: string) => {
+                const ws = (await (mockWorkspaceService.get as unknown as (id: string) => Promise<unknown>)(id)) as
+                    | { id: string; canonicalPath: string; allowConcurrentSessions?: boolean }
+                    | undefined;
+                return ws ? { workspace: ws, epoch: ws.id } : undefined;
+            }),
+            getWithEpochByCanonicalPath: vi.fn().mockImplementation(async (canonicalPath: string) => {
+                const ws = (await (
+                    mockWorkspaceService.getByCanonicalPath as unknown as (path: string) => Promise<unknown>
+                )(canonicalPath)) as
+                    | { id: string; canonicalPath: string; allowConcurrentSessions?: boolean }
+                    | undefined;
+                return ws ? { workspace: ws, epoch: ws.id } : undefined;
+            }),
             validateReachability: vi.fn().mockResolvedValue({
                 reachable: true,
                 canonicalPath: '/canonical/workspace/dir',
@@ -218,11 +232,11 @@ describe('ChatStreamingService workspace coordination', () => {
             expect(mockMessageService.createMessage).toHaveBeenNthCalledWith(
                 1,
                 expect.objectContaining({ id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1', role: 'user' }),
-                { path: '/canonical/workspace/dir' },
+                { path: '/canonical/workspace/dir', registrationId: 'ws-1', registrationEpoch: 'ws-1' },
             );
             expect(mockMessageService.createMessage).toHaveBeenLastCalledWith(
                 expect.objectContaining({ id: ui.generateMessageId(), role: 'assistant', changedFiles: changedFiles }),
-                { path: '/canonical/workspace/dir' },
+                { path: '/canonical/workspace/dir', registrationId: 'ws-1', registrationEpoch: 'ws-1' },
             );
         } finally {
             capture.mockRestore();
@@ -362,7 +376,7 @@ describe('ChatStreamingService workspace coordination', () => {
         expect(publishNotice).toHaveBeenCalledWith({ chatId: 'chat-1' }, expect.any(String), 'response');
         expect(mockMessageService.createMessage).toHaveBeenCalledWith(
             expect.objectContaining({ role: 'assistant', personaName: 'Researcher' }),
-            { path: null },
+            { path: null, registrationId: null, registrationEpoch: null },
         );
         const uiOptions = ai.toUIMessageStream.mock.calls[0][0] as unknown as { messageMetadata: () => unknown };
         expect(uiOptions.messageMetadata()).toEqual({
@@ -917,6 +931,77 @@ describe('ChatStreamingService workspace coordination', () => {
         const abortController = new AbortController();
         await expect(service.createMessageStream(args, abortController.signal)).rejects.toThrow(
             'Guardrail violation detected: Prompt Injection',
+        );
+    });
+
+    it('records registrationId and registrationEpoch on bound, unassigned, and dangling workspace turns', async () => {
+        const wsId = '11111111-1111-4111-8111-111111111111';
+        const epoch = '22222222-2222-4222-8222-222222222222';
+        mockModelProviderService.getModelProviderRegistry = vi.fn().mockResolvedValue({
+            languageModel: vi.fn().mockReturnValue('mock-model'),
+        });
+        ai.streamText.mockReturnValue({ stream: 'mock-stream' });
+
+        // 1. Bound workspace turn
+        mockChatService.getChatById = vi.fn().mockResolvedValue({ id: 'chat-bound', workspaceId: wsId });
+        mockWorkspaceService.getWithEpochById = vi.fn().mockResolvedValue({
+            workspace: { id: wsId, canonicalPath: '/canonical/bound' },
+            epoch: epoch,
+        });
+        await service.createMessageStream(
+            {
+                chatId: 'chat-bound',
+                messages: [
+                    { id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c1', role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+                ],
+                streamChannel: 'stream-bound',
+                runtime: 'model',
+                modelIdentifier: 'openai:gpt-4o',
+            },
+            new AbortController().signal,
+        );
+        expect(mockMessageService.createMessage).toHaveBeenLastCalledWith(
+            expect.objectContaining({ chatId: 'chat-bound', role: 'user' }),
+            { path: '/canonical/bound', registrationId: wsId, registrationEpoch: epoch },
+        );
+
+        // 2. Genuinely unassigned turn
+        mockChatService.getChatById = vi.fn().mockResolvedValue({ id: 'chat-free', workspaceId: null });
+        await service.createMessageStream(
+            {
+                chatId: 'chat-free',
+                messages: [
+                    { id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c2', role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+                ],
+                streamChannel: 'stream-free',
+                runtime: 'model',
+                modelIdentifier: 'openai:gpt-4o',
+            },
+            new AbortController().signal,
+        );
+        expect(mockMessageService.createMessage).toHaveBeenLastCalledWith(
+            expect.objectContaining({ chatId: 'chat-free', role: 'user' }),
+            { path: null, registrationId: null, registrationEpoch: null },
+        );
+
+        // 3. Dangling workspace reference stays legacy/uncertain instead of claiming unassigned
+        mockChatService.getChatById = vi.fn().mockResolvedValue({ id: 'chat-dangling', workspaceId: wsId });
+        mockWorkspaceService.getWithEpochById = vi.fn().mockResolvedValue(undefined);
+        await service.createMessageStream(
+            {
+                chatId: 'chat-dangling',
+                messages: [
+                    { id: '35c574f0-98ab-4c5a-9428-6e15cdb7e3c3', role: 'user', parts: [{ type: 'text', text: 'hi' }] },
+                ],
+                streamChannel: 'stream-dangling',
+                runtime: 'model',
+                modelIdentifier: 'openai:gpt-4o',
+            },
+            new AbortController().signal,
+        );
+        expect(mockMessageService.createMessage).toHaveBeenLastCalledWith(
+            expect.objectContaining({ chatId: 'chat-dangling', role: 'user' }),
+            { path: null },
         );
     });
 });

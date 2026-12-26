@@ -5,6 +5,7 @@ import { inject, injectable } from 'inversify';
 import { z } from 'zod';
 import { IpcController, IpcOn, IpcRendererOn } from '../ipc/Decorators';
 import { ChatStreamingService } from '../services/ChatStreamingService';
+import { runWithWorkspaceMemoryCaller } from '../services/workspace-memory/callerContext';
 import { TYPES } from '../types';
 import { Controller } from './Controller';
 
@@ -23,6 +24,7 @@ const chatSendMessageArgsSchema = z.strictObject({
     agentId: z.string().nullable().optional(),
     agentCwd: z.string().nullable().optional(),
     workspaceId: z.string().nullable().optional(),
+    memoryReviewId: z.string().min(1).max(128).optional(),
 });
 const chatAbortArgsSchema = z.custom<ChatAbortArgs>();
 
@@ -56,7 +58,10 @@ export class StreamingChatController implements Controller {
         this.streamOwners.set(args.streamChannel, webContents);
 
         try {
-            const stream = await this.chatStreamingService.createMessageStream(args, controller.signal);
+            const callerId = typeof webContents.id === 'number' ? `electron-wc-${webContents.id}` : 'local-default';
+            const stream = await runWithWorkspaceMemoryCaller({ callerId: callerId, transport: 'electron' }, () => {
+                return this.chatStreamingService.createMessageStream(args, controller.signal);
+            });
             for await (const chunk of stream) {
                 if (webContents.isDestroyed()) {
                     getCoreLogger().info('WebContents destroyed, stopping stream.');

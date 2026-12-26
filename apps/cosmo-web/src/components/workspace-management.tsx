@@ -13,11 +13,26 @@ import {
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { useExperimentalFlag } from '@/features/experimental/flags';
 import { useWorkspacePageState } from '@/features/workspaces/use-workspace-page-state';
-import { AlertCircle, Check, Copy, Edit, Folder, FolderGit2, Loader2, Plus, RotateCw, Trash2 } from 'lucide-react';
+import {
+    AlertCircle,
+    Brain,
+    Check,
+    Copy,
+    Edit,
+    Folder,
+    FolderGit2,
+    Loader2,
+    Plus,
+    RotateCw,
+    Trash2,
+} from 'lucide-react';
+import Link from 'next/link';
 import React from 'react';
 
 export function WorkspaceManagement() {
+    const workspaceMemoryEnabled = useExperimentalFlag('workspaceMemory');
     const {
         workspaces,
         isLoading,
@@ -231,6 +246,26 @@ export function WorkspaceManagement() {
                                                                 <p className="text-xs">Refresh folder status</p>
                                                             </TooltipContent>
                                                         </Tooltip>
+                                                        {workspaceMemoryEnabled && (
+                                                            <Tooltip>
+                                                                <TooltipTrigger asChild>
+                                                                    <Button
+                                                                        type="button"
+                                                                        variant="ghost"
+                                                                        size="icon-sm"
+                                                                        asChild
+                                                                        aria-label={`Open memory for ${ws.name}`}
+                                                                    >
+                                                                        <Link href="/workspace-memory" prefetch={false}>
+                                                                            <Brain className="size-4" />
+                                                                        </Link>
+                                                                    </Button>
+                                                                </TooltipTrigger>
+                                                                <TooltipContent side="top">
+                                                                    <p className="text-xs">Workspace memory</p>
+                                                                </TooltipContent>
+                                                            </Tooltip>
+                                                        )}
                                                         <Button
                                                             type="button"
                                                             variant="ghost"
@@ -392,6 +427,9 @@ export function WorkspaceManagement() {
                                 <span className="font-semibold text-foreground">{deletingWorkspace?.name}</span>?
                                 Existing chats and task records will retain their recorded paths, but this workspace
                                 reference will be removed.
+                                {workspaceMemoryEnabled
+                                    ? ' Saved workspace memory requires explicit review or clearing before removing the registration.'
+                                    : ''}
                             </DialogDescription>
                         </DialogHeader>
                         <DialogFooter className="gap-2">

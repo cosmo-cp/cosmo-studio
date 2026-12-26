@@ -47,3 +47,10 @@ Insert all plan rows together and reject partial ID collisions.
 ## Experimental notifications
 
 Enable Notifications under Experimental. Use Personalization → Notifications to opt into system alerts on each device. Each Studio database has one local inbox that requires no sign-in. The inbox stores event references for chat, agent, task and workflow activity. A running renderer checks for updates. System delivery depends on browser or OS permissions.
+
+## Workspace Memory
+
+Core defines the Drizzle/PGlite domain tables (`WorkspaceMemoryState`, `WorkspaceMemoryEntry`, `WorkspaceMemorySource`, `WorkspaceMemoryReceipt`), validation helpers, deterministic selection and Markdown export builders, source provenance checks, and workspace-locked transactions for Workspace Memory V1. The preview flag (`WORKSPACE_MEMORY_PREVIEW_ENABLED = false`) remains off by default until release gates in [workspace-memory-release.md](../../specs/workspace-memory-release.md) pass.
+
+New message workspace snapshots record `registrationId` and `registrationEpoch` alongside `path`. Legacy rows without those keys are treated as uncertain provenance for memory capture, while explicit nulls with a null path identify genuinely unassigned turns. Relocations and removals serialize on the `Workspace` row lock, require explicit review when memory is present, rotate the registration epoch on canonical path changes or clears, and preserve existing data across migrations and re-opens.
+

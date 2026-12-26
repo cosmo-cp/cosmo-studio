@@ -67,3 +67,7 @@ Enable Notifications under Experimental. Use Personalization → Notifications t
 With a fresh isolated Electron database and the renderer and debugging port described above, run `node apps/cosmo-desktop/e2e/task-views.mjs` from the root to check task scrolling and keyboard selection. Set `COSMO_TASK_SCREENSHOTS` to an external directory to capture the board and calendar.
 
 In Personalization → Notifications, choose **Open notification settings** on desktop and allow alerts for Cosmo Studio. If the panel is unavailable, open Notifications manually. In a browser, allow both site and browser notifications. Return to Studio and send a test.
+
+## Workspace Memory
+
+`ElectronWorkspaceMemoryExportSink` writes revision-pinned Markdown exports through the native save dialog without mutating workspace memory or project files when cancelled or interrupted. Review handles and turn approvals are scoped to each Electron `webContents.id`.

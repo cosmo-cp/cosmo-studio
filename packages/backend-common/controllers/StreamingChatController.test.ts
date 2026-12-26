@@ -357,7 +357,7 @@ describe('StreamingChatController', () => {
                 reasoning: 'Think',
                 modelIdentifier: 'provider:model',
             },
-            { path: null },
+            { path: null, registrationId: null, registrationEpoch: null },
         );
         expect(messageService.createMessage).toHaveBeenCalledWith(
             {
@@ -369,7 +369,7 @@ describe('StreamingChatController', () => {
                 reasoning: 'reasoning',
                 modelIdentifier: 'provider:model',
             },
-            { path: null },
+            { path: null, registrationId: null, registrationEpoch: null },
         );
 
         expect(webContents.send).toHaveBeenCalledWith('chan-data', { chunk: 1 });

@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
 import { pipeUIMessageStreamToResponse, type UIMessage } from 'ai';
 import { ChatStreamingService } from 'backend-common/services/ChatStreamingService';
+import { runWithWorkspaceMemoryCaller } from 'backend-common/services/workspace-memory/callerContext';
 import { TYPES } from 'backend-common/types';
 import type { ChatSendMessageArgs } from 'core/dto';
 import { ChatService } from 'core/services/ChatService';
@@ -8,6 +9,7 @@ import { CORETYPES } from 'core/types/types';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { httpContainer } from './http-container';
+import { isAllowedMemoryHttpRequest, resolveHttpCallerId } from './services/memoryHttpSecurity';
 
 const chatRequestSchema = z
     .object({
@@ -26,6 +28,7 @@ const chatRequestSchema = z
                 personaId: z.string().nullable().optional(),
                 personaName: z.string().optional(),
                 workspaceId: z.string().nullable().optional(),
+                memoryReviewId: z.string().min(1).max(128).optional(),
             })
             .optional(),
     })
@@ -37,12 +40,12 @@ export class ChatHttpController {
     private readonly chatService = httpContainer.get<ChatService>(CORETYPES.ChatService);
 
     @Post()
-    public async sendMessage(
-        @Body() body: unknown,
-        @Req() _request: Request,
-        @Res() response: Response,
-    ): Promise<void> {
+    public async sendMessage(@Body() body: unknown, @Req() request: Request, @Res() response: Response): Promise<void> {
         const parsed = chatRequestSchema.parse(body);
+        if (parsed.metadata?.memoryReviewId && !isAllowedMemoryHttpRequest(request)) {
+            response.status(403).json({ error: 'Cross-origin memory-assisted request rejected.' });
+            return;
+        }
         const chat = await this.chatService.getChatById(parsed.id);
         const runtime = parsed.metadata?.runtime ?? chat?.selectedRuntime ?? 'model';
         const modelIdentifier = parsed.metadata?.modelId ?? this.getModelIdentifierFromChatRecord(chat);
@@ -83,10 +86,14 @@ export class ChatHttpController {
             agentId: agentId,
             agentCwd: parsed.metadata?.agentCwd ?? null,
             workspaceId: parsed.metadata?.workspaceId ?? chat?.workspaceId ?? null,
+            memoryReviewId: parsed.metadata?.memoryReviewId,
         };
 
         try {
-            const stream = await this.chatStreamingService.createMessageStream(args, abortController.signal);
+            const callerId = resolveHttpCallerId(request);
+            const stream = await runWithWorkspaceMemoryCaller({ callerId: callerId, transport: 'http' }, () => {
+                return this.chatStreamingService.createMessageStream(args, abortController.signal);
+            });
             await pipeUIMessageStreamToResponse({
                 response: response,
                 status: 200,
@@ -98,7 +105,8 @@ export class ChatHttpController {
                 if (
                     message.includes('busy') ||
                     message.includes('Workspace') ||
-                    (error as { name?: string })?.name === 'WorkspaceBusyError'
+                    (error as { name?: string })?.name === 'WorkspaceBusyError' ||
+                    (error as { name?: string })?.name === 'WorkspaceMemoryError'
                 ) {
                     response.status(409).json({ error: message });
                     return;

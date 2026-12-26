@@ -185,6 +185,7 @@ export interface ChatSendMessageArgs {
     agentId?: string | null;
     agentCwd?: string | null;
     workspaceId?: string | null;
+    memoryReviewId?: string;
 }
 
 export interface ChatAbortArgs {
@@ -401,6 +402,7 @@ export interface ExperimentalFlags {
     notifications?: boolean;
     tasks: boolean;
     workflow: boolean;
+    workspaceMemory?: boolean;
 }
 
 export type GuardrailsConfig = InferSelectModel<typeof guardrailsConfig>;

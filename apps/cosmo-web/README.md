@@ -51,3 +51,7 @@ In Personalization → Notifications, choose **Open notification settings** on d
 ## Live task output
 
 While a task runs, choose **Show live output** in task details to follow new response text. Closing clears the view without stopping the task. Reopening starts fresh. Long views retain the latest text. The final task comment is saved as usual. The generated task API opens and drains an in-memory reader in TaskExecutionService. Disconnected readers expire after 30 seconds.
+
+## Workspace Memory (Preview)
+
+Enable **Workspace Memory (Preview)** under Experimental settings to show the **Memory** navigation item and `/workspace-memory` static page. Management, capture, AI-assisted drafts, and turn reviews use SWR backend hooks with workspace-scoped keys and monotonic stale-response guards. HTTP transport sends an ephemeral per-tab `x-cosmo-session` header on RPC, chat, and export redemption requests.

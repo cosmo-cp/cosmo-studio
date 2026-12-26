@@ -22,6 +22,8 @@ import { taskHttpApi } from './http-api/task';
 import type { TaskApi } from './contracts/task';
 import { workspaceHttpApi } from './http-api/workspace';
 import type { WorkspaceApi } from './contracts/workspace';
+import { workspaceMemoryHttpApi } from './http-api/workspaceMemory';
+import type { WorkspaceMemoryApi } from './contracts/workspaceMemory';
 import { userHttpApi } from './http-api/user';
 import type { UserApi } from './contracts/user';
 import { guardrailsHttpApi } from './http-api/guardrails';
@@ -45,6 +47,7 @@ export type { WorkflowApi } from './contracts/workflow';
 export type { AcpAgentApi } from './contracts/acpAgent';
 export type { TaskApi } from './contracts/task';
 export type { WorkspaceApi } from './contracts/workspace';
+export type { WorkspaceMemoryApi } from './contracts/workspaceMemory';
 export type { UserApi } from './contracts/user';
 export type { GuardrailsApi } from './contracts/guardrails';
 export type { NotificationApi } from './contracts/notification';
@@ -64,6 +67,7 @@ export interface CosmoApi {
     acpAgent: AcpAgentApi;
     task: TaskApi;
     workspace: WorkspaceApi;
+    workspaceMemory: WorkspaceMemoryApi;
     user: UserApi;
     guardrails: GuardrailsApi;
     notification: NotificationApi;
@@ -84,6 +88,7 @@ export const httpApi: CosmoApi = {
     acpAgent: acpAgentHttpApi,
     task: taskHttpApi,
     workspace: workspaceHttpApi,
+    workspaceMemory: workspaceMemoryHttpApi,
     user: userHttpApi,
     guardrails: guardrailsHttpApi,
     notification: notificationHttpApi,

@@ -21,6 +21,7 @@ export function createDatabaseFlags(read: () => Promise<Record<string, boolean>>
         notifications: flag<boolean>({ key: 'notifications', adapter: adapter }),
         tasks: flag<boolean>({ key: 'tasks', adapter: adapter }),
         workflow: flag<boolean>({ key: 'workflow', adapter: adapter }),
+        workspaceMemory: flag<boolean>({ key: 'workspaceMemory', adapter: adapter }),
     };
 }
 

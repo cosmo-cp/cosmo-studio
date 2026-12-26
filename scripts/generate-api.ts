@@ -18,6 +18,7 @@ import { UserController } from '../packages/backend-common/controllers/UserContr
 import { WebSearchController } from '../packages/backend-common/controllers/WebSearchController';
 import { WorkflowController } from '../packages/backend-common/controllers/WorkflowController';
 import { WorkspaceController } from '../packages/backend-common/controllers/WorkspaceController';
+import { WorkspaceMemoryController } from '../packages/backend-common/controllers/WorkspaceMemoryController';
 import { generateHttpRpcManifestContent, generatePreloadApiFiles, type ControllerSource } from './generate-api-lib';
 
 const httpManifestFilePath = path.resolve(__dirname, '../apps/cosmo-http/src/rpc-manifest.ts');
@@ -36,6 +37,7 @@ const controllers = [
     AcpAgentController,
     TaskController,
     WorkspaceController,
+    WorkspaceMemoryController,
     UserController,
     GuardrailsController,
     NotificationController,
@@ -62,6 +64,10 @@ const controllerPaths = {
     AcpAgentController: path.resolve(__dirname, '../packages/backend-common/controllers/AcpAgentController.ts'),
     TaskController: path.resolve(__dirname, '../packages/backend-common/controllers/TaskController.ts'),
     WorkspaceController: path.resolve(__dirname, '../packages/backend-common/controllers/WorkspaceController.ts'),
+    WorkspaceMemoryController: path.resolve(
+        __dirname,
+        '../packages/backend-common/controllers/WorkspaceMemoryController.ts',
+    ),
     UserController: path.resolve(__dirname, '../packages/backend-common/controllers/UserController.ts'),
     NotificationController: path.resolve(__dirname, '../packages/backend-common/controllers/NotificationController.ts'),
     PowerModeController: path.resolve(__dirname, '../packages/backend-common/controllers/PowerModeController.ts'),

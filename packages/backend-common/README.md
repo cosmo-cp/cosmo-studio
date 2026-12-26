@@ -44,7 +44,7 @@ Agent model and effort discovery leases the chat’s ACP session configuration a
 
 Workspace execution leases default to exclusive access. A workspace can opt into concurrent sessions; active sessions remain tracked and overlapping parent or child workspaces remain exclusive. Enabling concurrency allows new executions even if an exclusive execution is already active; disabling it blocks new executions until active leases finish.
 
-Chat turns save the selected workspace path with their messages. Desktop file links use that saved workspace when previewed from the conversation. The workspace tree and live Git changes follow the chat's current selection.
+Chat turns save the selected workspace path, `registrationId`, and effective `registrationEpoch` with their messages (explicit nulls when genuinely unassigned, and path-only null when a referenced workspace could not be resolved). Desktop file links use that saved workspace when previewed from the conversation. The workspace tree and live Git changes follow the chat's current selection.
 
 The renderer generates each user message's UUID. The backend stores that UUID as the message ID and keeps the original user message and workspace snapshot when the message is retried.
 
@@ -63,3 +63,7 @@ Enable Notifications under Experimental. Use Personalization → Notifications t
 ## Live task output
 
 While a task runs, choose **Show live output** in task details to follow new response text. Closing clears the view without stopping the task. Reopening starts fresh. Long views retain the latest text. The final task comment is saved as usual. The generated task API opens and drains an in-memory reader in TaskExecutionService. Disconnected readers expire after 30 seconds.
+
+## Workspace Memory
+
+`WorkspaceMemoryController`, `MemoryApplicationService`, `ReviewRegistry`, `DraftService`, and `TurnReviewService` expose offline management, Markdown export, reviewed message capture, single tool-free AI-assisted draft generation, and verified tool-free first-turn dispatch across Electron IPC and HTTP. All review handles are caller-bound and single-use, and `ChatStreamingService` disables tools, attachments, and ACP when a memory review ID is attached.

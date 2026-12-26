@@ -59,11 +59,12 @@ describe('AppSidebar', () => {
         expect(screen.queryByRole('link', { name: /agents/i })).not.toBeInTheDocument();
         expect(screen.queryByRole('link', { name: /tools/i })).not.toBeInTheDocument();
         expect(screen.getByRole('link', { name: /workflows/i })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: /memory/i })).toBeInTheDocument();
         expect(screen.queryByRole('link', { name: /knowledge/i })).not.toBeInTheDocument();
         expect(screen.queryByRole('link', { name: /usage/i })).not.toBeInTheDocument();
         const settingsLink = screen.getByRole('link', { name: /settings/i });
         expect(settingsLink).toHaveAttribute('href', getDefaultSettingsHref());
-        expect(screen.getByRole('link', { name: /workflows/i }).closest('li')?.nextElementSibling).toContainElement(
+        expect(screen.getByRole('link', { name: /memory/i }).closest('li')?.nextElementSibling).toContainElement(
             settingsLink,
         );
         expect(screen.getByText('Guest')).toBeInTheDocument();
@@ -75,6 +76,7 @@ describe('AppSidebar', () => {
         ['/chat/', 'Chat'],
         ['/tasks/', 'Tasks'],
         ['/workflow/', 'Workflows'],
+        ['/workspace-memory/', 'Memory'],
         ['/settings/provider/', 'Settings'],
     ])('highlights the active main menu item on %s', (pathname, label) => {
         renderSidebar(pathname);

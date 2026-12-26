@@ -11,6 +11,13 @@ const TYPES = {
     TaskSchedulerService: Symbol.for('TaskSchedulerService'),
     WorkspaceExecutionLockService: Symbol.for('WorkspaceExecutionLockService'),
     OpenMcpOAuthPage: Symbol.for('OpenMcpOAuthPage'),
+    MemoryApplicationService: Symbol.for('MemoryApplicationService'),
+    WorkspaceMemoryDispatchGate: Symbol.for('WorkspaceMemoryDispatchGate'),
+    WorkspaceMemoryReviewRegistry: Symbol.for('WorkspaceMemoryReviewRegistry'),
+    WorkspaceMemoryExportSink: Symbol.for('WorkspaceMemoryExportSink'),
+    DraftService: Symbol.for('DraftService'),
+    ModelTurnPreparation: Symbol.for('ModelTurnPreparation'),
+    TurnReviewService: Symbol.for('TurnReviewService'),
 };
 
 export { TYPES };

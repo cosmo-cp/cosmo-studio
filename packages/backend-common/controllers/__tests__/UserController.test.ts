@@ -71,6 +71,7 @@ describe('UserController', () => {
             tasks: false,
             workflow: false,
             notifications: false,
+            workspaceMemory: false,
         });
     });
 });

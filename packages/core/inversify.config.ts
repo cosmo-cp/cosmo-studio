@@ -23,6 +23,7 @@ import { UserProfileRepository } from './repositories/UserProfileRepository';
 import { WebSearchConfigRepository } from './repositories/WebSearchConfigRepository';
 import { WorkflowRepository } from './repositories/WorkflowRepository';
 import { WorkflowRunRepository } from './repositories/WorkflowRunRepository';
+import { WorkspaceMemoryRepository } from './repositories/WorkspaceMemoryRepository';
 import { WorkspaceRepository } from './repositories/WorkspaceRepository';
 import { AcpAgentService } from './services/AcpAgentService';
 import { AcpRegistryService } from './services/AcpRegistryService';
@@ -42,6 +43,7 @@ import { UserProfileService } from './services/UserProfileService';
 import { WebSearchConfigService } from './services/WebSearchConfigService';
 import { WorkflowRunService } from './services/WorkflowRunService';
 import { WorkflowService } from './services/WorkflowService';
+import { WorkspaceMemoryService } from './services/WorkspaceMemoryService';
 import { WorkspaceService } from './services/WorkspaceService';
 import { CORETYPES } from './types/types';
 
@@ -86,6 +88,10 @@ coreContainer.bind<WorkflowRunRepository>(CORETYPES.WorkflowRunRepository).to(Wo
 coreContainer.bind<TaskRepository>(CORETYPES.TaskRepository).to(TaskRepository).inSingletonScope();
 coreContainer.bind<TaskCommentRepository>(CORETYPES.TaskCommentRepository).to(TaskCommentRepository).inSingletonScope();
 coreContainer.bind<WorkspaceRepository>(CORETYPES.WorkspaceRepository).to(WorkspaceRepository).inSingletonScope();
+coreContainer
+    .bind<WorkspaceMemoryRepository>(CORETYPES.WorkspaceMemoryRepository)
+    .to(WorkspaceMemoryRepository)
+    .inSingletonScope();
 coreContainer.bind<UserProfileRepository>(CORETYPES.UserProfileRepository).to(UserProfileRepository).inSingletonScope();
 coreContainer
     .bind<GuardrailsConfigRepository>(CORETYPES.GuardrailsConfigRepository)
@@ -112,6 +118,10 @@ coreContainer.bind<WorkflowRunService>(CORETYPES.WorkflowRunService).to(Workflow
 coreContainer.bind<TaskService>(CORETYPES.TaskService).to(TaskService).inSingletonScope();
 coreContainer.bind<TaskCommentService>(CORETYPES.TaskCommentService).to(TaskCommentService).inSingletonScope();
 coreContainer.bind<WorkspaceService>(CORETYPES.WorkspaceService).to(WorkspaceService).inSingletonScope();
+coreContainer
+    .bind<WorkspaceMemoryService>(CORETYPES.WorkspaceMemoryService)
+    .to(WorkspaceMemoryService)
+    .inSingletonScope();
 coreContainer.bind<UserProfileService>(CORETYPES.UserProfileService).to(UserProfileService).inSingletonScope();
 coreContainer.bind<GuardrailsService>(CORETYPES.GuardrailsService).to(GuardrailsService).inSingletonScope();
 coreContainer.bind<SkillService>(CORETYPES.SkillService).to(SkillService).inSingletonScope();

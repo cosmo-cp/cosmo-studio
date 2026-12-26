@@ -8,6 +8,7 @@ describe('database flags adapter', () => {
             tasks: false,
             workflow: false,
             notifications: false,
+            workspaceMemory: false,
         });
         expect(read).toHaveBeenCalledTimes(1);
     });

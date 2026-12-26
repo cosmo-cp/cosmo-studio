@@ -2,7 +2,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { inject, injectable } from 'inversify';
 import { Workspace, WorkspaceCreateInput, WorkspaceReachabilityResult, WorkspaceUpdateInput } from '../dto';
-import { WorkspaceRepository } from '../repositories/WorkspaceRepository';
+import { WorkspaceRepository, type WorkspaceWithEpoch } from '../repositories/WorkspaceRepository';
+import type { WorkspaceMemoryDeleteOptions, WorkspaceMemoryUpdateOptions } from '../types/workspace-memory';
 import { CORETYPES } from '../types/types';
 import { validateAndCanonicalizePath } from '../utils/pathSecurity';
 import { isValidUuid } from '../utils/uuid';
@@ -36,6 +37,20 @@ export class WorkspaceService {
     }
 
     /**
+     * Reads a workspace and its effective registration epoch together for consistent turn snapshots.
+     */
+    public async getWithEpochById(id: string): Promise<WorkspaceWithEpoch | undefined> {
+        return this.workspaceRepository.getWithEpochById(id);
+    }
+
+    /**
+     * Reads a workspace by canonical path and its effective registration epoch together for turn snapshots.
+     */
+    public async getWithEpochByCanonicalPath(canonicalPath: string): Promise<WorkspaceWithEpoch | undefined> {
+        return this.workspaceRepository.getWithEpochByCanonicalPath(canonicalPath);
+    }
+
+    /**
      * Registers a new workspace folder after security validation and canonicalization.
      */
     public async create(input: WorkspaceCreateInput): Promise<Workspace> {
@@ -62,7 +77,11 @@ export class WorkspaceService {
     /**
      * Updates an existing workspace name and/or directory path.
      */
-    public async update(id: string, input: WorkspaceUpdateInput): Promise<Workspace> {
+    public async update(
+        id: string,
+        input: WorkspaceUpdateInput,
+        options?: WorkspaceMemoryUpdateOptions,
+    ): Promise<Workspace> {
         const existing = await this.workspaceRepository.getById(id);
         if (!existing) {
             throw new Error(`Workspace not found: ${id}`);
@@ -100,7 +119,10 @@ export class WorkspaceService {
             }
         }
 
-        const updated = await this.workspaceRepository.update(id, updates);
+        const updated =
+            options !== undefined
+                ? await this.workspaceRepository.update(id, updates, options)
+                : await this.workspaceRepository.update(id, updates);
         if (!updated) {
             throw new Error(`Failed to update workspace: ${id}`);
         }
@@ -111,19 +133,21 @@ export class WorkspaceService {
     /**
      * Relocates a workspace to a new directory path.
      */
-    public async relocatePath(id: string, newPath: string): Promise<Workspace> {
-        return this.update(id, { path: newPath });
+    public async relocatePath(id: string, newPath: string, options?: WorkspaceMemoryUpdateOptions): Promise<Workspace> {
+        return this.update(id, { path: newPath }, options);
     }
 
     /**
      * Deletes a workspace registration.
      */
-    public async delete(id: string): Promise<boolean> {
+    public async delete(id: string, options?: WorkspaceMemoryDeleteOptions): Promise<boolean> {
         const existing = await this.workspaceRepository.getById(id);
         if (!existing) {
             return false;
         }
-        return this.workspaceRepository.delete(id);
+        return options !== undefined
+            ? this.workspaceRepository.delete(id, options)
+            : this.workspaceRepository.delete(id);
     }
 
     /**

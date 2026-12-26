@@ -15,7 +15,8 @@ This guide applies to the `core` workspace. Follow the [repository guide](../../
 
 - Preserve nullable `organizationId` and `userId` audit fields on core tables and omit them from client input DTOs. Follow the existing organization-scoped uniqueness pattern for tenant-owned names, including `nullsNotDistinct()` for local rows.
 - Use transactions for related writes that must succeed together. For schema changes, run `pnpm --filter core run db:generate` and `pnpm --filter core run db:check` from the repository root. Include the resulting SQL and metadata under `packages/core/migrations/`. Leave applied migration history intact and exercise the upgrade of existing rows when a schema change rewrites data or tightens a constraint.
-- Message workspace snapshots are written by the backend. A null snapshot identifies old messages, and a snapshot with a null path identifies a turn without a linked workspace. Reuse a matching user message on retry without rewriting its workspace snapshot.
+- Message workspace snapshots are written by the backend. A null snapshot or path-only snapshot identifies legacy messages with uncertain provenance, explicit nulls with a null path identify a turn without a linked workspace, and bound turns record `path`, `registrationId`, and `registrationEpoch`. Reuse a matching user message on retry without rewriting its workspace snapshot.
+- Workspace Memory mutations serialize through the parent `Workspace` row lock, then `WorkspaceMemoryState`, then entries in ascending ID order. Keep the preview disabled (`WORKSPACE_MEMORY_PREVIEW_ENABLED = false`) during foundation work, always run the built-in secret detector on memory writes, and never store plaintext payloads in mutation receipts.
 - For a transport-visible change, update the request schema and handler in `backend-common` as needed and run `pnpm run generate-api` from the root.
 
 ## Verification

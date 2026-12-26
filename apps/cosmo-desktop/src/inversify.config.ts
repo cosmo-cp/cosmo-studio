@@ -16,6 +16,7 @@ import { UserController } from 'backend-common/controllers/UserController';
 import { WebSearchController } from 'backend-common/controllers/WebSearchController';
 import { WorkflowController } from 'backend-common/controllers/WorkflowController';
 import { WorkspaceController } from 'backend-common/controllers/WorkspaceController';
+import { WorkspaceMemoryController } from 'backend-common/controllers/WorkspaceMemoryController';
 import { AcpAgentRuntimeService } from 'backend-common/services/AcpAgentRuntimeService';
 import { ChatStreamingService } from 'backend-common/services/ChatStreamingService';
 import { TaskExecutionService } from 'backend-common/services/TaskExecutionService';
@@ -23,6 +24,13 @@ import { TaskSchedulerService } from 'backend-common/services/TaskSchedulerServi
 import { WorkflowExecutionService } from 'backend-common/services/WorkflowExecutionService';
 import { WorkflowRunStreamingService } from 'backend-common/services/WorkflowRunStreamingService';
 import { WorkspaceExecutionLockService } from 'backend-common/services/WorkspaceExecutionLockService';
+import { MemoryApplicationService } from 'backend-common/services/workspace-memory/MemoryApplicationService';
+import { ReviewRegistry } from 'backend-common/services/workspace-memory/ReviewRegistry';
+import { TurnReviewService } from 'backend-common/services/workspace-memory/TurnReviewService';
+import { DraftService } from 'backend-common/services/workspace-memory/DraftService';
+import { WorkspaceMemoryDispatchGate } from 'backend-common/services/workspace-memory/WorkspaceMemoryDispatchGate';
+import type { WorkspaceMemoryExportSink } from 'backend-common/services/workspace-memory/WorkspaceMemoryExportSink';
+import { ModelTurnPreparation } from 'backend-common/services/ModelTurnPreparation';
 import { TYPES } from 'backend-common/types';
 import { coreContainer } from 'core/inversify.config';
 import type { FolderPickerService } from 'core/platform/FolderPickerService';
@@ -33,6 +41,7 @@ import { openMcpOAuthPage } from './external-window-handler';
 import { IpcHandlerRegistry } from './ipc';
 import { ElectronSecretStore } from './platform/ElectronSecretStore';
 import { ElectronFolderPickerService } from './services/ElectronFolderPickerService';
+import { ElectronWorkspaceMemoryExportSink } from './services/ElectronWorkspaceMemoryExportSink';
 
 const container = new Container({ parent: coreContainer });
 container.bind<OpenMcpOAuthPage>(TYPES.OpenMcpOAuthPage).toConstantValue(openMcpOAuthPage);
@@ -60,6 +69,22 @@ container
     .bind<WorkspaceExecutionLockService>(TYPES.WorkspaceExecutionLockService)
     .to(WorkspaceExecutionLockService)
     .inSingletonScope();
+container
+    .bind<WorkspaceMemoryDispatchGate>(TYPES.WorkspaceMemoryDispatchGate)
+    .to(WorkspaceMemoryDispatchGate)
+    .inSingletonScope();
+container.bind<ReviewRegistry>(TYPES.WorkspaceMemoryReviewRegistry).toConstantValue(new ReviewRegistry());
+container
+    .bind<WorkspaceMemoryExportSink>(TYPES.WorkspaceMemoryExportSink)
+    .to(ElectronWorkspaceMemoryExportSink)
+    .inSingletonScope();
+container.bind<ModelTurnPreparation>(TYPES.ModelTurnPreparation).to(ModelTurnPreparation).inSingletonScope();
+container
+    .bind<MemoryApplicationService>(TYPES.MemoryApplicationService)
+    .to(MemoryApplicationService)
+    .inSingletonScope();
+container.bind<DraftService>(TYPES.DraftService).to(DraftService).inSingletonScope();
+container.bind<TurnReviewService>(TYPES.TurnReviewService).to(TurnReviewService).inSingletonScope();
 
 // Bind controllers
 container.bind<Controller>(TYPES.Controller).to(NotificationController).inSingletonScope();
@@ -76,6 +101,7 @@ container.bind<Controller>(TYPES.Controller).to(WorkflowController).inSingletonS
 container.bind<Controller>(TYPES.Controller).to(AcpAgentController).inSingletonScope();
 container.bind<Controller>(TYPES.Controller).to(TaskController).inSingletonScope();
 container.bind<Controller>(TYPES.Controller).to(WorkspaceController).inSingletonScope();
+container.bind<Controller>(TYPES.Controller).to(WorkspaceMemoryController).inSingletonScope();
 container.bind<Controller>(TYPES.Controller).to(UserController).inSingletonScope();
 container.bind<Controller>(TYPES.Controller).to(GuardrailsController).inSingletonScope();
 container.bind<Controller>(TYPES.Controller).to(SkillController).inSingletonScope();

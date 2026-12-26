@@ -111,6 +111,31 @@ const PRELOAD_TYPE_IMPORTS = [
     { name: 'InboxResult', source: 'core/types/notifications' },
     { name: 'PowerModeLayoutRequest', source: 'core/types/power-mode' },
     { name: 'PowerModeLayoutResult', source: 'core/types/power-mode' },
+    { name: 'WorkspaceMemoryWorkspaceRequest', source: 'core/types/workspace-memory' },
+    { name: 'WorkspaceMemoryListInput', source: 'core/types/workspace-memory' },
+    { name: 'WorkspaceMemoryDetailRequest', source: 'core/types/workspace-memory' },
+    { name: 'WorkspaceMemoryCaptureRequest', source: 'core/types/workspace-memory' },
+    { name: 'WorkspaceMemoryPrepareWriteRequest', source: 'core/types/workspace-memory' },
+    { name: 'WorkspaceMemoryCommitRequest', source: 'core/types/workspace-memory' },
+    { name: 'WorkspaceMemoryPrepareExportRequest', source: 'core/types/workspace-memory' },
+    { name: 'WorkspaceMemoryDeliverExportRequest', source: 'core/types/workspace-memory' },
+    { name: 'WorkspaceMemoryCancelRequest', source: 'core/types/workspace-memory' },
+    { name: 'WorkspaceMemoryFeatureStateResult', source: 'core/types/workspace-memory' },
+    { name: 'WorkspaceMemoryOverviewApiResult', source: 'core/types/workspace-memory' },
+    { name: 'WorkspaceMemoryListApiResult', source: 'core/types/workspace-memory' },
+    { name: 'WorkspaceMemoryDetailApiResult', source: 'core/types/workspace-memory' },
+    { name: 'WorkspaceMemoryCaptureApiResult', source: 'core/types/workspace-memory' },
+    { name: 'WorkspaceMemoryPrepareWriteApiResult', source: 'core/types/workspace-memory' },
+    { name: 'WorkspaceMemoryCommitApiResult', source: 'core/types/workspace-memory' },
+    { name: 'WorkspaceMemoryPrepareExportApiResult', source: 'core/types/workspace-memory' },
+    { name: 'WorkspaceMemoryDeliverExportApiResult', source: 'core/types/workspace-memory' },
+    { name: 'WorkspaceMemoryCancelApiResult', source: 'core/types/workspace-memory' },
+    { name: 'WorkspaceMemoryPrepareDraftRequest', source: 'core/types/workspace-memory' },
+    { name: 'WorkspaceMemoryGenerateDraftRequest', source: 'core/types/workspace-memory' },
+    { name: 'WorkspaceMemoryPrepareTurnRequest', source: 'core/types/workspace-memory' },
+    { name: 'WorkspaceMemoryPrepareDraftApiResult', source: 'core/types/workspace-memory' },
+    { name: 'WorkspaceMemoryGenerateDraftApiResult', source: 'core/types/workspace-memory' },
+    { name: 'WorkspaceMemoryPrepareTurnApiResult', source: 'core/types/workspace-memory' },
     { name: 'SkillManifest', source: PRELOAD_CORE_DTO_IMPORT },
     { name: 'SkillUploadInput', source: PRELOAD_CORE_DTO_IMPORT },
     {
@@ -168,7 +193,7 @@ function getMethodSignature(
             })
             /** Exclude runtime events from client arguments. */
             .filter((param) => {
-                return param && !param.includes('IpcMainEvent');
+                return param && !param.includes('IpcMainEvent') && !param.includes('IpcMainInvokeEvent');
             });
         const typedParams = paramParts.join(', ');
         const argNames = paramParts

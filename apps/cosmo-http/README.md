@@ -41,3 +41,7 @@ The HTTP build includes the shared [Core migrations](../../packages/core/migrati
 ## Experimental notifications
 
 Enable Notifications under Experimental. Use Personalization → Notifications to opt into system alerts on each device. The local inbox stores event references for chat, agent, task and workflow activity. A running renderer checks for updates. System delivery depends on browser or OS permissions.
+
+## Workspace Memory
+
+`RpcController` and `ChatHttpController` enforce same-origin and host checks on Workspace Memory RPCs and memory-reviewed chat requests. Markdown exports are delivered through single-use `POST /api/workspace-memory/export/redeem` tokens scoped to the caller's `x-cosmo-session` header with `Content-Disposition: attachment` and `Cache-Control: no-store`.

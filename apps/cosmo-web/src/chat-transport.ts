@@ -1,5 +1,7 @@
 import { ChatRequestOptions, ChatTransport, DefaultChatTransport, UIMessage, UIMessageChunk } from 'ai';
 
+import { getHttpSessionId } from 'contracts/http-api/common';
+
 // Note: The global AbortSignal type is used directly, no import needed for modern browsers/environments.
 // Note: The browser's native ReadableStream is used, no import needed.
 
@@ -37,6 +39,7 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
                   agentId?: string | null;
                   agentCwd?: string | null;
                   workspaceId?: string | null;
+                  memoryReviewId?: string;
               }
             | undefined;
         const runtime = metadata?.runtime ?? 'model';
@@ -119,6 +122,7 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
                         agentId: agentId,
                         agentCwd: metadata?.agentCwd ?? null,
                         workspaceId: metadata?.workspaceId ?? null,
+                        ...(metadata?.memoryReviewId ? { memoryReviewId: metadata.memoryReviewId } : {}),
                     });
                 } catch (error) {
                     cleanup();
@@ -148,6 +152,11 @@ export function createChatTransport(): ChatTransport<UIMessage> {
         const normalizedBase = apiBase.endsWith('/') ? apiBase.slice(0, -1) : apiBase;
         return new DefaultChatTransport({
             api: `${normalizedBase}/chat`,
+            headers: () => {
+                return {
+                    'x-cosmo-session': getHttpSessionId(),
+                };
+            },
             prepareSendMessagesRequest: (options) => {
                 return {
                     body: {

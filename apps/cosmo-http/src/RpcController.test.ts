@@ -5,7 +5,7 @@ import type { PowerModeLayoutRepository } from 'core/repositories/PowerModeLayou
 import type { PowerModeLayout } from 'core/types/power-mode';
 import { McpServerController } from 'backend-common/controllers/McpServerController';
 import type { McpClientManager } from 'core/services/McpClientManager';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { deserialize, serialize } from 'superjson';
 import { describe, expect, it, vi } from 'vitest';
 import { RpcController } from './RpcController';
@@ -13,6 +13,8 @@ import { RpcController } from './RpcController';
 const getAll = vi.hoisted(() => {
     return vi.fn();
 });
+
+const mockRequest = { headers: { host: '127.0.0.1:3000' } } as unknown as Request;
 
 vi.mock('./http-container', () => {
     return { httpContainer: { getAll: getAll } };
@@ -29,7 +31,7 @@ describe('MCP OAuth RPC', () => {
         const status = vi.fn();
         const response = { status: status } as unknown as Response;
 
-        const invalid = await rpc.invoke('mcpServer', 'startOAuth', { args: ['invalid'] }, response);
+        const invalid = await rpc.invoke('mcpServer', 'startOAuth', { args: ['invalid'] }, mockRequest, response);
         expect(status).toHaveBeenLastCalledWith(400);
         expect(deserialize(invalid as Parameters<typeof deserialize>[0])).toMatchObject({
             ok: false,
@@ -37,7 +39,7 @@ describe('MCP OAuth RPC', () => {
         });
         expect(startOAuth).not.toHaveBeenCalled();
 
-        const valid = await rpc.invoke('mcpServer', 'startOAuth', { args: [serverId] }, response);
+        const valid = await rpc.invoke('mcpServer', 'startOAuth', { args: [serverId] }, mockRequest, response);
         expect(status).toHaveBeenLastCalledWith(200);
         expect(deserialize(valid as Parameters<typeof deserialize>[0])).toEqual({ ok: true, result: url });
         expect(startOAuth).toHaveBeenCalledWith(serverId);
@@ -50,10 +52,16 @@ it('rejects forged notification ownership and exposes only validated inbox opera
     const rpc = new RpcController();
     const status = vi.fn();
     const response = { status: status } as unknown as Response;
-    await rpc.invoke('notification', 'inbox', serialize({ args: [{ action: 'list', userId: 'other' }] }), response);
+    await rpc.invoke(
+        'notification',
+        'inbox',
+        serialize({ args: [{ action: 'list', userId: 'other' }] }),
+        mockRequest,
+        response,
+    );
     expect(status).toHaveBeenLastCalledWith(400);
     expect(inbox).not.toHaveBeenCalled();
-    await rpc.invoke('notification', 'inbox', serialize({ args: [{ action: 'read', id: 1 }] }), response);
+    await rpc.invoke('notification', 'inbox', serialize({ args: [{ action: 'read', id: 1 }] }), mockRequest, response);
     expect(status).toHaveBeenLastCalledWith(200);
     expect(inbox).toHaveBeenCalledExactlyOnceWith({ action: 'read', id: 1 });
 });
@@ -77,7 +85,13 @@ describe('Power Mode layout RPC', () => {
         const status = vi.fn();
         const response = { status: status } as unknown as Response;
         const invoke = async (request: unknown) => {
-            const output = await rpc.invoke('powerMode', 'layout', serialize({ args: [request] }), response);
+            const output = await rpc.invoke(
+                'powerMode',
+                'layout',
+                serialize({ args: [request] }),
+                mockRequest,
+                response,
+            );
             return deserialize(output as Parameters<typeof deserialize>[0]);
         };
 
@@ -112,7 +126,7 @@ describe('Power Mode layout RPC', () => {
         getAll.mockReturnValue([new PowerModeController(repository, auth)]);
         const rpc = new RpcController();
         const response = { status: vi.fn() } as unknown as Response;
-        const output = await rpc.invoke('powerMode', 'layout', { args: [{ action: 'get' }] }, response);
+        const output = await rpc.invoke('powerMode', 'layout', { args: [{ action: 'get' }] }, mockRequest, response);
         expect(deserialize(output as Parameters<typeof deserialize>[0])).toEqual({
             ok: true,
             result: { status: 'error' },
