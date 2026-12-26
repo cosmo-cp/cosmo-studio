@@ -63,3 +63,7 @@ Enable Notifications under Experimental. Use Personalization → Notifications t
 ## Live task output
 
 While a task runs, choose **Show live output** in task details to follow new response text. Closing clears the view without stopping the task. Reopening starts fresh. Long views retain the latest text. The final task comment is saved as usual. The generated task API opens and drains an in-memory reader in TaskExecutionService. Disconnected readers expire after 30 seconds.
+
+## Workspace Memory
+
+`WorkspaceMemoryController`, `MemoryApplicationService`, `ReviewRegistry`, `DraftService`, and `TurnReviewService` expose offline management, Markdown export, reviewed message capture, single tool-free AI-assisted draft generation, and verified tool-free first-turn dispatch across Electron IPC and HTTP. All review handles are caller-bound and single-use, and `ChatStreamingService` disables tools, attachments, and ACP when a memory review ID is attached.

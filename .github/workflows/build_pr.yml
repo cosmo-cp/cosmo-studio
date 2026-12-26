@@ -54,6 +54,14 @@ jobs:
                   restore-keys: |
                       turbo-v2-${{ runner.os }}-${{ runner.arch }}-26.13.0-${{ hashFiles('pnpm-lock.yaml', 'turbo.json', 'package.json', 'tsconfig*.json') }}-
 
+            - name: Check Drizzle migrations
+              run: pnpm --filter core run db:check
+
+            - name: Verify generated API output
+              run: |
+                  pnpm run generate-api
+                  git diff --exit-code
+
             - name: Check TypeScript
               run: pnpm run typecheck
 
@@ -76,6 +84,9 @@ jobs:
                       coverage
                       apps/*/coverage
                       packages/*/coverage
+
+            - name: Build HTTP runtime
+              run: pnpm run build:http
 
             - name: Package application
               env:
