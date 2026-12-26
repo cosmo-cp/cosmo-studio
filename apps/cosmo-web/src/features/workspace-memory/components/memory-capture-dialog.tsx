@@ -317,13 +317,25 @@ export function MemoryCaptureDialog({
                         Cancel
                     </Button>
                     {capture && !review && (
-                        <Button type="button" onClick={() => void handlePrepare()} disabled={isPreparing || !canReview}>
+                        <Button
+                            type="button"
+                            onClick={() => {
+                                return void handlePrepare();
+                            }}
+                            disabled={isPreparing || !canReview}
+                        >
                             {isPreparing && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />}
                             Review capture
                         </Button>
                     )}
                     {review && (
-                        <Button type="button" onClick={() => void handleCommit()} disabled={isCommitting}>
+                        <Button
+                            type="button"
+                            onClick={() => {
+                                return void handleCommit();
+                            }}
+                            disabled={isCommitting}
+                        >
                             {isCommitting && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />}
                             Confirm &amp; save
                         </Button>

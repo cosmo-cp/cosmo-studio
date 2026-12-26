@@ -163,10 +163,22 @@ export function MemoryTurnReviewDialog({
                 )}
 
                 <DialogFooter className="flex-wrap gap-2">
-                    <Button type="button" variant="ghost" onClick={() => onCancel(review?.reviewId)}>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => {
+                            return onCancel(review?.reviewId);
+                        }}
+                    >
                         Cancel
                     </Button>
-                    <Button type="button" variant="outline" onClick={() => onStartFresh(review?.reviewId)}>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                            return onStartFresh(review?.reviewId);
+                        }}
+                    >
                         Start fresh (no memory)
                     </Button>
                     <Button

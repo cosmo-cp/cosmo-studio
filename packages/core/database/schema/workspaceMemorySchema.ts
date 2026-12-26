@@ -18,12 +18,7 @@ import {
 import type { WorkspaceMemoryBody } from '../../types/workspace-memory';
 import { workspace } from './workspaceSchema';
 
-export const workspaceMemoryKindEnum = pgEnum('workspace_memory_kind', [
-    'brief',
-    'knowledge',
-    'decision',
-    'handover',
-]);
+export const workspaceMemoryKindEnum = pgEnum('workspace_memory_kind', ['brief', 'knowledge', 'decision', 'handover']);
 
 export const workspaceMemoryStatusEnum = pgEnum('workspace_memory_status', ['active', 'archived', 'superseded']);
 
@@ -172,7 +167,10 @@ export const workspaceMemorySource = pgTable(
                 columns: [table.workspaceId, table.entryId],
                 foreignColumns: [workspaceMemoryEntry.workspaceId, workspaceMemoryEntry.id],
             }).onDelete('cascade'),
-            ordinalRangeCheck: check('wm_source_ordinal_range_check', sql`${table.ordinal} >= 0 AND ${table.ordinal} <= 31`),
+            ordinalRangeCheck: check(
+                'wm_source_ordinal_range_check',
+                sql`${table.ordinal} >= 0 AND ${table.ordinal} <= 31`,
+            ),
             identifierCombinationCheck: check(
                 'wm_source_identifier_combo_check',
                 sql`(${table.kind} = 'chat_message' AND ${table.chatId} IS NOT NULL AND ${table.messageId} IS NOT NULL AND ${table.taskId} IS NULL) OR (${table.kind} = 'task' AND ${table.taskId} IS NOT NULL AND ${table.chatId} IS NULL AND ${table.messageId} IS NULL) OR (${table.kind} = 'manual' AND ${table.chatId} IS NULL AND ${table.messageId} IS NULL AND ${table.taskId} IS NULL)`,

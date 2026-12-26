@@ -364,8 +364,8 @@ export function classifyWorkspaceSnapshot(
     if (!isPlainObject(snapshot)) {
         return 'uncertain';
     }
-    const hasRegistrationId = Object.prototype.hasOwnProperty.call(snapshot, 'registrationId');
-    const hasRegistrationEpoch = Object.prototype.hasOwnProperty.call(snapshot, 'registrationEpoch');
+    const hasRegistrationId = Object.hasOwn(snapshot, 'registrationId');
+    const hasRegistrationEpoch = Object.hasOwn(snapshot, 'registrationEpoch');
     if (!hasRegistrationId || !hasRegistrationEpoch) {
         return 'legacy';
     }

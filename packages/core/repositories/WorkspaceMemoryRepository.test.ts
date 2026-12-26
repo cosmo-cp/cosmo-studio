@@ -18,7 +18,6 @@ import {
 import { WorkspaceMemoryService } from '../services/WorkspaceMemoryService';
 import { WorkspaceService } from '../services/WorkspaceService';
 import { createTestDb, type TestDb } from '../test-utils/testDb';
-import { WorkspaceMemoryError } from '../types/workspace-memory';
 import { MessageRepository } from './MessageRepository';
 import { WorkspaceMemoryRepository } from './WorkspaceMemoryRepository';
 import { WorkspaceRepository } from './WorkspaceRepository';
@@ -194,8 +193,12 @@ describe('WorkspaceMemoryRepository & WorkspaceMemoryService (WM-05)', () => {
             }),
         ]);
 
-        const successes = [res1, res2].filter((r) => r.status === 'fulfilled');
-        const failures = [res1, res2].filter((r) => r.status === 'rejected');
+        const successes = [res1, res2].filter((r) => {
+            return r.status === 'fulfilled';
+        });
+        const failures = [res1, res2].filter((r) => {
+            return r.status === 'rejected';
+        });
         expect(successes).toHaveLength(1);
         expect(failures).toHaveLength(1);
         expect((failures[0] as PromiseRejectedResult).reason).toMatchObject({ code: 'CONFLICT' });
@@ -355,8 +358,12 @@ describe('WorkspaceMemoryRepository & WorkspaceMemoryService (WM-05)', () => {
                 body: { statement: 'Use DuckDB' },
             }),
         ]);
-        const won = [r1, r2].find((r) => r.status === 'fulfilled') as PromiseFulfilledResult<{ entryId?: string }>;
-        const lost = [r1, r2].find((r) => r.status === 'rejected') as PromiseRejectedResult;
+        const won = [r1, r2].find((r) => {
+            return r.status === 'fulfilled';
+        }) as PromiseFulfilledResult<{ entryId?: string }>;
+        const lost = [r1, r2].find((r) => {
+            return r.status === 'rejected';
+        }) as PromiseRejectedResult;
         expect(won).toBeDefined();
         expect(lost.reason).toMatchObject({ code: 'CONFLICT' });
 
@@ -874,11 +881,19 @@ describe('WorkspaceMemoryRepository & WorkspaceMemoryService (WM-05)', () => {
 
         // Keyset pagination across 3 items with limit 2.
         const page1 = await memoryService.list({ workspaceId: wsA.id, limit: 2 });
-        expect(page1?.items.map((item) => item.title)).toEqual(['Entry 3', 'Entry 2']);
+        expect(
+            page1?.items.map((item) => {
+                return item.title;
+            }),
+        ).toEqual(['Entry 3', 'Entry 2']);
         expect(page1?.nextCursor).toBeDefined();
 
         const page2 = await memoryService.list({ workspaceId: wsA.id, limit: 2, cursor: page1?.nextCursor });
-        expect(page2?.items.map((item) => item.title)).toEqual(['Entry 1']);
+        expect(
+            page2?.items.map((item) => {
+                return item.title;
+            }),
+        ).toEqual(['Entry 1']);
         expect(page2?.nextCursor).toBeUndefined();
 
         // Revision change invalidates old cursor.

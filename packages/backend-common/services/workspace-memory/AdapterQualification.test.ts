@@ -99,7 +99,7 @@ function makeRecordingLanguageModel(endpointUrl: string, providerName: string): 
         const json = (await response.json()) as { text: string };
         return {
             stream: new ReadableStream({
-                start(controller) {
+                start: function (controller) {
                     controller.enqueue({ type: 'text-start', id: 't1' });
                     controller.enqueue({ type: 'text-delta', id: 't1', delta: json.text });
                     controller.enqueue({ type: 'text-end', id: 't1' });

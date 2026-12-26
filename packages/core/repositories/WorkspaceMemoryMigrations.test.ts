@@ -7,7 +7,15 @@ import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CORE_MIGRATIONS_TABLE, runMigrations } from '../database/migrator';
-import { chat, message, persona, task, workspace, workspaceMemoryEntry, workspaceMemoryState } from '../database/schema/schema';
+import {
+    chat,
+    message,
+    persona,
+    task,
+    workspace,
+    workspaceMemoryEntry,
+    workspaceMemoryState,
+} from '../database/schema/schema';
 import { createTestDb } from '../test-utils/testDb';
 import { WORKSPACE_MEMORY_PREVIEW_ENABLED } from '../types/workspace-memory';
 
@@ -35,10 +43,7 @@ function createPartialMigrationsDir(rootDir: string, maxIdx: number): string {
     for (const entry of subset) {
         fs.copyFileSync(path.join(MIGRATIONS_DIR, `${entry.tag}.sql`), path.join(partialDir, `${entry.tag}.sql`));
     }
-    fs.writeFileSync(
-        path.join(partialMeta, '_journal.json'),
-        JSON.stringify({ ...journal, entries: subset }, null, 2),
-    );
+    fs.writeFileSync(path.join(partialMeta, '_journal.json'), JSON.stringify({ ...journal, entries: subset }, null, 2));
     return partialDir;
 }
 
@@ -64,7 +69,11 @@ describe('Workspace Memory migrations and upgrade fixtures (WM-01, WM-12)', () =
                 WHERE schemaname = 'public' AND tablename LIKE 'WorkspaceMemory%'
                 ORDER BY tablename
             `);
-            expect(tables.rows.map((row) => row.tablename)).toEqual([
+            expect(
+                tables.rows.map((row) => {
+                    return row.tablename;
+                }),
+            ).toEqual([
                 'WorkspaceMemoryEntry',
                 'WorkspaceMemoryReceipt',
                 'WorkspaceMemorySource',
@@ -115,10 +124,7 @@ describe('Workspace Memory migrations and upgrade fixtures (WM-01, WM-12)', () =
             `);
 
             // 2. Simulate an interrupted migration transaction and verify full rollback.
-            const migration0056Sql = fs.readFileSync(
-                path.join(MIGRATIONS_DIR, '0056_sweet_marvel_boy.sql'),
-                'utf8',
-            );
+            const migration0056Sql = fs.readFileSync(path.join(MIGRATIONS_DIR, '0056_sweet_marvel_boy.sql'), 'utf8');
             const firstStatement = migration0056Sql.split('--> statement-breakpoint')[0];
             await expect(
                 conn1.transaction(async (tx) => {

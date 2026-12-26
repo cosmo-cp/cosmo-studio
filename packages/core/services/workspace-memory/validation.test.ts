@@ -54,21 +54,37 @@ describe('workspace-memory validation', () => {
         const exact160 = '😀'.repeat(WORKSPACE_MEMORY_TITLE_MAX_CODE_POINTS);
         expect(validateMemoryTitle(exact160)).toBe(exact160);
         const tooLong = '😀'.repeat(WORKSPACE_MEMORY_TITLE_MAX_CODE_POINTS + 1);
-        expect(() => validateMemoryTitle(tooLong)).toThrow(WorkspaceMemoryError);
-        expect(() => validateMemoryTitle('   ')).toThrow(WorkspaceMemoryError);
-        expect(() => validateMemoryTitle('line1\nline2')).toThrow(WorkspaceMemoryError);
-        expect(() => validateMemoryTitle('bad\0title')).toThrow(WorkspaceMemoryError);
-        expect(() => validateMemoryTitle('bad\ud800title')).toThrow(WorkspaceMemoryError);
-        expect(() => validateMemoryTitle(42)).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return validateMemoryTitle(tooLong);
+        }).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return validateMemoryTitle('   ');
+        }).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return validateMemoryTitle('line1\nline2');
+        }).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return validateMemoryTitle('bad\0title');
+        }).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return validateMemoryTitle('bad\ud800title');
+        }).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return validateMemoryTitle(42);
+        }).toThrow(WorkspaceMemoryError);
     });
 
     it('validates kinds, statuses, and canonical JSON digests deterministically', () => {
         expect(assertValidKind('brief')).toBe('brief');
         expect(assertValidKind('handover')).toBe('handover');
-        expect(() => assertValidKind('note')).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return assertValidKind('note');
+        }).toThrow(WorkspaceMemoryError);
         expect(assertValidStatus('active')).toBe('active');
         expect(assertValidStatus('superseded')).toBe('superseded');
-        expect(() => assertValidStatus('deleted')).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return assertValidStatus('deleted');
+        }).toThrow(WorkspaceMemoryError);
 
         const d1 = computeCanonicalDigest({ b: 2, a: 1, nested: { y: 'x', x: 'y' }, omit: undefined });
         const d2 = computeCanonicalDigest({ nested: { x: 'y', y: 'x' }, a: 1, b: 2 });
@@ -85,24 +101,42 @@ describe('workspace-memory validation', () => {
 
         const decision = validateMemoryBody('decision', { statement: 'Use PGlite', rationale: 'Embedded' });
         expect(decision.body).toEqual({ statement: 'Use PGlite', rationale: 'Embedded' });
-        expect(() => validateMemoryBody('decision', { rationale: 'No statement' })).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return validateMemoryBody('decision', { rationale: 'No statement' });
+        }).toThrow(WorkspaceMemoryError);
 
         const knowledge = validateMemoryBody('knowledge', { text: 'CI runs Biome and Vitest' });
         expect(knowledge.body).toEqual({ text: 'CI runs Biome and Vitest' });
-        expect(() => validateMemoryBody('knowledge', { text: '   ' })).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return validateMemoryBody('knowledge', { text: '   ' });
+        }).toThrow(WorkspaceMemoryError);
 
         const handover = validateMemoryBody('handover', { nextStep: 'Ship PR 2', unverified: 'Windows smoke pending' });
         expect(handover.searchText).toBe('Ship PR 2\nWindows smoke pending');
-        expect(() => validateMemoryBody('handover', {})).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return validateMemoryBody('handover', {});
+        }).toThrow(WorkspaceMemoryError);
 
-        expect(() => validateMemoryBody('brief', { overview: 'ok', extra: 'nope' })).toThrow(WorkspaceMemoryError);
-        expect(() => validateMemoryBody('brief', { overview: 123 })).toThrow(WorkspaceMemoryError);
-        expect(() => validateMemoryBody('brief', { overview: 'bad\0text' })).toThrow(WorkspaceMemoryError);
-        expect(() => validateMemoryBody('brief', { overview: 'bad\ud800text' })).toThrow(WorkspaceMemoryError);
-        expect(() => validateMemoryBody('brief', 'not-an-object')).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return validateMemoryBody('brief', { overview: 'ok', extra: 'nope' });
+        }).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return validateMemoryBody('brief', { overview: 123 });
+        }).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return validateMemoryBody('brief', { overview: 'bad\0text' });
+        }).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return validateMemoryBody('brief', { overview: 'bad\ud800text' });
+        }).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return validateMemoryBody('brief', 'not-an-object');
+        }).toThrow(WorkspaceMemoryError);
 
         const oversized = 'a'.repeat(WORKSPACE_MEMORY_BODY_MAX_BYTES);
-        expect(() => validateMemoryBody('knowledge', { text: oversized })).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return validateMemoryBody('knowledge', { text: oversized });
+        }).toThrow(WorkspaceMemoryError);
     });
 
     it('validates source combinations, duplicates, and the 32-source cap', () => {
@@ -119,31 +153,37 @@ describe('workspace-memory validation', () => {
             { kind: 'manual', chatId: null, messageId: null, taskId: null },
         ]);
 
-        expect(() =>
-            validateSourceInputs([
+        expect(() => {
+            return validateSourceInputs([
                 { kind: 'chat_message', chatId: CHAT_ID, messageId: MSG_ID },
                 { kind: 'chat_message', chatId: CHAT_ID, messageId: MSG_ID },
-            ]),
-        ).toThrow(WorkspaceMemoryError);
+            ]);
+        }).toThrow(WorkspaceMemoryError);
 
-        expect(() => validateSourceInputs([{ kind: 'chat_message', chatId: CHAT_ID, messageId: 'bad' }])).toThrow(
-            WorkspaceMemoryError,
-        );
-        expect(() =>
-            validateSourceInputs([{ kind: 'chat_message', chatId: CHAT_ID, messageId: MSG_ID, taskId: TASK_ID }]),
-        ).toThrow(WorkspaceMemoryError);
-        expect(() => validateSourceInputs([{ kind: 'task', taskId: TASK_ID, chatId: CHAT_ID }])).toThrow(
-            WorkspaceMemoryError,
-        );
-        expect(() => validateSourceInputs([{ kind: 'manual', taskId: TASK_ID }])).toThrow(WorkspaceMemoryError);
-        expect(() => validateSourceInputs([{ kind: 'unknown' as 'manual' }])).toThrow(WorkspaceMemoryError);
-        expect(() =>
-            validateSourceInputs(
+        expect(() => {
+            return validateSourceInputs([{ kind: 'chat_message', chatId: CHAT_ID, messageId: 'bad' }]);
+        }).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return validateSourceInputs([
+                { kind: 'chat_message', chatId: CHAT_ID, messageId: MSG_ID, taskId: TASK_ID },
+            ]);
+        }).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return validateSourceInputs([{ kind: 'task', taskId: TASK_ID, chatId: CHAT_ID }]);
+        }).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return validateSourceInputs([{ kind: 'manual', taskId: TASK_ID }]);
+        }).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return validateSourceInputs([{ kind: 'unknown' as 'manual' }]);
+        }).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return validateSourceInputs(
                 Array.from({ length: WORKSPACE_MEMORY_MAX_SOURCES + 1 }, () => {
                     return { kind: 'manual' as const };
                 }),
-            ),
-        ).toThrow(WorkspaceMemoryError);
+            );
+        }).toThrow(WorkspaceMemoryError);
     });
 
     it('classifies legacy, unassigned, bound, and uncertain message workspace snapshots', () => {
@@ -154,18 +194,18 @@ describe('workspace-memory validation', () => {
         expect(classifyWorkspaceSnapshot({ path: null, registrationId: null, registrationEpoch: null })).toBe(
             'unassigned',
         );
-        expect(
-            classifyWorkspaceSnapshot({ path: '/repo/a', registrationId: WS_ID, registrationEpoch: EPOCH_ID }),
-        ).toBe('bound');
+        expect(classifyWorkspaceSnapshot({ path: '/repo/a', registrationId: WS_ID, registrationEpoch: EPOCH_ID })).toBe(
+            'bound',
+        );
         expect(classifyWorkspaceSnapshot({ path: '/repo/a', registrationId: null, registrationEpoch: null })).toBe(
             'uncertain',
         );
         expect(classifyWorkspaceSnapshot({ path: null, registrationId: WS_ID, registrationEpoch: EPOCH_ID })).toBe(
             'uncertain',
         );
-        expect(classifyWorkspaceSnapshot({ path: '/repo/a', registrationId: 'nope', registrationEpoch: EPOCH_ID })).toBe(
-            'uncertain',
-        );
+        expect(
+            classifyWorkspaceSnapshot({ path: '/repo/a', registrationId: 'nope', registrationEpoch: EPOCH_ID }),
+        ).toBe('uncertain');
         expect(classifyWorkspaceSnapshot('invalid' as never)).toBe('uncertain');
     });
 
@@ -201,10 +241,12 @@ describe('workspace-memory validation', () => {
         expect(validateSearchQuery('   ')).toBeUndefined();
         expect(validateSearchQuery(' 100%_match\\test ')).toBe('100%_match\\test');
         expect(escapeLikePattern('100%_match\\test')).toBe('100\\%\\_match\\\\test');
-        expect(() => validateSearchQuery('x'.repeat(WORKSPACE_MEMORY_QUERY_MAX_LENGTH + 1))).toThrow(
-            WorkspaceMemoryError,
-        );
-        expect(() => validateSearchQuery('bad\0query')).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return validateSearchQuery('x'.repeat(WORKSPACE_MEMORY_QUERY_MAX_LENGTH + 1));
+        }).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return validateSearchQuery('bad\0query');
+        }).toThrow(WorkspaceMemoryError);
 
         const expected = {
             workspaceId: WS_ID,
@@ -215,11 +257,17 @@ describe('workspace-memory validation', () => {
         };
         const cursor = encodeMemoryCursor({ ...expected, sequence: 7, id: MSG_ID });
         expect(decodeMemoryCursor(cursor, expected)).toEqual({ sequence: 7, id: MSG_ID });
-        expect(() => decodeMemoryCursor(cursor, { ...expected, revision: 4 })).toThrow(WorkspaceMemoryError);
-        expect(() => decodeMemoryCursor(cursor, { ...expected, query: 'other' })).toThrow(WorkspaceMemoryError);
-        expect(() => decodeMemoryCursor('not-valid-base64-json', expected)).toThrow(WorkspaceMemoryError);
-        expect(() => decodeMemoryCursor(Buffer.from('null').toString('base64url'), expected)).toThrow(
-            WorkspaceMemoryError,
-        );
+        expect(() => {
+            return decodeMemoryCursor(cursor, { ...expected, revision: 4 });
+        }).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return decodeMemoryCursor(cursor, { ...expected, query: 'other' });
+        }).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return decodeMemoryCursor('not-valid-base64-json', expected);
+        }).toThrow(WorkspaceMemoryError);
+        expect(() => {
+            return decodeMemoryCursor(Buffer.from('null').toString('base64url'), expected);
+        }).toThrow(WorkspaceMemoryError);
     });
 });

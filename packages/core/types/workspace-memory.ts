@@ -570,4 +570,3 @@ export interface WorkspaceMemoryPrepareTurnResponse {
 export type WorkspaceMemoryPrepareDraftApiResult = WorkspaceMemoryApiResult<WorkspaceMemoryPrepareDraftResponse>;
 export type WorkspaceMemoryGenerateDraftApiResult = WorkspaceMemoryApiResult<WorkspaceMemoryGenerateDraftResponse>;
 export type WorkspaceMemoryPrepareTurnApiResult = WorkspaceMemoryApiResult<WorkspaceMemoryPrepareTurnResponse>;
-

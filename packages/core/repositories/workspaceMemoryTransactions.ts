@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import type { PgliteDatabase } from 'drizzle-orm/pglite';
-import { workspace, workspaceMemoryEntry, workspaceMemoryReceipt, workspaceMemoryState } from '../database/schema/schema';
+import {
+    workspace,
+    workspaceMemoryEntry,
+    workspaceMemoryReceipt,
+    workspaceMemoryState,
+} from '../database/schema/schema';
 import type * as schema from '../database/schema/schema';
 import type { Workspace } from '../dto';
 import {

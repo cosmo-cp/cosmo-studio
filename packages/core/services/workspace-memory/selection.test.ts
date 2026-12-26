@@ -147,7 +147,11 @@ describe('workspace-memory selection & budgeting (WM-06)', () => {
             },
         );
 
-        expect(result.included.map((i) => i.id)).toEqual(['b1', 'h2', 'd2', 'd1']);
+        expect(
+            result.included.map((i) => {
+                return i.id;
+            }),
+        ).toEqual(['b1', 'h2', 'd2', 'd1']);
         expect(result.omitted).toEqual(
             expect.arrayContaining([
                 expect.objectContaining({ id: 'h1', reason: 'handover_not_selected' }),
@@ -195,7 +199,11 @@ describe('workspace-memory selection & budgeting (WM-06)', () => {
             budget: tightBudget,
         });
 
-        expect(res.included.map((i) => i.id)).toEqual(['b1', 'k2', 'k1']);
+        expect(
+            res.included.map((i) => {
+                return i.id;
+            }),
+        ).toEqual(['b1', 'k2', 'k1']);
         expect(res.omitted).toEqual(
             expect.arrayContaining([
                 expect.objectContaining({ id: 'b1', reason: 'duplicate' }),

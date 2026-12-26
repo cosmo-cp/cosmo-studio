@@ -22,7 +22,9 @@ export default function WorkspaceMemoryPage() {
         } else if (
             selectedWorkspaceId &&
             workspaces.length > 0 &&
-            !workspaces.some((ws) => ws.id === selectedWorkspaceId)
+            !workspaces.some((ws) => {
+                return ws.id === selectedWorkspaceId;
+            })
         ) {
             setSelectedWorkspaceId(workspaces[0].id);
         }
@@ -63,7 +65,10 @@ export default function WorkspaceMemoryPage() {
         );
     }
 
-    const selectedWorkspace = workspaces.find((ws) => ws.id === selectedWorkspaceId) ?? null;
+    const selectedWorkspace =
+        workspaces.find((ws) => {
+            return ws.id === selectedWorkspaceId;
+        }) ?? null;
 
     return (
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-6">

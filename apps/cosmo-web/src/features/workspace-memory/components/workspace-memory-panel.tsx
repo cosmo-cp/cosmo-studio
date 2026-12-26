@@ -116,6 +116,7 @@ export function WorkspaceMemoryPanel({ workspaceId, workspaceName }: WorkspaceMe
 
     // Reset transient errors and dialogs if workspace changes.
     useEffect(() => {
+        void workspaceId;
         setEntryDialogOpen(false);
         setPendingAction(null);
         setActionError(null);
@@ -316,7 +317,9 @@ export function WorkspaceMemoryPanel({ workspaceId, workspaceName }: WorkspaceMe
                         variant="outline"
                         size="sm"
                         disabled={!overview || overview.entryCount === 0 || isExporting}
-                        onClick={() => void handleExport()}
+                        onClick={() => {
+                            return void handleExport();
+                        }}
                     >
                         <FileDown className="mr-1.5 size-3.5" aria-hidden="true" />
                         Export all
@@ -338,7 +341,13 @@ export function WorkspaceMemoryPanel({ workspaceId, workspaceName }: WorkspaceMe
                         <Trash2 className="mr-1.5 size-3.5" aria-hidden="true" />
                         Clear all
                     </Button>
-                    <Button type="button" size="sm" onClick={() => openCreate()}>
+                    <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => {
+                            return openCreate();
+                        }}
+                    >
                         <Plus className="mr-1.5 size-3.5" aria-hidden="true" />
                         New entry
                     </Button>
@@ -377,14 +386,23 @@ export function WorkspaceMemoryPanel({ workspaceId, workspaceName }: WorkspaceMe
                                 <button
                                     type="button"
                                     className="text-left text-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                    onClick={() => state.setSelectedEntryId(overview.activeBrief?.id ?? null)}
+                                    onClick={() => {
+                                        return state.setSelectedEntryId(overview.activeBrief?.id ?? null);
+                                    }}
                                 >
                                     {overview.activeBrief.title}
                                 </button>
                             ) : (
                                 <div className="flex items-center justify-between gap-2">
                                     <span className="text-xs text-muted-foreground">No active brief yet.</span>
-                                    <Button type="button" variant="ghost" size="sm" onClick={() => openCreate('brief')}>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => {
+                                            return openCreate('brief');
+                                        }}
+                                    >
                                         Add brief
                                     </Button>
                                 </div>
@@ -403,7 +421,9 @@ export function WorkspaceMemoryPanel({ workspaceId, workspaceName }: WorkspaceMe
                                 <button
                                     type="button"
                                     className="text-left text-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                    onClick={() => state.setSelectedEntryId(overview.latestHandover?.id ?? null)}
+                                    onClick={() => {
+                                        return state.setSelectedEntryId(overview.latestHandover?.id ?? null);
+                                    }}
                                 >
                                     {overview.latestHandover.title}
                                 </button>
@@ -414,7 +434,9 @@ export function WorkspaceMemoryPanel({ workspaceId, workspaceName }: WorkspaceMe
                                         type="button"
                                         variant="ghost"
                                         size="sm"
-                                        onClick={() => openCreate('handover')}
+                                        onClick={() => {
+                                            return openCreate('handover');
+                                        }}
                                     >
                                         Add handover
                                     </Button>
@@ -522,7 +544,9 @@ export function WorkspaceMemoryPanel({ workspaceId, workspaceName }: WorkspaceMe
                                         <button
                                             key={item.id}
                                             type="button"
-                                            onClick={() => state.setSelectedEntryId(item.id)}
+                                            onClick={() => {
+                                                return state.setSelectedEntryId(item.id);
+                                            }}
                                             aria-pressed={selected}
                                             className={`w-full rounded-md border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                                                 selected ? 'border-primary bg-primary/5' : 'hover:bg-muted/50'
@@ -618,7 +642,9 @@ export function WorkspaceMemoryPanel({ workspaceId, workspaceName }: WorkspaceMe
                                             type="button"
                                             variant="outline"
                                             size="sm"
-                                            onClick={() => openEdit(detail)}
+                                            onClick={() => {
+                                                return openEdit(detail);
+                                            }}
                                         >
                                             <Edit className="mr-1.5 size-3.5" aria-hidden="true" />
                                             Edit
@@ -629,7 +655,9 @@ export function WorkspaceMemoryPanel({ workspaceId, workspaceName }: WorkspaceMe
                                             type="button"
                                             variant="outline"
                                             size="sm"
-                                            onClick={() => openReplace(detail)}
+                                            onClick={() => {
+                                                return openReplace(detail);
+                                            }}
                                         >
                                             <GitCommitHorizontal className="mr-1.5 size-3.5" aria-hidden="true" />
                                             Replace decision
@@ -641,16 +669,16 @@ export function WorkspaceMemoryPanel({ workspaceId, workspaceName }: WorkspaceMe
                                             variant="outline"
                                             size="sm"
                                             disabled={isPreparingAction}
-                                            onClick={() =>
-                                                void requestLifecycleAction(
+                                            onClick={() => {
+                                                return void requestLifecycleAction(
                                                     {
                                                         action: 'archive',
                                                         entryId: detail.id,
                                                         expectedVersion: detail.version,
                                                     },
                                                     `Archive "${detail.title}"`,
-                                                )
-                                            }
+                                                );
+                                            }}
                                         >
                                             <Archive className="mr-1.5 size-3.5" aria-hidden="true" />
                                             Archive
@@ -662,16 +690,16 @@ export function WorkspaceMemoryPanel({ workspaceId, workspaceName }: WorkspaceMe
                                             variant="outline"
                                             size="sm"
                                             disabled={isPreparingAction}
-                                            onClick={() =>
-                                                void requestLifecycleAction(
+                                            onClick={() => {
+                                                return void requestLifecycleAction(
                                                     {
                                                         action: 'restore',
                                                         entryId: detail.id,
                                                         expectedVersion: detail.version,
                                                     },
                                                     `Restore "${detail.title}"`,
-                                                )
-                                            }
+                                                );
+                                            }}
                                         >
                                             <ArchiveRestore className="mr-1.5 size-3.5" aria-hidden="true" />
                                             Restore
@@ -682,7 +710,9 @@ export function WorkspaceMemoryPanel({ workspaceId, workspaceName }: WorkspaceMe
                                         variant="outline"
                                         size="sm"
                                         disabled={isExporting}
-                                        onClick={() => void handleExport(detail.id)}
+                                        onClick={() => {
+                                            return void handleExport(detail.id);
+                                        }}
                                     >
                                         <Download className="mr-1.5 size-3.5" aria-hidden="true" />
                                         Export
@@ -693,16 +723,16 @@ export function WorkspaceMemoryPanel({ workspaceId, workspaceName }: WorkspaceMe
                                         size="sm"
                                         className="text-destructive hover:text-destructive"
                                         disabled={isPreparingAction}
-                                        onClick={() =>
-                                            void requestLifecycleAction(
+                                        onClick={() => {
+                                            return void requestLifecycleAction(
                                                 {
                                                     action: 'delete',
                                                     entryId: detail.id,
                                                     expectedVersion: detail.version,
                                                 },
                                                 `Delete "${detail.title}"`,
-                                            )
-                                        }
+                                            );
+                                        }}
                                     >
                                         <Trash2 className="mr-1.5 size-3.5" aria-hidden="true" />
                                         Delete
@@ -821,7 +851,9 @@ export function WorkspaceMemoryPanel({ workspaceId, workspaceName }: WorkspaceMe
                                     ? 'destructive'
                                     : 'default'
                             }
-                            onClick={() => void confirmLifecycleAction()}
+                            onClick={() => {
+                                return void confirmLifecycleAction();
+                            }}
                             disabled={isCommittingAction}
                         >
                             {isCommittingAction && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />}

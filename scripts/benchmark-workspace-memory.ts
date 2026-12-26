@@ -33,7 +33,9 @@ function percentile(sorted: number[], p: number): number {
 }
 
 function summarize(samples: number[]): LatencyStats {
-    const sorted = [...samples].sort((a, b) => a - b);
+    const sorted = [...samples].sort((a, b) => {
+        return a - b;
+    });
     return {
         p50Ms: percentile(sorted, 50),
         p95Ms: percentile(sorted, 95),
@@ -57,7 +59,8 @@ async function seedEntries(
         const rows = [];
         for (let i = 0; i < size; i += 1) {
             seq += 1;
-            const kind = seq === 1 ? 'brief' : seq % 20 === 0 ? 'handover' : seq % 3 === 0 ? 'decision' : 'knowledge';
+            const kind: 'brief' | 'handover' | 'decision' | 'knowledge' =
+                seq === 1 ? 'brief' : seq % 20 === 0 ? 'handover' : seq % 3 === 0 ? 'decision' : 'knowledge';
             const body =
                 kind === 'brief'
                     ? { overview: 'Benchmark workspace overview with architecture notes and constraints.' }

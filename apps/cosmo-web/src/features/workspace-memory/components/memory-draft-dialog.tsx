@@ -358,7 +358,13 @@ export function MemoryDraftDialog({
                         {isGenerating ? 'Cancel generation' : 'Dismiss'}
                     </Button>
                     {preview && !draft && (
-                        <Button type="button" onClick={() => void handleGenerate()} disabled={isGenerating}>
+                        <Button
+                            type="button"
+                            onClick={() => {
+                                return void handleGenerate();
+                            }}
+                            disabled={isGenerating}
+                        >
                             {isGenerating && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />}
                             Generate draft
                         </Button>
@@ -366,7 +372,9 @@ export function MemoryDraftDialog({
                     {draft && (
                         <Button
                             type="button"
-                            onClick={() => void handleSave()}
+                            onClick={() => {
+                                return void handleSave();
+                            }}
                             disabled={isPreparingWrite || isCommitting}
                         >
                             {(isPreparingWrite || isCommitting) && (
