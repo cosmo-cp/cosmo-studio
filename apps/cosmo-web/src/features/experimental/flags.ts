@@ -2,7 +2,7 @@
 
 import { useBackendMutation, useBackendQuery } from '@/lib/store/backend-hooks';
 
-export type ExperimentalFeature = 'tasks' | 'workflow' | 'notifications';
+export type ExperimentalFeature = 'tasks' | 'workflow' | 'notifications' | 'workspaceMemory';
 const flagsKey = 'experimental-flags';
 
 // Share evaluated choices across the settings page and navigation.

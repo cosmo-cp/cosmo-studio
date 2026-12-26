@@ -9,6 +9,7 @@ export default function ExperimentalPage() {
     const [setFlag, { isLoading }] = useSetExperimentalFlag();
     const tasks = data?.tasks ?? false;
     const workflow = data?.workflow ?? false;
+    const workspaceMemory = data?.workspaceMemory ?? false;
 
     return (
         <div className="overflow-auto p-6">
@@ -24,12 +25,13 @@ export default function ExperimentalPage() {
                         Unable to evaluate experimental features. Please try again.
                     </p>
                 )}
-                <FlagValues values={{ tasks: tasks, workflow: workflow }} />
+                <FlagValues values={{ tasks: tasks, workflow: workflow, workspaceMemory: workspaceMemory }} />
                 <div className="rounded-lg border bg-background divide-y">
                     {(
                         [
                             ['tasks', 'Tasks', tasks],
                             ['notifications', 'Notifications', data?.notifications ?? false],
+                            ['workspaceMemory', 'Workspace Memory (Preview)', workspaceMemory],
                         ] as const
                     ).map(([key, label, enabled]) => {
                         return (

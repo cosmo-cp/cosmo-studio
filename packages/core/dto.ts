@@ -402,6 +402,7 @@ export interface ExperimentalFlags {
     notifications?: boolean;
     tasks: boolean;
     workflow: boolean;
+    workspaceMemory?: boolean;
 }
 
 export type GuardrailsConfig = InferSelectModel<typeof guardrailsConfig>;

@@ -9,12 +9,29 @@ function buildRpcUrl(group: string, handler: string): string {
     return `${base}/rpc/${group}/${handler}`;
 }
 
+let cachedHttpSessionId: string | null = null;
+
+/**
+ * Returns an ephemeral per-tab caller identity sent as x-cosmo-session on local HTTP requests.
+ */
+export function getHttpSessionId(): string {
+    if (!cachedHttpSessionId) {
+        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+            cachedHttpSessionId = crypto.randomUUID();
+        } else {
+            cachedHttpSessionId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        }
+    }
+    return cachedHttpSessionId;
+}
+
 export async function callRpc<T>(group: string, handler: string, args: unknown[]): Promise<T> {
     const response = await fetch(buildRpcUrl(group, handler), {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
             Accept: 'application/json',
+            'x-cosmo-session': getHttpSessionId(),
         },
         body: stringify({ args: args }),
     });
