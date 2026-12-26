@@ -292,3 +292,282 @@ export class WorkspaceMemoryError extends Error {
         };
     }
 }
+
+export type WorkspaceMemoryApiResult<T> = { ok: true; data: T } | WorkspaceMemoryFailure;
+
+export interface WorkspaceMemoryFeatureState {
+    previewEnabled: boolean;
+    tasksEnabled: boolean;
+}
+
+export interface WorkspaceMemoryTaskAttentionAvailable {
+    available: true;
+    total: number;
+    pending: number;
+    running: number;
+    failed: number;
+    blocked: number;
+}
+
+export type WorkspaceMemoryTaskAttention = WorkspaceMemoryTaskAttentionAvailable | { available: false };
+
+export interface WorkspaceMemoryOverviewResponse {
+    revision: number;
+    epoch: string;
+    reachable: boolean;
+    activeBrief: WorkspaceMemorySummary | null;
+    latestHandover: WorkspaceMemorySummary | null;
+    recentDecisions: WorkspaceMemorySummary[];
+    entryCount: number;
+    taskAttention: WorkspaceMemoryTaskAttention;
+    previewEnabled: boolean;
+    supportedActions: string[];
+}
+
+export interface WorkspaceMemoryDetailResponse {
+    revision: number;
+    entry: WorkspaceMemoryDetail;
+}
+
+export interface WorkspaceMemoryCaptureRequest {
+    workspaceId: string;
+    chatId: string;
+    messageId: string;
+    range?: { start: number; end: number };
+}
+
+export interface WorkspaceMemoryCaptureResponse {
+    captureId: string;
+    expiresAt: string;
+    candidateText: string;
+    sourceLabel: string;
+    requiresTargetConfirmation: boolean;
+    role: 'user' | 'assistant';
+}
+
+export type WorkspaceMemoryChange =
+    | {
+          action: 'create';
+          entryId: string;
+          kind: WorkspaceMemoryKind;
+          title: string;
+          body: WorkspaceMemoryBody;
+          captureId?: string;
+          draftId?: string;
+          confirmedTarget?: boolean;
+      }
+    | {
+          action: 'edit';
+          entryId: string;
+          expectedVersion: number;
+          title: string;
+          body: WorkspaceMemoryBody;
+          draftId?: string;
+      }
+    | {
+          action: 'replace';
+          entryId: string;
+          expectedVersion: number;
+          successorId: string;
+          title: string;
+          body: WorkspaceMemoryBody;
+          captureId?: string;
+          confirmedTarget?: boolean;
+      }
+    | {
+          action: 'archive' | 'restore' | 'delete';
+          entryId: string;
+          expectedVersion: number;
+      }
+    | {
+          action: 'clear' | 'unregister';
+          expectedRevision: number;
+      }
+    | {
+          action: 'relocate';
+          expectedRevision: number;
+          proposedPath: string;
+          choice: WorkspaceMemoryRelocationChoice;
+      };
+
+export interface WorkspaceMemoryPrepareWriteRequest {
+    workspaceId: string;
+    requestId: string;
+    change: WorkspaceMemoryChange;
+}
+
+export interface WorkspaceMemoryPrepareWriteResponse {
+    ticket: string;
+    expiresAt: string;
+    operation: WorkspaceMemoryOperation;
+    revision: number;
+    epoch: string;
+    affectedCount: number;
+    warnings: string[];
+    nextLatestHandover: WorkspaceMemorySummary | null;
+    normalizedTitle?: string;
+    canonicalDigest: string;
+}
+
+export interface WorkspaceMemoryCommitRequest {
+    workspaceId: string;
+    requestId: string;
+    ticket: string;
+    change: WorkspaceMemoryChange;
+}
+
+export interface WorkspaceMemoryPrepareExportRequest {
+    workspaceId: string;
+    entryId?: string;
+    expectedRevision: number;
+}
+
+export interface WorkspaceMemoryPrepareExportResponse {
+    exportId: string;
+    revision: number;
+    itemCount: number;
+    proposedFilename: string;
+    expiresAt: string;
+    scope: 'single' | 'all';
+}
+
+export interface WorkspaceMemoryDeliverExportRequest {
+    exportId: string;
+}
+
+export type WorkspaceMemoryExportDeliveryResponse =
+    | {
+          mode: 'desktop';
+          status: 'saved' | 'cancelled';
+          bytesWritten?: number;
+      }
+    | {
+          mode: 'http';
+          status: 'ready';
+          downloadToken: string;
+          filename: string;
+          expiresAt: string;
+      };
+
+export interface WorkspaceMemoryCancelRequest {
+    handle: string;
+}
+
+export interface WorkspaceMemoryCancelResponse {
+    status: 'cancelled' | 'alreadySettled' | 'abortRequested';
+}
+
+export interface WorkspaceMemoryWorkspaceRequest {
+    workspaceId: string;
+}
+
+export interface WorkspaceMemoryDetailRequest {
+    workspaceId: string;
+    entryId: string;
+}
+
+export type WorkspaceMemoryFeatureStateResult = WorkspaceMemoryApiResult<WorkspaceMemoryFeatureState>;
+export type WorkspaceMemoryOverviewApiResult = WorkspaceMemoryApiResult<WorkspaceMemoryOverviewResponse>;
+export type WorkspaceMemoryListApiResult = WorkspaceMemoryApiResult<WorkspaceMemoryListResult>;
+export type WorkspaceMemoryDetailApiResult = WorkspaceMemoryApiResult<WorkspaceMemoryDetailResponse>;
+export type WorkspaceMemoryCaptureApiResult = WorkspaceMemoryApiResult<WorkspaceMemoryCaptureResponse>;
+export type WorkspaceMemoryPrepareWriteApiResult = WorkspaceMemoryApiResult<WorkspaceMemoryPrepareWriteResponse>;
+export type WorkspaceMemoryCommitApiResult = WorkspaceMemoryApiResult<WorkspaceMemoryCommitResult>;
+export type WorkspaceMemoryPrepareExportApiResult = WorkspaceMemoryApiResult<WorkspaceMemoryPrepareExportResponse>;
+export type WorkspaceMemoryDeliverExportApiResult = WorkspaceMemoryApiResult<WorkspaceMemoryExportDeliveryResponse>;
+export type WorkspaceMemoryCancelApiResult = WorkspaceMemoryApiResult<WorkspaceMemoryCancelResponse>;
+
+export interface WorkspaceMemorySelectionRef {
+    entryId: string;
+    version: number;
+}
+
+export interface WorkspaceMemoryDraftTaskEvidence {
+    taskId: string;
+    title: string;
+    status: string;
+}
+
+export interface WorkspaceMemoryPrepareDraftRequest {
+    workspaceId: string;
+    kind: 'brief' | 'handover';
+    sources: Array<{
+        chatId: string;
+        messageId: string;
+        range?: { start: number; end: number };
+    }>;
+    modelIdentifier: string;
+    personaId?: string;
+}
+
+export interface WorkspaceMemoryPrepareDraftResponse {
+    reviewId: string;
+    expiresAt: string;
+    kind: 'brief' | 'handover';
+    providerDisplayName: string;
+    modelIdentifier: string;
+    endpointIdentity: string;
+    destinationClass: 'local' | 'remote' | 'unknown';
+    sourceExcerpts: Array<{ chatId: string; messageId: string; role: string; text: string }>;
+    omissions: Array<{ chatId?: string; messageId?: string; reason: string }>;
+    warnings: string[];
+    estimatedInputTokens: number;
+    maxInputTokens: number;
+}
+
+export interface WorkspaceMemoryGenerateDraftRequest {
+    reviewId: string;
+    operationId: string;
+}
+
+export interface WorkspaceMemoryGenerateDraftResponse {
+    draftId: string;
+    expiresAt: string;
+    kind: 'brief' | 'handover';
+    title: string;
+    body: BriefBody | HandoverBody;
+    evidenceTaskIds: string[];
+    unresolvedItems: string[];
+    warnings: string[];
+    structured: boolean;
+}
+
+export interface WorkspaceMemoryPrepareTurnRequest {
+    workspaceId: string;
+    chatId: string;
+    userMessageId: string;
+    text: string;
+    modelIdentifier: string;
+    personaId?: string;
+    reasoningEffort?: 'low' | 'medium' | 'high' | null;
+    mode: 'new' | 'continue';
+    preferredHandoverId?: string;
+    selection?: WorkspaceMemorySelectionRef[];
+}
+
+export interface WorkspaceMemoryPrepareTurnResponse {
+    reviewId: string;
+    expiresAt: string;
+    revision: number;
+    epoch: string;
+    providerDisplayName: string;
+    endpointIdentity: string;
+    modelIdentifier: string;
+    destinationClass: 'local' | 'remote' | 'unknown';
+    warnings: string[];
+    referenceBlock: string;
+    blockBytes: number;
+    estimatedTokens: number;
+    maxMemoryTokens: number;
+    remainingTokens: number;
+    included: Array<{ id: string; kind: WorkspaceMemoryKind; title: string; version: number }>;
+    omitted: Array<{ id: string; kind?: WorkspaceMemoryKind; title?: string; version?: number; reason: string }>;
+    toolFreeDisclosed: boolean;
+    supported: boolean;
+    unsupportedReason?: string;
+}
+
+export type WorkspaceMemoryPrepareDraftApiResult = WorkspaceMemoryApiResult<WorkspaceMemoryPrepareDraftResponse>;
+export type WorkspaceMemoryGenerateDraftApiResult = WorkspaceMemoryApiResult<WorkspaceMemoryGenerateDraftResponse>;
+export type WorkspaceMemoryPrepareTurnApiResult = WorkspaceMemoryApiResult<WorkspaceMemoryPrepareTurnResponse>;
+

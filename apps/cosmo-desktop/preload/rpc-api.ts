@@ -11,6 +11,7 @@ import { workflowApi as workflowRpcApi } from './api/workflow';
 import { acpAgentApi as acpAgentRpcApi } from './api/acpAgent';
 import { taskApi as taskRpcApi } from './api/task';
 import { workspaceApi as workspaceRpcApi } from './api/workspace';
+import { workspaceMemoryApi as workspaceMemoryRpcApi } from './api/workspaceMemory';
 import { userApi as userRpcApi } from './api/user';
 import { guardrailsApi as guardrailsRpcApi } from './api/guardrails';
 import { notificationApi as notificationRpcApi } from './api/notification';
@@ -30,6 +31,7 @@ export const rpcApi: CosmoApi = {
     acpAgent: acpAgentRpcApi,
     task: taskRpcApi,
     workspace: workspaceRpcApi,
+    workspaceMemory: workspaceMemoryRpcApi,
     user: userRpcApi,
     guardrails: guardrailsRpcApi,
     notification: notificationRpcApi,

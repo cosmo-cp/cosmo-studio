@@ -10,6 +10,7 @@ import { WorkflowController } from 'backend-common/controllers/WorkflowControlle
 import { AcpAgentController } from 'backend-common/controllers/AcpAgentController';
 import { TaskController } from 'backend-common/controllers/TaskController';
 import { WorkspaceController } from 'backend-common/controllers/WorkspaceController';
+import { WorkspaceMemoryController } from 'backend-common/controllers/WorkspaceMemoryController';
 import { UserController } from 'backend-common/controllers/UserController';
 import { GuardrailsController } from 'backend-common/controllers/GuardrailsController';
 import { NotificationController } from 'backend-common/controllers/NotificationController';
@@ -28,6 +29,7 @@ export const rpcControllerConstructors = [
     AcpAgentController,
     TaskController,
     WorkspaceController,
+    WorkspaceMemoryController,
     UserController,
     GuardrailsController,
     NotificationController,

@@ -1,16 +1,18 @@
 import 'reflect-metadata';
-import { Body, Controller, HttpStatus, Param, Post, Res } from '@nestjs/common';
+import { Body, Controller, HttpStatus, Param, Post, Req, Res } from '@nestjs/common';
 import { Controller as CosmoController } from 'backend-common/controllers/Controller';
 import {
     IPC_ARGS_SCHEMA_METADATA_KEY,
     IPC_CONTROLLER_METADATA_KEY,
     IPC_HANDLE_METADATA_KEY,
 } from 'backend-common/ipc/Decorators';
+import { runWithWorkspaceMemoryCaller } from 'backend-common/services/workspace-memory/callerContext';
 import { TYPES } from 'backend-common/types';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { deserialize, serialize } from 'superjson';
 import { z } from 'zod';
 import { httpContainer } from './http-container';
+import { isAllowedMemoryHttpRequest, resolveHttpCallerId } from './services/memoryHttpSecurity';
 
 type RpcEnvelope = { ok: true; result: unknown } | { ok: false; error: { code: string; message: string } };
 type SerializedSuperJson = Parameters<typeof deserialize>[0];
@@ -30,9 +32,20 @@ export class RpcController {
         @Param('controller') controllerPrefix: string,
         @Param('handler') handlerName: string,
         @Body() body: unknown,
+        @Req() request: Request,
         @Res({ passthrough: true }) response: Response,
     ): Promise<unknown> {
         const routeKey = this.routeKey(controllerPrefix, handlerName);
+        if (controllerPrefix === 'workspaceMemory' && !isAllowedMemoryHttpRequest(request)) {
+            response.status(HttpStatus.FORBIDDEN);
+            return this.serialize({
+                ok: false,
+                error: {
+                    code: 'FORBIDDEN',
+                    message: 'Cross-origin workspace memory request rejected.',
+                },
+            });
+        }
         const handler = this.handlers.get(routeKey);
         if (!handler) {
             response.status(HttpStatus.NOT_FOUND);
@@ -48,7 +61,10 @@ export class RpcController {
         try {
             const payload = this.deserializeBody(body);
             const parsedArgs = handler.argsSchema.parse(payload.args);
-            const result = await handler.method(...parsedArgs);
+            const callerId = resolveHttpCallerId(request);
+            const result = await runWithWorkspaceMemoryCaller({ callerId: callerId, transport: 'http' }, async () => {
+                return handler.method(...parsedArgs);
+            });
             response.status(HttpStatus.OK);
             return this.serialize({ ok: true, result: result });
         } catch (error) {

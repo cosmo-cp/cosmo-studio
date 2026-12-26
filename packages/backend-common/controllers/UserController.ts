@@ -44,8 +44,14 @@ export class UserController implements Controller {
     }
 
     /** Saves a choice without changing other experimental features. */
-    @IpcHandler('saveExperimentalFlag', z.tuple([z.enum(['tasks', 'workflow', 'notifications']), z.boolean()]))
-    public async saveExperimentalFlag(key: 'tasks' | 'workflow' | 'notifications', enabled: boolean): Promise<void> {
+    @IpcHandler(
+        'saveExperimentalFlag',
+        z.tuple([z.enum(['tasks', 'workflow', 'notifications', 'workspaceMemory']), z.boolean()]),
+    )
+    public async saveExperimentalFlag(
+        key: 'tasks' | 'workflow' | 'notifications' | 'workspaceMemory',
+        enabled: boolean,
+    ): Promise<void> {
         await this.userProfileService.saveExperimentalFlag(key, enabled);
     }
 }
