@@ -39,7 +39,7 @@ export function isAllowedMemoryHttpRequest(request: Request): boolean {
  * Resolves a stable caller session identifier for HTTP review-handle binding.
  */
 export function resolveHttpCallerId(request: Request): string {
-    const header = request.headers['x-cosmo-session'];
+    const header = request?.headers?.['x-cosmo-session'];
     if (typeof header === 'string' && header.trim().length > 0 && header.length <= 128) {
         return `http-session-${header.trim()}`;
     }

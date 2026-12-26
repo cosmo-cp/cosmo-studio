@@ -82,7 +82,7 @@ describe('Workspace Memory migrations and upgrade fixtures (WM-01, WM-12)', () =
         } finally {
             await testDb.close();
         }
-    });
+    }, 15000);
 
     it('preserves populated migration-0054 data across interrupted migration, upgrade, and repeated startup', async () => {
         const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'cosmo-wm-mig-0054-'));

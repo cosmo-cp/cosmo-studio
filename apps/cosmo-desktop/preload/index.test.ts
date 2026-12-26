@@ -65,6 +65,7 @@ describe('preload index', () => {
             'acpAgent',
             'task',
             'workspace',
+            'workspaceMemory',
             'user',
             'guardrails',
             'notification',
