@@ -2,7 +2,7 @@ import { StoreProvider } from '@/app/store-provider';
 import { PersonaList } from '@/components/persona-list';
 import { createMockAppDataSource } from '@/test/mock-app-data-source';
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { AcpAgentView, Persona, SkillManifest } from 'core/dto';
+import type { AcpAgentView, Persona, ProviderWithModels, SkillManifest } from 'core/dto';
 import React from 'react';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -245,13 +245,16 @@ describe('PersonaList component', () => {
         fireEvent.keyDown(tab, { key: 'Enter' });
         fireEvent.click(tab);
 
+        expect(screen.queryByRole('combobox', { name: 'Model' })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Agent' }));
+
         const modelSelect = await screen.findByRole('combobox', { name: 'Model' });
         expect(await screen.findByRole('option', { name: 'Advanced' })).toBeInTheDocument();
         fireEvent.change(modelSelect, { target: { value: 'advanced' } });
 
-        expect(await screen.findByRole('option', { name: 'Deep' })).toBeInTheDocument();
-        const effortSelect = screen.getByRole('combobox', { name: 'Effort' });
-        fireEvent.change(effortSelect, { target: { value: 'deep' } });
+        const effortSlider = await screen.findByRole('slider', { name: 'Effort' });
+        expect(effortSlider).toHaveAttribute('max', '2');
+        fireEvent.change(effortSlider, { target: { value: '2' } });
 
         expect(getOptionsCalls).toEqual([
             { agentId: 'agent-1', workspaceId: null, cwd: '/repo' },
@@ -311,8 +314,62 @@ describe('PersonaList component', () => {
         fireEvent.keyDown(tab, { key: 'Enter' });
         fireEvent.click(tab);
 
+        expect(screen.queryByRole('combobox', { name: 'Model' })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Agent' }));
+
         expect(await screen.findByText(/select a workspace to discover/i)).toBeInTheDocument();
         expect(screen.getByRole('combobox', { name: 'Model' })).toHaveValue('legacy-model');
-        expect(screen.getByRole('combobox', { name: 'Effort' })).toHaveValue('max');
+        expect(screen.getByText('max')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Reset to agent default' })).toBeInTheDocument();
+    });
+
+    it('configures provider reasoning effort inside the shared Model popover', async () => {
+        let updatedPayload: unknown = null;
+        const appDataSource = createMockAppDataSource({
+            persona: {
+                getAll: async () => {
+                    return [mockPersona];
+                },
+                update: async (_id, input) => {
+                    updatedPayload = input;
+                    return { ...mockPersona, ...input } as Persona;
+                },
+            },
+            modelProvider: {
+                getProvidersWithModels: async () => {
+                    return [
+                        {
+                            name: 'anthropic',
+                            type: 'anthropic',
+                            models: [{ modelId: 'claude-3-7-sonnet', name: 'Claude 3.7 Sonnet', reasoning: true }],
+                        },
+                    ] as unknown as ProviderWithModels[];
+                },
+            },
+        });
+
+        render(
+            <StoreProvider appDataSource={appDataSource}>
+                <PersonaList />
+            </StoreProvider>,
+        );
+
+        expect(await screen.findByText('EGM Architect')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Edit EGM Architect' }));
+        const tab = screen.getByRole('tab', { name: 'Intelligence' });
+        fireEvent.pointerDown(tab, { button: 0, ctrlKey: false });
+        fireEvent.keyDown(tab, { key: 'Enter' });
+        fireEvent.click(tab);
+
+        expect(screen.queryByRole('combobox', { name: /reasoning effort/i })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Model' }));
+        const effortSlider = await screen.findByRole('slider', { name: 'Effort' });
+        fireEvent.change(effortSlider, { target: { value: '1' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Update persona' }));
+        await screen.findByText('EGM Architect');
+        expect(updatedPayload).toMatchObject({
+            modelIdentifier: 'anthropic:claude-3-7-sonnet',
+            reasoningEffort: 'low',
+        });
     });
 });
