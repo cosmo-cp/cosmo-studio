@@ -1,6 +1,7 @@
 import { relations } from 'drizzle-orm';
 import { boolean, index, jsonb, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import type { StoredAgentFileChange } from '../../types/AgentFileChange';
+import type { WorkspaceSnapshot } from '../../types/workspace-memory';
 import { workspace } from './workspaceSchema';
 
 export const chat = pgTable(
@@ -68,7 +69,7 @@ export const message = pgTable(
         reasoning: text('reasoning'),
         modelIdentifier: text('modelIdentifier'),
         personaName: text('personaName'),
-        workspaceSnapshot: jsonb('workspaceSnapshot').$type<{ path: string | null }>(),
+        workspaceSnapshot: jsonb('workspaceSnapshot').$type<WorkspaceSnapshot>(),
         changedFiles: jsonb('changedFiles').$type<StoredAgentFileChange[]>(),
         createdAt: timestamp('createdAt').notNull().defaultNow(),
     },

@@ -14,3 +14,4 @@ export * from './experimentalFlagSchema';
 export * from './guardrailsConfigSchema';
 export * from './powerModeSchema';
 export * from './notificationSchema';
+export * from './workspaceMemorySchema';

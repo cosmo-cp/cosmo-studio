@@ -192,13 +192,27 @@ export class ChatStreamingService {
         }
 
         const requestedWorkspaceId = (runtime === 'agent' ? args.workspaceId : null) ?? existingChat.workspaceId;
-        const workspace = requestedWorkspaceId
-            ? await this.workspaceService.get(requestedWorkspaceId)
+        const workspaceWithEpoch = requestedWorkspaceId
+            ? await this.workspaceService.getWithEpochById(requestedWorkspaceId)
             : runtime === 'agent' && args.agentCwd
-              ? await this.workspaceService.getByCanonicalPath(args.agentCwd)
+              ? await this.workspaceService.getWithEpochByCanonicalPath(args.agentCwd)
               : undefined;
+        const workspace = workspaceWithEpoch?.workspace;
         const targetWorkspaceId = requestedWorkspaceId ?? workspace?.id;
-        const workspaceSnapshot = { path: workspace?.canonicalPath ?? null };
+        // Missing keys denote legacy provenance; explicit nulls denote a turn with no linked registration.
+        const workspaceSnapshot = workspaceWithEpoch
+            ? {
+                  path: workspaceWithEpoch.workspace.canonicalPath,
+                  registrationId: workspaceWithEpoch.workspace.id,
+                  registrationEpoch: workspaceWithEpoch.epoch,
+              }
+            : requestedWorkspaceId
+              ? { path: null }
+              : {
+                    path: null,
+                    registrationId: null,
+                    registrationEpoch: null,
+                };
         abortSignal.throwIfAborted();
         await this.messageService.createMessage(
             {

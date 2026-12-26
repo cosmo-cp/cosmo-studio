@@ -21,6 +21,7 @@ const CORETYPES = {
     TaskRepository: Symbol.for('TaskRepository'),
     TaskCommentRepository: Symbol.for('TaskCommentRepository'),
     WorkspaceRepository: Symbol.for('WorkspaceRepository'),
+    WorkspaceMemoryRepository: Symbol.for('WorkspaceMemoryRepository'),
     UserProfileRepository: Symbol.for('UserProfileRepository'),
     GuardrailsConfigRepository: Symbol.for('GuardrailsConfigRepository'),
     // services
@@ -40,6 +41,7 @@ const CORETYPES = {
     TaskService: Symbol.for('TaskService'),
     TaskCommentService: Symbol.for('TaskCommentService'),
     WorkspaceService: Symbol.for('WorkspaceService'),
+    WorkspaceMemoryService: Symbol.for('WorkspaceMemoryService'),
     UserProfileService: Symbol.for('UserProfileService'),
     FolderPickerService: Symbol.for('FolderPickerService'),
     GuardrailsService: Symbol.for('GuardrailsService'),
