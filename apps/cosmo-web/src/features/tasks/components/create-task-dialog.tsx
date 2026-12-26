@@ -1,6 +1,13 @@
 'use client';
 
 import { IntelligenceSelector } from '@/components/intelligence-selector';
+import {
+    formatAgentIdentifier,
+    formatModelIdentifier,
+    getIntelligenceLabel,
+    resolveAgentSelection,
+    resolveModelSelection,
+} from '@/lib/intelligence';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -115,9 +122,9 @@ export function CreateTaskForm({
 
     const initialChoice = editTask
         ? editTask.runtime === 'agent' && editTask.agentId
-            ? `agent:${editTask.agentId}`
+            ? formatAgentIdentifier(editTask.agentId)
             : editTask.provider && editTask.modelId
-              ? `${editTask.provider}:${editTask.modelId}`
+              ? formatModelIdentifier(editTask.provider, editTask.modelId)
               : null
         : (initial?.choice ?? null);
 
@@ -133,27 +140,31 @@ export function CreateTaskForm({
         return createScheduleDraft(editTask?.schedule);
     });
 
-    const models = providers.flatMap((provider) => {
-        return provider.models.map((model) => {
-            return {
-                value: `${provider.name}:${model.modelId}`,
-                provider: provider.name,
-                modelId: model.modelId,
-                label: model.name || model.modelId,
-            };
-        });
+    const firstModelProvider = providers.find((provider) => {
+        return provider.models.length > 0;
     });
-    const enabledAgents = agents.filter((agent) => {
-        return agent.enabled;
+    const firstModel = firstModelProvider?.models[0];
+    const firstEnabledAgent = agents.find((candidate) => {
+        return candidate.enabled;
     });
-    const defaultChoice = models[0]?.value ?? (enabledAgents[0] ? `agent:${enabledAgents[0].id}` : null);
+    const defaultChoice =
+        firstModelProvider && firstModel
+            ? formatModelIdentifier(firstModelProvider.name, firstModel.modelId)
+            : firstEnabledAgent
+              ? formatAgentIdentifier(firstEnabledAgent.id)
+              : null;
     const selectedChoice = executionChoice ?? defaultChoice;
-    const agent = enabledAgents.find((candidate) => {
-        return `agent:${candidate.id}` === selectedChoice;
-    });
-    const model = models.find((candidate) => {
-        return candidate.value === selectedChoice;
-    });
+    const agent = resolveAgentSelection(agents, selectedChoice, { enabledOnly: true });
+    const model = resolveModelSelection(providers, selectedChoice);
+    const selectedLabel =
+        agent?.name ??
+        model?.label ??
+        (editTask && executionChoice === initialChoice
+            ? getIntelligenceLabel(initialChoice, providers, agents, {
+                  fallback: 'Choose a model or agent',
+                  includeProviderForModelFallback: true,
+              })
+            : 'Choose a model or agent');
 
     const manualPath = workspacePath.trim();
     const matchedWorkspace = workspaces.find((workspace) => {
@@ -318,27 +329,17 @@ export function CreateTaskForm({
                     <fieldset className="min-w-0">
                         <legend className="mb-2 text-sm font-medium">Run with</legend>
                         <div className="flex flex-wrap items-center justify-between gap-2 ">
-                            <span className="min-w-0 break-all text-sm text-muted-foreground">
-                                {agent?.name ??
-                                    model?.label ??
-                                    (editTask && executionChoice === initialChoice
-                                        ? (editTask.agentId ??
-                                          (editTask.provider && editTask.modelId
-                                              ? `${editTask.provider} / ${editTask.modelId}`
-                                              : editTask.modelId))
-                                        : null) ??
-                                    'Choose a model or agent'}
-                            </span>
-                            <div className="flex gap-1 rounded-lg bg-muted p-1">
-                                <IntelligenceSelector
-                                    providers={providers}
-                                    agents={agents}
-                                    value={agent ? selectedChoice : (model?.value ?? null)}
-                                    onChange={setExecutionChoice}
-                                    showAddProvider
-                                    showAddAgent
-                                />
-                            </div>
+                            <span className="min-w-0 break-all text-sm text-muted-foreground">{selectedLabel}</span>
+                            <IntelligenceSelector
+                                providers={providers}
+                                agents={agents}
+                                value={agent ? selectedChoice : (model?.value ?? null)}
+                                onChange={setExecutionChoice}
+                                groupLabel="Choose model or agent"
+                                side="bottom"
+                                showAddProvider
+                                showAddAgent
+                            />
                         </div>
                     </fieldset>
                 </div>
