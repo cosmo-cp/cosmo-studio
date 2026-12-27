@@ -1,3 +1,4 @@
+/** Displays filtered tasks across layouts and delegates task actions to page state. */
 'use client';
 
 import { Button } from '@/components/ui/button';
@@ -16,6 +17,8 @@ interface TaskListProps {
     tasks: Task[];
     selectedTaskId: string | null;
     isExpanded?: boolean;
+    onMoveTask?: (status: Task['status'], id: string) => Promise<void>;
+    isMovingTask?: boolean;
     searchQuery: string;
     statusFilter: TaskStatusFilter;
     onSearchChange: (query: string) => void;
@@ -32,10 +35,13 @@ const filterOptions: { label: string; value: TaskStatusFilter }[] = [
     { label: 'Closed', value: 'closed' },
 ];
 
+/** Render the chosen layout using the shared filters and parent actions. */
 export function TaskList({
     tasks,
     selectedTaskId,
     isExpanded = true,
+    onMoveTask,
+    isMovingTask,
     searchQuery,
     statusFilter,
     onSearchChange,
@@ -44,9 +50,11 @@ export function TaskList({
     onOpenCreateDialog,
 }: TaskListProps) {
     const [mode, setMode] = React.useState<'List' | 'Kanban' | 'Calendar'>('List');
-    const [month, setMonth] = React.useState(() => {
-        return startOfMonth(new Date());
-    });
+    const [month, setMonth] = React.useState(
+        /** Initialize the calendar to the current month. */ () => {
+            return startOfMonth(new Date());
+        },
+    );
     const layout = { tasks: tasks, selectedTaskId: selectedTaskId, onSelectTask: onSelectTask };
     return (
         <div
@@ -77,9 +85,11 @@ export function TaskList({
                         type="text"
                         placeholder="Search tasks or workspace..."
                         value={searchQuery}
-                        onChange={(e) => {
-                            return onSearchChange(e.target.value);
-                        }}
+                        onChange={
+                            /** Forward the new search text. */ (e) => {
+                                return onSearchChange(e.target.value);
+                            }
+                        }
                         className="pl-8 text-xs h-9 bg-background"
                         data-testid="task-search-input"
                     />
@@ -87,49 +97,57 @@ export function TaskList({
 
                 {/* Filter Pills */}
                 <div className="flex items-center gap-1 mt-2.5 overflow-x-auto pb-1 scrollbar-none">
-                    {filterOptions.map((opt) => {
-                        const isActive = statusFilter === opt.value;
-                        return (
-                            <button
-                                key={opt.value}
-                                type="button"
-                                onClick={() => {
-                                    return onStatusFilterChange(opt.value);
-                                }}
-                                className={`text-xs px-2.5 py-1 rounded-full border transition-colors whitespace-nowrap cursor-pointer ${
-                                    isActive
-                                        ? 'bg-primary text-primary-foreground border-primary font-medium'
-                                        : 'bg-background hover:bg-muted text-muted-foreground border-border'
-                                }`}
-                                data-testid={`filter-${opt.value}`}
-                            >
-                                {opt.label}
-                            </button>
-                        );
-                    })}
+                    {filterOptions.map(
+                        /** Render a selectable filter pill. */ (opt) => {
+                            const isActive = statusFilter === opt.value;
+                            return (
+                                <button
+                                    key={opt.value}
+                                    type="button"
+                                    onClick={
+                                        /** Apply the chosen status filter. */ () => {
+                                            return onStatusFilterChange(opt.value);
+                                        }
+                                    }
+                                    className={`text-xs px-2.5 py-1 rounded-full border transition-colors whitespace-nowrap cursor-pointer ${
+                                        isActive
+                                            ? 'bg-primary text-primary-foreground border-primary font-medium'
+                                            : 'bg-background hover:bg-muted text-muted-foreground border-border'
+                                    }`}
+                                    data-testid={`filter-${opt.value}`}
+                                >
+                                    {opt.label}
+                                </button>
+                            );
+                        },
+                    )}
                 </div>
             </div>
 
             <div className="flex gap-1 border-b p-2">
-                {(['List', 'Kanban', 'Calendar'] as const).map((view) => {
-                    return (
-                        <Button
-                            key={view}
-                            size="sm"
-                            variant={mode === view ? 'secondary' : 'ghost'}
-                            aria-pressed={mode === view}
-                            onClick={() => {
-                                return setMode(view);
-                            }}
-                        >
-                            {view}
-                        </Button>
-                    );
-                })}
+                {(['List', 'Kanban', 'Calendar'] as const).map(
+                    /** Render a layout selector. */ (view) => {
+                        return (
+                            <Button
+                                key={view}
+                                size="sm"
+                                variant={mode === view ? 'secondary' : 'ghost'}
+                                aria-pressed={mode === view}
+                                onClick={
+                                    /** Switch to this layout. */ () => {
+                                        return setMode(view);
+                                    }
+                                }
+                            >
+                                {view}
+                            </Button>
+                        );
+                    },
+                )}
             </div>
             <div key={mode} className="min-h-0 flex-1 overflow-auto" data-testid="task-results-scroll">
                 {mode === 'Kanban' ? (
-                    <TaskBoard {...layout} />
+                    <TaskBoard {...layout} onMoveTask={onMoveTask} isMovingTask={isMovingTask} />
                 ) : mode === 'Calendar' ? (
                     <TaskCalendar {...layout} month={month} onMonthChange={setMonth} />
                 ) : (
@@ -139,71 +157,75 @@ export function TaskList({
                                 No tasks found matching your criteria.
                             </div>
                         ) : (
-                            tasks.map((task) => {
-                                const isSelected = task.id === selectedTaskId;
-                                return (
-                                    <Card
-                                        key={task.id}
-                                        className={`relative gap-0 p-3 cursor-pointer transition-all border text-left rounded-lg ${
-                                            isSelected
-                                                ? 'border-primary/80 bg-accent/60 shadow-xs ring-1 ring-primary/40'
-                                                : 'border-border/70 hover:border-border hover:bg-accent/20 bg-background'
-                                        }`}
-                                    >
-                                        <div className="flex items-start justify-between gap-2 mb-1.5">
-                                            <h3 className="text-sm font-medium line-clamp-1 text-foreground">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                        return onSelectTask(task.id);
-                                                    }}
-                                                    data-testid={`task-item-${task.id}`}
-                                                    className="text-left after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring"
-                                                >
-                                                    {task.title}
-                                                </button>
-                                            </h3>
-                                            <TaskStatusBadge status={task.status} />
-                                        </div>
-
-                                        <p className="text-xs text-muted-foreground line-clamp-1 mb-1">
-                                            {task.description}
-                                        </p>
-
-                                        <div className="flex items-center justify-between text-[11px] text-muted-foreground  gap-2">
-                                            <div
-                                                className="flex items-center gap-1.5 truncate max-w-[170px]"
-                                                title={task.workspacePath}
-                                            >
-                                                <FolderGit2 className="size-3 shrink-0" />
-                                                <span className="truncate">
-                                                    {task.workspacePath.split('/').filter(Boolean).pop() ||
-                                                        task.workspacePath}
-                                                </span>
-                                            </div>
-
-                                            <div className="flex items-center gap-2 shrink-0">
-                                                {task.schedule && (
-                                                    <span
-                                                        title={formatTaskSchedule(task.schedule)}
-                                                        aria-label={formatTaskSchedule(task.schedule)}
+                            tasks.map(
+                                /** Render each matching list card. */ (task) => {
+                                    const isSelected = task.id === selectedTaskId;
+                                    return (
+                                        <Card
+                                            key={task.id}
+                                            className={`relative gap-0 p-3 cursor-pointer transition-all border text-left rounded-lg ${
+                                                isSelected
+                                                    ? 'border-primary/80 bg-accent/60 shadow-xs ring-1 ring-primary/40'
+                                                    : 'border-border/70 hover:border-border hover:bg-accent/20 bg-background'
+                                            }`}
+                                        >
+                                            <div className="flex items-start justify-between gap-2 mb-1.5">
+                                                <h3 className="text-sm font-medium line-clamp-1 text-foreground">
+                                                    <button
+                                                        type="button"
+                                                        onClick={
+                                                            /** Open details for this card. */ () => {
+                                                                return onSelectTask(task.id);
+                                                            }
+                                                        }
+                                                        data-testid={`task-item-${task.id}`}
+                                                        className="text-left after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring"
                                                     >
-                                                        <CalendarClock
-                                                            className="size-3 text-primary"
-                                                            aria-hidden="true"
-                                                        />
-                                                    </span>
-                                                )}
-                                                {task.nextTaskId && (
-                                                    <span title="Linked to follow-up task">
-                                                        <Link2 className="size-3 text-primary" />
-                                                    </span>
-                                                )}
+                                                        {task.title}
+                                                    </button>
+                                                </h3>
+                                                <TaskStatusBadge status={task.status} />
                                             </div>
-                                        </div>
-                                    </Card>
-                                );
-                            })
+
+                                            <p className="text-xs text-muted-foreground line-clamp-1 mb-1">
+                                                {task.description}
+                                            </p>
+
+                                            <div className="flex items-center justify-between text-[11px] text-muted-foreground  gap-2">
+                                                <div
+                                                    className="flex items-center gap-1.5 truncate max-w-[170px]"
+                                                    title={task.workspacePath}
+                                                >
+                                                    <FolderGit2 className="size-3 shrink-0" />
+                                                    <span className="truncate">
+                                                        {task.workspacePath.split('/').filter(Boolean).pop() ||
+                                                            task.workspacePath}
+                                                    </span>
+                                                </div>
+
+                                                <div className="flex items-center gap-2 shrink-0">
+                                                    {task.schedule && (
+                                                        <span
+                                                            title={formatTaskSchedule(task.schedule)}
+                                                            aria-label={formatTaskSchedule(task.schedule)}
+                                                        >
+                                                            <CalendarClock
+                                                                className="size-3 text-primary"
+                                                                aria-hidden="true"
+                                                            />
+                                                        </span>
+                                                    )}
+                                                    {task.nextTaskId && (
+                                                        <span title="Linked to follow-up task">
+                                                            <Link2 className="size-3 text-primary" />
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </Card>
+                                    );
+                                },
+                            )
                         )}
                     </div>
                 )}

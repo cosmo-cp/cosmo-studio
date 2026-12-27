@@ -1,3 +1,4 @@
+/** Composes the Tasks page from feature state and presentation components. */
 'use client';
 
 import { CreateTaskDialog, EditTaskDialog } from '@/features/tasks/components/create-task-dialog';
@@ -8,6 +9,7 @@ import { useTaskPageState } from '@/features/tasks/use-task-page-state';
 
 import React from 'react';
 
+/** Connect page actions to the list, details and dialogs. */
 export function TasksView() {
     const {
         tasks,
@@ -18,6 +20,7 @@ export function TasksView() {
         agents,
         linkCandidates,
 
+        isOverriding,
         isCreating,
         isUpdating,
         isClosing,
@@ -52,7 +55,7 @@ export function TasksView() {
     } = useTaskPageState();
     const hasSelectedTask = Boolean(selectedTask);
 
-    // Dismiss the pane without changing task status or interrupting execution.
+    /** Return to the current layout when details are dismissed. */
     function dismissDetails() {
         setSelectedTaskId(null);
     }
@@ -66,15 +69,19 @@ export function TasksView() {
             <TaskList
                 tasks={tasks}
                 selectedTaskId={selectedTaskId}
+                onMoveTask={handleOverrideStatus}
+                isMovingTask={isOverriding}
                 isExpanded={!hasSelectedTask}
                 searchQuery={searchQuery}
                 statusFilter={statusFilter}
                 onSearchChange={setSearchQuery}
                 onStatusFilterChange={setStatusFilter}
                 onSelectTask={setSelectedTaskId}
-                onOpenCreateDialog={() => {
-                    return setIsCreateDialogOpen(true);
-                }}
+                onOpenCreateDialog={
+                    /** Open the task creation form. */ () => {
+                        return setIsCreateDialogOpen(true);
+                    }
+                }
             />
 
             {/* Right Column: Selected Task Detail */}
@@ -83,18 +90,22 @@ export function TasksView() {
                     <TaskDetail
                         task={selectedTask}
                         onDismiss={dismissDetails}
-                        onEdit={() => {
-                            return setIsEditDialogOpen(true);
-                        }}
+                        onEdit={
+                            /** Open the selected task for editing. */ () => {
+                                return setIsEditDialogOpen(true);
+                            }
+                        }
                         comments={comments}
                         onExecute={handleExecuteTask}
                         onCancel={handleCancelTask}
                         onClose={handleCloseTask}
                         onOverrideStatus={handleOverrideStatus}
                         onSelectTask={setSelectedTaskId}
-                        onOpenLinkDialog={() => {
-                            return setIsLinkDialogOpen(true);
-                        }}
+                        onOpenLinkDialog={
+                            /** Show available follow-up tasks. */ () => {
+                                return setIsLinkDialogOpen(true);
+                            }
+                        }
                         onUnlinkTask={handleUnlinkTask}
                         onAddComment={handleAddComment}
                         isExecuting={isExecuting}
