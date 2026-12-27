@@ -52,7 +52,7 @@ Keep each assignment editable before saving. Recheck the saved chain before star
 
 Keep notification events tied to backend decisions and settled attempts. Use the generated inbox API for both transports. Keep external copy generic and navigation separate from execution.
 
-Keep task views on the shared filtered collection and preserve selection across layouts. Calendar uses local creation dates.
+Keep task views on the shared filtered collection and preserve selection across layouts. Calendar uses local creation dates. Kanban drops pass the dragged task ID to the same manual status override used by task details. Keep in-progress cards locked and wait for the refreshed task collection before moving a card.
 
 Keep notification settings window-scoped and argument-free. Only Electron selects the native panel. Preserve manual browser and desktop instructions.
 
