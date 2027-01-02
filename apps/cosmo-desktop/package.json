@@ -19,13 +19,18 @@
         "publish": "cross-env NODE_ENV=production COSMO_RUNTIME_TARGET=electron electron-forge publish",
         "typecheck": "tsc --noEmit -p tsconfig.json",
         "lint": "biome lint .",
+        "test:unit": "vitest run",
         "test": "vitest run",
         "test:e2e:power-mode": "node e2e/power-mode.mjs",
         "test:coverage": "vitest run --coverage",
         "test:watch": "vitest",
         "format": "biome format --write .",
         "format:check": "biome format .",
-        "fix": "biome check --write ."
+        "fix": "biome check --write .",
+        "test": "playwright test",
+        "test:debug": "playwright test --debug",
+        "report": "playwright show-report",
+        "app": "electron app"
     },
     "dependencies": {
         "@electric-sql/pglite": "^0.5.13",
@@ -33,7 +38,6 @@
         "backend-common": "workspace:*",
         "contracts": "workspace:*",
         "core": "workspace:*",
-        "dotenv": "^18.0.9",
         "electron-log": "5.4.4",
         "electron-squirrel-startup": "1.0.1",
         "inversify": "8.2.3",
@@ -54,11 +58,15 @@
         "@electron-forge/publisher-github": "^8.0.1",
         "@electron-forge/shared-types": "^8.0.1",
         "@electron/fuses": "^2.1.3",
+        "@playwright/test": "^1.60.0",
+        "@types/node": "^24.0.0",
         "cross-env": "^10.1.0",
+        "dotenv": "^18.0.9",
         "electron": "^45.1.0",
         "electron-winstaller": "5.4.4",
         "playwright-core": "^1.66.0",
         "superjson": "^2.2.6",
+        "typescript": "^5.9.0",
         "vite": "^8.3.5"
     }
 }
